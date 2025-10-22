@@ -1,6 +1,8 @@
 import { User } from '@/types';
 import ImageWithFallback from './ImageWithFallback';
-import { Heart, Star } from 'lucide-react';
+import { Heart, Star, LogOut } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 interface ProfileHeaderProps {
   /** 표시할 사용자 정보 */
@@ -12,6 +14,14 @@ interface ProfileHeaderProps {
  * 사용자 아바타, 이름, '위시리스트' 수를 표시합니다.
  */
 const ProfileHeader = ({ user }: ProfileHeaderProps) => {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login'); // Redirect to login page after logout
+  };
+
   return (
     <div className="bg-surface p-8 rounded-xl shadow-soft flex flex-col md:flex-row items-center gap-8">
       <ImageWithFallback
@@ -31,7 +41,7 @@ const ProfileHeader = ({ user }: ProfileHeaderProps) => {
               
             </div>
           </div>
-          <div className="mt-2 md:mt-0">
+          <div className="mt-2 md:mt-0 flex gap-2">
             <a
               href="/settings"
               className="inline-flex items-center gap-2 py-2 px-3 rounded-md border border-lines bg-background text-primary hover:bg-accent/10 focus-ring"
@@ -43,6 +53,14 @@ const ProfileHeader = ({ user }: ProfileHeaderProps) => {
               </svg>
               <span className="hidden sm:inline">설정</span>
             </a>
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center gap-2 py-2 px-3 rounded-md border border-lines bg-background text-primary hover:bg-red-500/10 focus-ring"
+              aria-label="로그아웃"
+            >
+              <LogOut className="w-5 h-5" />
+              <span className="hidden sm:inline">로그아웃</span>
+            </button>
           </div>
         </div>
       </div>
