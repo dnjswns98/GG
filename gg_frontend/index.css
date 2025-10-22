@@ -24,15 +24,16 @@
   --radius-2xl: 24px;
 }
 
-html.dark {
-  /* Dark Theme */
-  --background: #121212;
-  --surface: #1E1E1E;
-  --card: #232323;
-  --text-primary: #EDEDED;
-  --text-muted: #A1A1AA;
-  --lines: #2E2E2E;
-}
+  html.dark {
+    --background: 0 0% 3.9%;
+    --surface: 0 0% 10%;
+    --card: 0 0% 10%;
+    --text-primary: 0 0% 98%;
+    --text-muted: 0 0% 63.9%;
+    --lines: 0 0% 20%;
+    --accent: 0 0% 14.9%;
+    --accent-hover: 0 0% 9%;
+  }
 
 body {
   background-color: var(--background);
