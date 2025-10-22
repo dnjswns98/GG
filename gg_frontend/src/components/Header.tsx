@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Gamepad2, Search, User, Menu } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface HeaderProps {
   /** 현재 페이지가 홈페이지인지 여부 */
@@ -17,6 +18,7 @@ interface HeaderProps {
 const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
+  const { isLoggedIn } = useAuth();
 
   /**
    * 검색 폼 제출 시 호출되는 핸들러입니다.
@@ -26,6 +28,13 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
     e.preventDefault();
     if (searchQuery.trim()) {
       navigate(`/search?query=${encodeURIComponent(searchQuery.trim())}`);
+    }
+  };
+
+  const handleProfileClick = (e: React.MouseEvent) => {
+    if (!isLoggedIn) {
+      e.preventDefault(); // Prevent default Link navigation
+      navigate('/login');
     }
   };
 
@@ -39,7 +48,7 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
             </button>
           )}
           <Link to="/" className="flex items-center gap-2 text-primary" aria-label="홈페이지로 이동">
-            <Gamepad2 className="w-8 h-8 text-accent" />
+            <Gamepad2 className="w-8 h-8 text-accent dark:text-primary" />
             <span className="text-xl font-semibold hidden sm:inline">GameRec</span>
           </Link>
         </div>
@@ -47,6 +56,7 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
         <div className="hidden md:flex items-center gap-8" role="navigation" aria-label="메인 네비게이션">
           <Link to="/profile/Gamer123/wishlist" className="text-muted-foreground hover:text-primary transition-colors" aria-label="위시리스트로 이동">위시리스트</Link>
           <Link to="/profile/Gamer123/library" className="text-muted-foreground hover:text-primary transition-colors" aria-label="라이브러리로 이동">라이브러리</Link>
+          <Link to="/akinator" className="text-muted-foreground hover:text-primary transition-colors" aria-label="아키네이터로 이동">아키네이터</Link>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-4">
@@ -59,12 +69,12 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
               className="bg-background border border-lines rounded-md py-2 pl-10 pr-4 w-36 sm:w-40 md:w-64 focus:outline-none focus:ring-2 focus:ring-accent text-primary placeholder-muted-foreground focus-ring"
               aria-label="게임 검색"
             />
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           </form>
-          <Link to="/profile/Gamer123" aria-label="프로필 열기" className="p-2 focus-ring rounded-md">
+          <Link to={isLoggedIn ? "/profile/Gamer123" : "/login"} onClick={handleProfileClick} aria-label="프로필 열기" className="p-2 focus-ring rounded-md">
             <User className="w-6 h-6 text-muted-foreground hover:text-primary" />
           </Link>
-          <ThemeToggle />
+          <ThemeToggle iconClassName="w-6 h-6 text-muted-foreground hover:text-primary" />
         </div>
       </nav>
     </header>

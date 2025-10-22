@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Game } from '@/types';
 import { getUserWishlist } from '@/mocks/api';
 import GameCard from './GameCard';
+import { X } from 'lucide-react';
 
 interface ChatbotProps {
   onClose: () => void;
@@ -22,8 +23,8 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
     <div className="fixed bottom-4 right-4 w-96 bg-surface rounded-lg shadow-lg p-4">
       <div className="flex justify-between items-center mb-4">
         <h3 className="text-lg font-bold">게임 추천 챗봇</h3>
-        <button onClick={onClose} className="text-muted hover:text-primary">
-          &times;
+        <button onClick={onClose} className="text-muted-foreground hover:text-primary">
+          <X className="w-5 h-5" />
         </button>
       </div>
       <div className="h-64 overflow-y-auto">
@@ -45,7 +46,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
       <div className="mt-4">
         <button 
           onClick={handleGetRecommendations}
-          className="w-full px-4 py-2 bg-accent text-white rounded-md font-semibold hover:bg-accent-hover transition-colors"
+          className="w-full px-4 py-2 bg-accent text-primary rounded-md font-semibold hover:bg-accent-hover transition-colors"
         >
           추천 받기
         </button>
