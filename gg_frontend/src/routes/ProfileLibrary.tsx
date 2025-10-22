@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Game } from '@/types';
-import { getUserWishlist } from '@/mocks/api';
+import { getUserOwnedGames } from '@/mocks/api';
 import GameCard from '@/components/GameCard';
 import SkeletonCard from '@/components/SkeletonCard';
 import EmptyState from '@/components/EmptyState';
@@ -29,7 +29,7 @@ const ProfileLibrary = () => {
   const fetchLibrary = async (pageNum: number, initialLoad = false) => {
     if (!username) return;
     setLoading(true);
-    const newGames = await getUserWishlist(username, { page: pageNum, limit: 20 });
+    const newGames = await getUserOwnedGames(username, { page: pageNum, limit: 20 });
     setGames(prev => initialLoad ? newGames : [...prev, ...newGames]);
     setHasMore(newGames.length > 0);
     setLoading(false);
@@ -58,7 +58,7 @@ const ProfileLibrary = () => {
       {games.length > 0 ? (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-            {games.map(game => <GameCard key={game.id} game={game} />)}
+            {games.map(game => <GameCard key={game.game_id} game={game} />)}
           </div>
           {hasMore && (
              <div className="text-center mt-8">

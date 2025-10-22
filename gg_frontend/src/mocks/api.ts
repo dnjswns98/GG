@@ -18,24 +18,24 @@ export const getGames = async (params: GetGamesParams = {}): Promise<Game[]> => 
   // 검색 쿼리
   if (q) {
     filteredGames = filteredGames.filter(game => 
-      game.title.toLowerCase().includes(q.toLowerCase()) ||
-      game.genres.some(genre => genre.toLowerCase().includes(q.toLowerCase()))
+      game.game_name.toLowerCase().includes(q.toLowerCase()) ||
+      game.genres?.some(genre => genre.genre_name.toLowerCase().includes(q.toLowerCase()))
     );
   }
 
-  // 카테고리 필터
+  // 카테고리 필터 (장르로 대체)
   if (category && category.length > 0) {
     filteredGames = filteredGames.filter(game => 
-      category.every(cat => game.genres.includes(cat))
+      category.every(cat => game.genres?.some(g => g.genre_name === cat))
     );
   }
 
   // 가격 필터
   if (priceMin !== undefined) {
-    filteredGames = filteredGames.filter(game => game.price != null && game.price >= priceMin);
+    filteredGames = filteredGames.filter(game => game.gmae_final_price >= priceMin);
   }
   if (priceMax !== undefined) {
-     filteredGames = filteredGames.filter(game => game.price != null && game.price <= priceMax);
+     filteredGames = filteredGames.filter(game => game.gmae_final_price <= priceMax);
   }
 
   // 평점 필터
@@ -53,12 +53,12 @@ export const getGames = async (params: GetGamesParams = {}): Promise<Game[]> => 
           valB = b.rating || 0;
           break;
         case 'price':
-          valA = a.price ?? Infinity;
-          valB = b.price ?? Infinity;
+          valA = a.gmae_final_price ?? Infinity;
+          valB = b.gmae_final_price ?? Infinity;
           break;
         case 'releaseDate':
-          valA = new Date(a.releaseDate || 0).getTime();
-          valB = new Date(b.releaseDate || 0).getTime();
+          valA = new Date(a.release_date || 0).getTime();
+          valB = new Date(b.release_date || 0).getTime();
           break;
         default: // 인기도 (현재는 평점으로 대체)
           valA = a.rating || 0;
@@ -81,32 +81,38 @@ export const getGames = async (params: GetGamesParams = {}): Promise<Game[]> => 
  * @param id - 가져올 게임의 ID
  * @returns 게임 정보 또는 undefined
  */
-export const getGameById = async (id: string): Promise<Game | undefined> => {
+export const getGameById = async (id: number): Promise<Game | undefined> => {
   await delay(500);
-  return mockGames.find(game => game.id === id);
+  return mockGames.find(game => game.game_id === id);
 };
 
 /**
  * 사용자 이름으로 사용자 정보를 가져오는 모의 API 함수입니다.
- * 데모 지속성을 위해 localStorage에서 값을 가져올 수 있습니다.
  * @param username - 가져올 사용자의 이름
  * @returns 사용자 정보 또는 undefined
  */
 export const getUser = async (username: string): Promise<User | undefined> => {
   await delay(300);
-  if (username === mockUser.username) {
-    // 데모 지속성을 위해 localStorage에서 재정의 허용
-    try {
-      const stored = localStorage.getItem('mockUser');
-      if (stored) {
-        return { ...mockUser, ...JSON.parse(stored) } as User;
-      }
-    } catch (e) {
-      // 무시
-    }
+  if (username === mockUser.user_name) {
     return mockUser;
   }
   return undefined;
+};
+
+/**
+ * 특정 사용자의 라이브러리 게임 목록을 가져오는 모의 API 함수입니다.
+ * @param _username - 사용자 이름 (현재 사용되지 않음)
+ * @param params - 페이지네이션 파라미터
+ * @returns 라이브러리 게임 목록
+ */
+export const getUserOwnedGames = async (_username: string, params: GetGamesParams = {}): Promise<Game[]> => {
+  await delay(500);
+  // 데모용으로 모의 게임의 일부를 반환 (예: 짝수 ID 게임)
+  const userGames = mockGames.filter(g => g.game_id % 2 === 0);
+  const { page = 1, limit = 10 } = params;
+  const start = (page - 1) * limit;
+  const end = start + limit;
+  return userGames.slice(start, end);
 };
 
 /**
@@ -117,38 +123,24 @@ export const getUser = async (username: string): Promise<User | undefined> => {
  */
 export const getUserWishlist = async (_username: string, params: GetGamesParams = {}): Promise<Game[]> => {
   await delay(500);
-  // 데모용으로 모의 게임의 일부를 반환하되, 페이지네이션을 적용합니다.
+  // 데모용으로 모의 게임의 일부를 반환 (예: 홀수 ID 게임)
+  const userGames = mockGames.filter(g => g.game_id % 2 !== 0);
   const { page = 1, limit = 10 } = params;
   const start = (page - 1) * limit;
   const end = start + limit;
-  return mockGames.slice(start, end);
+  return userGames.slice(start, end);
 };
-
-
 
 /**
  * 사용자 정보를 업데이트하는 모의 API 함수입니다.
- * 데모 지속성을 위해 일부 필드를 localStorage에 저장합니다.
  * @param username - 업데이트할 사용자 이름
  * @param patch - 업데이트할 사용자 정보
  * @returns 업데이트된 사용자 정보 또는 undefined
  */
-export const updateUser = async (username: string, patch: Partial<User & { email?: string; bio?: string; isPublic?: boolean }>): Promise<User | undefined> => {
+export const updateUser = async (username: string, patch: Partial<User>): Promise<User | undefined> => {
   await delay(300);
-  if (username !== mockUser.username) return undefined;
+  if (username !== mockUser.user_name) return undefined;
   // 실행 중인 세션의 mockUser에 변경 사항을 병합합니다.
-  Object.assign(mockUser, patch as any);
-  // 데모 지속성을 위해 타입에 없는 필드를 localStorage에 저장합니다.
-  try {
-    const toStore: any = {};
-    if ((patch as any).email !== undefined) toStore.email = (patch as any).email;
-    if ((patch as any).bio !== undefined) toStore.bio = (patch as any).bio;
-    if ((patch as any).isPublic !== undefined) toStore.isPublic = (patch as any).isPublic;
-    if (Object.keys(toStore).length > 0) {
-      localStorage.setItem('mockUser', JSON.stringify({ ...(JSON.parse(localStorage.getItem('mockUser') || '{}')), ...toStore }));
-    }
-  } catch (e) {
-    // 무시
-  }
-  return mockUser as User;
+  Object.assign(mockUser, patch);
+  return mockUser;
 };

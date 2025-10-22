@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Game, User } from '@/types';
-import { getUser, getUserWishlist } from '@/mocks/api';
+import { getUser, getUserWishlist, getUserOwnedGames } from '@/mocks/api';
 import ProfileHeader from '@/components/ProfileHeader';
 import Section from '@/components/Section';
 import GameCard from '@/components/GameCard';
@@ -29,7 +29,7 @@ const Profile = () => {
       const [userData, wishlistData, libraryData] = await Promise.all([
         getUser(username),
         getUserWishlist(username, { limit: 10 }),
-        getUserWishlist(username, { limit: 10, page: 2 }) // Assuming library is the second page of wishlist
+        getUserOwnedGames(username, { limit: 10 }) // Use getUserOwnedGames for library
       ]);
       setUser(userData || null);
       setWishlistGames(wishlistData);
@@ -57,14 +57,14 @@ const Profile = () => {
     }
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
-        {games.map(game => <GameCard key={game.id} game={game} />)}
+        {games.map(game => <GameCard key={game.game_id} game={game} />)}
       </div>
     );
   };
 
   if (loading) {
     // 전체 프로필 페이지에 대한 간단한 로더
-    return <div>프로필 로딩 중...</div>;
+    return <div className="text-muted-foreground">프로필 로딩 중...</div>;
   }
 
   if (!user) {

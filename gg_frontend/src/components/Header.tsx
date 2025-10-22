@@ -45,8 +45,8 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
         </div>
 
         <div className="hidden md:flex items-center gap-8" role="navigation" aria-label="메인 네비게이션">
-          <Link to="/profile/Gamer123/wishlist" className="text-muted hover:text-primary transition-colors" aria-label="위시리스트로 이동">위시리스트</Link>
-          <Link to="/profile/Gamer123/library" className="text-muted hover:text-primary transition-colors" aria-label="라이브러리로 이동">라이브러리</Link>
+          <Link to="/profile/Gamer123/wishlist" className="text-muted-foreground hover:text-primary transition-colors" aria-label="위시리스트로 이동">위시리스트</Link>
+          <Link to="/profile/Gamer123/library" className="text-muted-foreground hover:text-primary transition-colors" aria-label="라이브러리로 이동">라이브러리</Link>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-4">
@@ -56,13 +56,13 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
               placeholder="게임 검색..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-background border border-lines rounded-md py-2 pl-10 pr-4 w-36 sm:w-40 md:w-64 focus:outline-none focus:ring-2 focus:ring-accent text-primary focus-ring"
+              className="bg-background border border-lines rounded-md py-2 pl-10 pr-4 w-36 sm:w-40 md:w-64 focus:outline-none focus:ring-2 focus:ring-accent text-primary placeholder-muted-foreground focus-ring"
               aria-label="게임 검색"
             />
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted" />
           </form>
           <Link to="/profile/Gamer123" aria-label="프로필 열기" className="p-2 focus-ring rounded-md">
-            <User className="w-6 h-6 text-muted hover:text-primary" />
+            <User className="w-6 h-6 text-muted-foreground hover:text-primary" />
           </Link>
           <ThemeToggle />
         </div>

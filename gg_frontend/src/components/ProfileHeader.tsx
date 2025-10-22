@@ -16,14 +16,14 @@ const ProfileHeader = ({ user }: ProfileHeaderProps) => {
     <div className="bg-surface p-8 rounded-xl shadow-soft flex flex-col md:flex-row items-center gap-8">
       <ImageWithFallback
         src={user.avatarUrl || ''}
-        alt={`${user.username}의 아바타`}
+        alt={`${user.user_name}의 아바타`}
         className="w-32 h-32 rounded-full object-cover border-4 border-accent"
       />
       <div className="flex-1 text-center md:text-left">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-4xl font-bold">{user.username}</h1>
-            <div className="flex items-center justify-center md:justify-start gap-6 mt-4 text-muted">
+            <h1 className="text-4xl font-bold">{user.user_name}</h1>
+            <div className="flex items-center justify-center md:justify-start gap-6 mt-4 text-muted-foreground">
               <div className="flex items-center gap-2">
                 <Heart className="w-5 h-5" />
                 <span><strong>{user.wishlistCount || 0}</strong> 위시리스트</span>

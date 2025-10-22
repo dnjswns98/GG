@@ -26,8 +26,11 @@ const GameDetail = () => {
     const fetchGameData = async () => {
       if (!id) return;
       setLoading(true);
+      // The `getGameById` function is expected to be updated to work with the new data structure.
+      // The mock implementation might need changes, which are not covered here.
+      const numericId = parseInt(id, 10);
       const [gameData, similarData] = await Promise.all([
-        getGameById(id),
+        getGameById(numericId),
         getGames({ limit: 4 }) // 유사한 게임을 모의로 가져옵니다.
       ]);
       setGame(gameData || null);
@@ -49,11 +52,11 @@ const GameDetail = () => {
     <div>
       {/* 게임 커버 이미지 및 제목 */}
       <div className="relative h-64 md:h-96 rounded-xl overflow-hidden mb-8">
-        <ImageWithFallback src={game.screenshots?.[0] || game.coverUrl} alt={`${game.title} 커버`} className="w-full h-full object-cover" />
+        <ImageWithFallback src={game.screenshots?.[0] || game.header_image} alt={`${game.game_name} 커버`} className="w-full h-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
         <div className="absolute bottom-0 left-0 p-8">
-           <h1 className="text-4xl md:text-5xl font-bold text-primary">{game.title}</h1>
-           <p className="text-lg text-muted mt-2">{game.genres.join(', ')}</p>
+           <h1 className="text-4xl md:text-5xl font-bold text-primary">{game.game_name}</h1>
+           <p className="text-lg text-muted mt-2">{game.genres?.map(g => g.genre_name).join(', ')}</p>
         </div>
       </div>
       
@@ -61,7 +64,7 @@ const GameDetail = () => {
         <div className="lg:col-span-2">
           {/* 게임 개요 */}
           <Section title="개요">
-            <p className="text-muted leading-relaxed">{game.description}</p>
+            <p className="text-muted leading-relaxed">{game.game_description}</p>
           </Section>
           {/* 스크린샷 */}
            <Section title="스크린샷">
@@ -75,14 +78,14 @@ const GameDetail = () => {
         <div className="lg:col-span-1">
           {/* 게임 정보 및 '위시리스트' 버튼 */}
           <div className="bg-surface p-6 rounded-lg shadow-soft sticky top-24">
-            <button className="w-full mb-6 p-3 bg-accent text-white rounded-md font-semibold hover:bg-accent-hover transition-colors">
+            <button className="w-full mb-6 p-3 bg-accent text-accent-foreground rounded-md font-semibold hover:bg-accent-hover transition-colors">
               위시리스트에 추가
             </button>
-            <div className="space-y-4 text-sm">
+            <div className="space-y-4 text-sm text-muted-foreground">
                <div className="flex items-center gap-2"><Star className="w-5 h-5 text-yellow-400"/> <span><strong>평점:</strong> {game.rating} / 5.0</span></div>
-               <div className="flex items-center gap-2"><Tag className="w-5 h-5 text-accent"/> <span><strong>가격:</strong> {game.price === null ? '무료' : `$${game.price?.toFixed(2)}`}</span></div>
-               <div className="flex items-center gap-2"><Calendar className="w-5 h-5 text-accent"/> <span><strong>출시일:</strong> {game.releaseDate}</span></div>
-               <div className="flex items-center gap-2"><Gamepad className="w-5 h-5 text-accent"/> <span><strong>플랫폼:</strong> PC, 콘솔</span></div>
+               <div className="flex items-center gap-2"><Tag className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">가격:</strong> {game.gmae_final_price === 0 ? '무료' : `$${(game.gmae_final_price / 100).toFixed(2)}`}</span></div>
+               <div className="flex items-center gap-2"><Calendar className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">출시일:</strong> {new Date(game.release_date).toLocaleDateString()}</span></div>
+               <div className="flex items-center gap-2"><Gamepad className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">플랫폼:</strong> PC, 콘솔</span></div>
             </div>
           </div>
         </div>
@@ -93,7 +96,7 @@ const GameDetail = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {loading 
             ? Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)
-            : similarGames.map(g => <GameCard key={g.id} game={g} />)
+            : similarGames.map(g => <GameCard key={g.game_id} game={g} />)
           }
         </div>
       </Section>
