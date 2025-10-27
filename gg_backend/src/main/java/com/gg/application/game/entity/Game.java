@@ -21,7 +21,7 @@ public class Game {
 
     @Id
     @Column(name = "game_id")
-    private int id;
+    private Long id;
 
     @Column(name = "game_name")
     private String gameName;
