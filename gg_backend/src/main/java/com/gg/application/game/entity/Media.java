@@ -24,6 +24,6 @@ public class Media {
     @Column(name = "type", nullable = false)
     private MediaType type;
 
-    @Column(name = "url")
+    @Column(name = "url", columnDefinition = "text")
     private String url;
 }

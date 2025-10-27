@@ -23,10 +23,10 @@ public class Game {
     @Column(name = "game_id")
     private Long id;
 
-    @Column(name = "game_name")
+    @Column(name = "game_name", columnDefinition = "text")
     private String gameName;
 
-    @Column(name = "release_date")
+    @Column(name = "release_date", columnDefinition = "text")
     private LocalDate releaseDate;
 
     @Column(name = "game_initial_price")
@@ -71,7 +71,7 @@ public class Game {
     @Column(name = "like_count", columnDefinition = "int default 0")
     private int likeCount;
 
-    @Column(name = "header_image")
+    @Column(name = "header_image", columnDefinition = "text")
     private String headerImage;
 
     @CreatedDate
