@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Gamepad2, Search, User, Menu } from 'lucide-react';
-import ThemeToggle from './ThemeToggle';
+
 import { useAuth } from '@/contexts/AuthContext';
 
 interface HeaderProps {
@@ -48,8 +48,8 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
             </button>
           )}
           <Link to="/" className="flex items-center gap-2 text-primary" aria-label="홈페이지로 이동">
-            <Gamepad2 className="w-8 h-8 text-accent dark:text-primary" />
-            <span className="text-xl font-semibold hidden sm:inline">GameRec</span>
+            <Gamepad2 className="w-8 h-8 text-primary" />
+            <span className="text-xl font-semibold hidden sm:inline">GG</span>
           </Link>
         </div>
 
@@ -74,7 +74,7 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
           <Link to={isLoggedIn ? "/profile/Gamer123" : "/login"} onClick={handleProfileClick} aria-label="프로필 열기" className="p-2 focus-ring rounded-md">
             <User className="w-6 h-6 text-muted-foreground hover:text-primary" />
           </Link>
-          <ThemeToggle iconClassName="w-6 h-6 text-muted-foreground hover:text-primary" />
+          
         </div>
       </nav>
     </header>
