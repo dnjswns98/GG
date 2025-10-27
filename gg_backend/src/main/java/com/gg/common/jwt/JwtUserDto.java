@@ -4,13 +4,13 @@ import lombok.Getter;
 
 @Getter
 public class JwtUserDto {
-    private Long userId;
-    private String email;
-    private String nickname;
+    private Long id;
+    private Long steamId;
+    private String userName;
 
-    public JwtUserDto(Long userId, String email, String nickname) {
-        this.userId = userId;
-        this.email = email;
-        this.nickname = nickname;
+    public JwtUserDto(Long id, Long steamId, String userName) {
+        this.id = id;
+        this.steamId = steamId;
+        this.userName = userName;
     }
 }
