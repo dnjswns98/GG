@@ -1,32 +1,48 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { User } from '../types';
 
 interface AuthContextType {
-  isLoggedIn: boolean;
-  login: () => void;
+  user: User | null;
+  accessToken: string | null;
+  login: (userData: User, token: string, refreshToken: string) => void;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false); // 초기값은 false
+  const [user, setUser] = useState<User | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
 
-  const login = () => {
-    // 실제 로그인 로직 (API 호출 등)이 여기에 들어갑니다.
-    // 현재는 더미 로그인으로 설정
-    setIsLoggedIn(true);
-    console.log('User logged in');
+  useEffect(() => {
+    const storedUser = localStorage.getItem('user');
+    const storedToken = localStorage.getItem('accessToken');
+    if (storedUser && storedToken) {
+      setUser(JSON.parse(storedUser));
+      setAccessToken(storedToken);
+    }
+  }, []);
+
+  const login = (userData: User, token: string, refreshToken: string) => {
+    localStorage.setItem('user', JSON.stringify(userData));
+    localStorage.setItem('accessToken', token);
+    localStorage.setItem('refreshToken', refreshToken);
+    setUser(userData);
+    setAccessToken(token);
+    console.log('User logged in:', userData);
   };
 
   const logout = () => {
-    // 실제 로그아웃 로직이 여기에 들어갑니다.
-    // 현재는 더미 로그아웃으로 설정
-    setIsLoggedIn(false);
+    localStorage.removeItem('user');
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    setUser(null);
+    setAccessToken(null);
     console.log('User logged out');
   };
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn, login, logout }}>
+    <AuthContext.Provider value={{ user, accessToken, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

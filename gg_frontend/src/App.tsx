@@ -13,6 +13,7 @@ const ProfileWishlist = lazy(() => import('@/routes/ProfileWishlist'));
 const ProfileLibrary = lazy(() => import('@/routes/ProfileLibrary'));
 const Settings = lazy(() => import('@/routes/Settings'));
 const Login = lazy(() => import('@/routes/Login'));
+const SteamCallback = lazy(() => import('@/routes/SteamCallback'));
 const Signup = lazy(() => import('@/routes/Signup'));
 const Recommend = lazy(() => import('@/routes/Recommend'));
 const Akinator = lazy(() => import('@/routes/Akinator'));
@@ -25,6 +26,7 @@ function App() {
         <Suspense fallback={<SuspenseFallback />}>
           <Routes>
             <Route path="/login" element={<AuthProvider><Login /></AuthProvider>} />
+            <Route path="/steam/callback" element={<AuthProvider><SteamCallback /></AuthProvider>} />
             <Route path="/signup" element={<Signup />} />
             <Route element={<AuthProvider><Layout /></AuthProvider>}>
               <Route path="/" element={<Home />} />
