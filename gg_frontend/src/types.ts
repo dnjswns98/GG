@@ -38,15 +38,19 @@ export interface Game {
   game_description: string;
   positive: number;
   negative: number;
-  window: boolean;
-  mac: boolean;
-  linux: boolean;
+  is_window: boolean;
+  is_mac: boolean;
+  is_linux: boolean;
   average_playtime_2weeks: number;
   average_playtime_forever: number;
   peak_ccu: number;
   rating: number;
   like_count: number;
   header_image: string;
+  created_at: string; // Or Date
+  updated_at: string; // Or Date
+  deleted_at?: string | null; // Or Date
+  is_deleted: boolean;
   // Assuming the API will return these as nested objects
   genres?: Genre[];
   categories?: Category[];
