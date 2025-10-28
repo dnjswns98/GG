@@ -28,10 +28,7 @@ public interface AuthRepository extends JpaRepository<Users, Long> {
     Optional<ReissueProjection> findReissueByUserId(@Param("userId") Long userId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query(value =
-            "update users " +
-                    "set refresh_token = NULL " +
-                    "where u.userId = :userId", nativeQuery = true)
+    @Query("update Users u set u.refreshToken = null where u.userId = :userId")
     int clearRefreshTokenByUserId(@Param("userId") Long userId);
 
     interface LoginProjection {
