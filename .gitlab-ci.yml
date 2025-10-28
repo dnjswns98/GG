@@ -28,7 +28,7 @@ test-job:
     
     - echo "Installing dependencies into venv..."
     # 3. (중요!) --system 플래그 제거. uv가 활성화된 venv에 설치
-    - uv pip install --no-cache -r requirements.txt
+    - uv pip install --no-cache -r AI-server/requirements.txt
     - uv pip install --no-cache pytest # 테스트에 필요하므로 venv에 설치
     
     - echo "Running tests..."
