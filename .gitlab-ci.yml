@@ -49,7 +49,7 @@ build-job:
   stage: build
   tags:
     - ai-lightsail-shell
-  before_script:
+  script:
     - docker build -t $IMAGE_TAG .
     - echo "Pushing image to GitLab Registry..."
     - docker push $IMAGE_TAG
