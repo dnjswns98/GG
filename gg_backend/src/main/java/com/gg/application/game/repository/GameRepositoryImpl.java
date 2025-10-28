@@ -1,15 +1,27 @@
 package com.gg.application.game.repository;
 
+import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
+import com.gg.application.game.dto.response.GameListResponseDto;
+import com.gg.application.game.entity.AttributeType;
+import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
+import com.querydsl.core.types.Order;
+import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.Projections;
+import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.ComparableExpressionBase;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
+import java.util.stream.Collectors;
 
 import static com.gg.application.game.entity.QGame.game;
 import static com.gg.application.game.entity.QGameAttribute.gameAttribute;
@@ -60,5 +72,175 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 .join(gameAttribute.attribute, attribute)
                 .where(gameAttribute.id.gameId.eq(gameId))
                 .fetch();
+    }
+
+    @Override
+    public Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable) {
+
+        BooleanBuilder where = new BooleanBuilder();
+
+        // 1) 기본 where 구성
+        if (req.getQ() != null && !req.getQ().isBlank()) {
+            where.and(game.gameName.containsIgnoreCase(req.getQ()));
+        }
+        if (req.getMinPrice() != null) {
+            where.and(game.gameFinalPrice.goe(req.getMinPrice()));
+        }
+        if (req.getMaxPrice() != null) {
+            where.and(game.gameFinalPrice.loe(req.getMaxPrice()));
+        }
+        if (req.getMinRating() != null) {
+            where.and(game.rating.goe(req.getMinRating()));
+        }
+        if (req.getDiscountFrom() != null) {
+            where.and(game.gameDiscount.goe(req.getDiscountFrom()));
+        }
+        if (req.getReleasedFrom() != null) {
+            where.and(game.releaseDate.goe(req.getReleasedFrom()));
+        }
+        if (req.getReleasedTo() != null) {
+            where.and(game.releaseDate.loe(req.getReleasedTo()));
+        }
+
+        // 2) 속성 필터(OR 매칭) — 서로 다른 축(genres/tags/categories)은 AND 결합
+        if (req.getGenres() != null && !req.getGenres().isEmpty()) {
+            where.and(existsAttributeIn(AttributeType.genre, req.getGenres()));
+        }
+        if (req.getTags() != null && !req.getTags().isEmpty()) {
+            where.and(existsAttributeIn(AttributeType.tag, req.getTags()));
+        }
+        if (req.getCategories() != null && !req.getCategories().isEmpty()) {
+            where.and(existsAttributeIn(AttributeType.category, req.getCategories()));
+        }
+
+        // 3) total count
+        Long total = queryFactory
+                .select(game.id.count())
+                .from(game)
+                .where(where)
+                .fetchOne();
+
+        long totalCount = (total == null ? 0L : total);
+        if (totalCount == 0) {
+            return Page.empty(pageable);
+        }
+
+        // 4) 페이지 대상 id 목록
+        List<Long> pageIds = queryFactory
+                .select(game.id)
+                .from(game)
+                .where(where)
+                .orderBy(resolveOrder(pageable.getSort()))
+                .offset(pageable.getOffset())
+                .limit(pageable.getPageSize())
+                .fetch();
+
+        if (pageIds.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        List<Tuple> rows = queryFactory
+                .select(
+                        game.id,
+                        game.gameName,
+                        game.gameInitialPrice,
+                        game.gameDiscount,
+                        game.gameFinalPrice,
+                        game.rating,
+                        attribute.name // 장르명
+                )
+                .from(game)
+                .leftJoin(gameAttribute).on(gameAttribute.id.gameId.eq(game.id))
+                .leftJoin(gameAttribute.attribute, attribute)
+                .on(attribute.type.eq(AttributeType.genre))
+                .where(game.id.in(pageIds))
+                .fetch();
+
+// id 기준으로 그룹핑
+        Map<Long, List<Tuple>> grouped = rows.stream()
+                .collect(Collectors.groupingBy(r -> r.get(game.id), LinkedHashMap::new, Collectors.toList()));
+
+// DTO 리스트 생성
+        List<GameListResponseDto> content = pageIds.stream()
+                .map(id -> {
+                    List<Tuple> tuples = grouped.getOrDefault(id, List.of());
+                    if (tuples.isEmpty()) {
+                        return null;
+                    }
+                    Tuple base = tuples.get(0);
+                    List<String> genres = tuples.stream()
+                            .map(t -> t.get(attribute.name))
+                            .filter(Objects::nonNull)
+                            .toList();
+
+                    return GameListResponseDto.builder()
+                            .gameId(base.get(game.id))
+                            .gameName(base.get(game.gameName))
+                            .gameInitialPrice(base.get(game.gameInitialPrice))
+                            .gameDiscount(base.get(game.gameDiscount))
+                            .gameFinalPrice(base.get(game.gameFinalPrice))
+                            .rating(base.get(game.rating))
+                            .genres(genres)
+                            .build();
+                })
+                .filter(Objects::nonNull)
+                .toList();
+
+        return new PageImpl<>(content, pageable, totalCount);
+
+    }
+
+    private BooleanExpression existsAttributeIn(AttributeType type, List<String> names) {
+        return com.querydsl.jpa.JPAExpressions
+                .selectOne()
+                .from(gameAttribute)
+                .join(gameAttribute.attribute, attribute)
+                .where(
+                        gameAttribute.id.gameId.eq(game.id)
+                                .and(attribute.type.eq(type))
+                                .and(attribute.name.in(names))
+                )
+                .exists();
+    }
+
+    private OrderSpecifier<?>[] resolveOrder(Sort sort) {
+        if (sort == null || sort.isUnsorted()) {
+            return new OrderSpecifier[] {
+                    new OrderSpecifier<>(Order.DESC, game.averagePlaytime2weeks)
+            };
+        }
+
+        List<OrderSpecifier<?>> list = new ArrayList<>();
+        for (Sort.Order order : sort) {
+            ComparableExpressionBase<?> expr = toExpr(order.getProperty());
+            if (expr != null) {
+                list.add(new OrderSpecifier<>(
+                        order.isAscending() ? Order.ASC : Order.DESC,
+                        expr
+                ));
+            }
+        }
+        if (list.isEmpty()) {
+            list.add(new OrderSpecifier<>(Order.DESC, game.averagePlaytime2weeks));
+        }
+
+        return list.toArray(OrderSpecifier[]::new);
+    }
+
+    private ComparableExpressionBase<?> toExpr(String key) {
+        if (key == null) return null;
+        String k = key.toLowerCase();
+        switch (k) {
+            case "rating": return game.rating;
+            case "price":
+            case "gamefinalprice": return game.gameFinalPrice;
+            case "releasedate": return game.releaseDate;
+            case "discount": return game.gameDiscount;
+            case "like":
+            case "likecount": return game.likeCount;
+            case "averageplaytime2weeks": return game.averagePlaytime2weeks;
+            case "averageplaytimeforever": return game.averagePlaytimeForever;
+            default: return null;
+        }
     }
 }
