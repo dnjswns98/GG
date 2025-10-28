@@ -10,47 +10,38 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
 
-  // Initialize auth state from localStorage on mount
   useEffect(() => {
-    const token = localStorage.getItem('accessToken');
-    if (token && token !== 'null' && token !== 'undefined' && token.trim() !== '') {
-      setAccessToken(token);
-      setIsLoggedIn(true);
-    } else {
-      // Clean up any invalid tokens
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('token');
-      setAccessToken(null);
-      setIsLoggedIn(false);
+    const storedUser = localStorage.getItem('user');
+    const storedToken = localStorage.getItem('accessToken');
+    if (storedUser && storedToken) {
+      setUser(JSON.parse(storedUser));
+      setAccessToken(storedToken);
     }
   }, []);
 
-  const login = (token?: string) => {
-    if (token) {
-      localStorage.setItem('accessToken', token);
-      setAccessToken(token);
-    }
-    setIsLoggedIn(true);
-    console.log('User logged in');
+  const login = (userData: User, token: string, refreshToken: string) => {
+    localStorage.setItem('user', JSON.stringify(userData));
+    localStorage.setItem('accessToken', token);
+    localStorage.setItem('refreshToken', refreshToken);
+    setUser(userData);
+    setAccessToken(token);
+    console.log('User logged in:', userData);
   };
 
   const logout = () => {
-    // Clear tokens from localStorage
+    localStorage.removeItem('user');
     localStorage.removeItem('accessToken');
-    localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
-
-    // Clear token from API client
+    setUser(null);
     setAccessToken(null);
-
-    setIsLoggedIn(false);
     console.log('User logged out');
   };
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn, login, logout }}>
+    <AuthContext.Provider value={{ user, accessToken, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
