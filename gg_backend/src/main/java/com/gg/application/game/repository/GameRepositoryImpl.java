@@ -11,6 +11,7 @@ import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.ComparableExpressionBase;
+import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -147,13 +148,14 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                         game.gameDiscount,
                         game.gameFinalPrice,
                         game.rating,
-                        attribute.name // 장르명
+                        attribute.name
                 )
                 .from(game)
                 .leftJoin(gameAttribute).on(gameAttribute.id.gameId.eq(game.id))
                 .leftJoin(gameAttribute.attribute, attribute)
                 .on(attribute.type.eq(AttributeType.genre))
-                .where(game.id.in(pageIds))
+                .where(where.and(game.id.in(pageIds)))
+                .orderBy(resolveOrder(pageable.getSort()))
                 .fetch();
 
 // id 기준으로 그룹핑
@@ -191,13 +193,13 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     }
 
     private BooleanExpression existsAttributeIn(AttributeType type, List<String> names) {
-        return com.querydsl.jpa.JPAExpressions
+        return JPAExpressions
                 .selectOne()
                 .from(gameAttribute)
                 .join(gameAttribute.attribute, attribute)
                 .where(
                         gameAttribute.id.gameId.eq(game.id)
-                                .and(attribute.type.eq(type))
+                                .and(attribute.type.stringValue().eq(type.name())) // 문자열 비교
                                 .and(attribute.name.in(names))
                 )
                 .exists();
@@ -210,30 +212,25 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             };
         }
 
-        List<OrderSpecifier<?>> list = new ArrayList<>();
-        for (Sort.Order order : sort) {
-            ComparableExpressionBase<?> expr = toExpr(order.getProperty());
-            if (expr != null) {
-                list.add(new OrderSpecifier<>(
-                        order.isAscending() ? Order.ASC : Order.DESC,
-                        expr
-                ));
-            }
-        }
-        if (list.isEmpty()) {
-            list.add(new OrderSpecifier<>(Order.DESC, game.averagePlaytime2weeks));
-        }
-
-        return list.toArray(OrderSpecifier[]::new);
+        return sort.stream()
+                .map(o -> {
+                    ComparableExpressionBase<?> expr = toExpr(o.getProperty());
+                    if (expr == null) return null;
+                    return new OrderSpecifier<>(
+                            o.isAscending() ? Order.ASC : Order.DESC,
+                            expr
+                    );
+                })
+                .filter(Objects::nonNull)
+                .toArray(OrderSpecifier[]::new);
     }
 
     private ComparableExpressionBase<?> toExpr(String key) {
         if (key == null) return null;
-        String k = key.toLowerCase();
-        switch (k) {
+        switch (key.toLowerCase()) {
             case "rating": return game.rating;
             case "price":
-            case "gamefinalprice": return game.gameFinalPrice;
+            case "gamefinalprice": return game.gameFinalPrice.coalesce(0);
             case "releasedate": return game.releaseDate;
             case "discount": return game.gameDiscount;
             case "like":
