@@ -50,11 +50,6 @@ build-job:
   tags:
     - ai-lightsail-shell
   before_script:
-    # Lightsail 서버에 설치된 Docker를 사용해 로그인
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-  script:
-    - echo "Building image..."
-    # Lightsail 서버에 설치된 Docker를 사용해 빌드
     - docker build -t $IMAGE_TAG .
     - echo "Pushing image to GitLab Registry..."
     - docker push $IMAGE_TAG
@@ -69,10 +64,6 @@ deploy-job:
   tags:
     - ai-lightsail-shell 
   before_script:
-    # build-job에서 이미 로그인했지만, 만약을 위해 한 번 더 로그인 (안전장치)
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-  script:
-    - echo "Deploying locally..."
     
     # (중요!) export 명령어 (GitLab 변수명과 일치해야 함)
     - export CI_REGISTRY_IMAGE=$CI_REGISTRY_IMAGE
