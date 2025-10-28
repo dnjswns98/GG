@@ -39,10 +39,10 @@ public class likeGamesService {
      */
     public void deleteLikeGames(likeGames likeGames) {
 //        Long userId = likeGames.getUserId();
-//        Long gameId = likeGames.getGameId();
+        Long gameId = likeGames.getGameId();
 
 //        Users user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("존재하지 않는 유저입니다."));
-//        Game game = gameRepository.findById(gameId).orElseThrow(() -> new RuntimeException("존재하지 않는 게임입니다."));
+        gameRepository.findById(gameId).orElseThrow(() -> new RuntimeException("존재하지 않는 게임입니다."));
         likeGamesRepository.delete(likeGames);
     }
 
