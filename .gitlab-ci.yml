@@ -5,6 +5,7 @@ stages:
 
 variables:
   # 빌드될 Docker 이미지의 전체 이름
+  CI_REGISTRY_IMAGE: registry.gitlab.com/s13-final/S13P31D106/ai-server
   IMAGE_TAG: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
 
 # =========================
@@ -52,6 +53,7 @@ build-job:
   script:
     - echo "IMAGE_TAG=$IMAGE_TAG"
     - echo "CI_REGISTRY_IMAGE=$CI_REGISTRY_IMAGE"
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
     - docker build -t $IMAGE_TAG AI-server
     - echo "Pushing image to GitLab Registry..."
     - docker push $IMAGE_TAG
