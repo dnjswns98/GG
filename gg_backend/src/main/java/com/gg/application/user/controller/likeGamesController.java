@@ -1,6 +1,7 @@
 package com.gg.application.user.controller;
 
 import com.gg.application.game.entity.Game;
+import com.gg.application.user.dto.response.likeGame;
 import com.gg.application.user.entity.likeGames;
 import com.gg.application.user.service.likeGamesService;
 import com.gg.config.security.CustomUserDetails;
@@ -17,9 +18,9 @@ public class likeGamesController {
     likeGamesService likeGamesService = new likeGamesService();
 
     @GetMapping("/me")
-    public ResponseEntity<List<Game>> getLikeGames(CustomUserDetails customUserDetails) {
+    public ResponseEntity<List<likeGame>> getLikeGames(CustomUserDetails customUserDetails) {
         try {
-            List<Game> games = likeGamesService.getLikeGames(customUserDetails.getUserId());
+            List<likeGame> games = likeGamesService.getLikeGames(customUserDetails.getUserId());
             return ResponseEntity.ok(games);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
