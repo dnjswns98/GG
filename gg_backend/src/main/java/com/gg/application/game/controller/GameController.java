@@ -1,6 +1,6 @@
 package com.gg.application.game.controller;
 
-import com.gg.application.game.dto.response.GameResponseDto;
+import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.service.GameService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -16,8 +16,8 @@ public class GameController {
     private final GameService gameService;
 
     @GetMapping("/{gameId}")
-    public ResponseEntity<GameResponseDto> getGameDetail(long gameId) {
-        GameResponseDto dto = gameService.getGameDetail(gameId);
+    public ResponseEntity<GameDetailResponseDto> getGameDetail(long gameId) {
+        GameDetailResponseDto dto = gameService.getGameDetail(gameId);
         return ResponseEntity.ok(dto);
     }
 }
