@@ -28,13 +28,40 @@ export interface SupportedLanguage {
   language: string;
 }
 
+// Backend API response type for game detail
+export interface GameDetailResponse {
+  gameId: number;
+  gameName: string;
+  releaseDate: string;
+  gameInitialPrice: number;
+  gameDiscount: number;
+  gameFinalPrice: number;
+  gameDescription: string;
+  positive: number;
+  negative: number;
+  isWindow: boolean;
+  isMac: boolean;
+  isLinux: boolean;
+  averagePlaytime2weeks: number;
+  averagePlaytimeForever: number;
+  peakCcu: number;
+  rating: number;
+  likeCount: number;
+  developers: string[];
+  publishers: string[];
+  genres: string[];
+  tags: string[];
+  categories: string[];
+  languages: string[];
+}
+
 export interface Game {
   game_id: number;
   game_name: string;
-  release_date: string; // Or Date
+  release_date: string;
   game_initial_price: number;
   game_discount: number;
-  gmae_final_price: number;
+  game_final_price: number; // Fixed typo: gmae -> game
   game_description: string;
   positive: number;
   negative: number;
@@ -46,15 +73,15 @@ export interface Game {
   peak_ccu: number;
   rating: number;
   like_count: number;
-  header_image: string;
-  // Assuming the API will return these as nested objects
-  genres?: Genre[];
-  categories?: Category[];
-  tags?: Tag[];
-  developers?: Developer[];
-  publishers?: Publisher[];
-  supported_languages?: SupportedLanguage[];
-  screenshots?: string[]; // This was in the original type, but not in the SQL schema. Keeping it for now.
+  header_image?: string;
+  // Changed to string arrays to match backend response
+  genres?: string[];
+  categories?: string[];
+  tags?: string[];
+  developers?: string[];
+  publishers?: string[];
+  supported_languages?: string[];
+  screenshots?: string[];
 }
 
 export interface User {

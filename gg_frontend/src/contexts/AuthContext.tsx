@@ -1,26 +1,50 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { setAccessToken } from '@/api/client';
 
 interface AuthContextType {
   isLoggedIn: boolean;
-  login: () => void;
+  login: (token?: string) => void;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false); // 초기값은 false
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
 
-  const login = () => {
-    // 실제 로그인 로직 (API 호출 등)이 여기에 들어갑니다.
-    // 현재는 더미 로그인으로 설정
+  // Initialize auth state from localStorage on mount
+  useEffect(() => {
+    const token = localStorage.getItem('accessToken');
+    if (token && token !== 'null' && token !== 'undefined' && token.trim() !== '') {
+      setAccessToken(token);
+      setIsLoggedIn(true);
+    } else {
+      // Clean up any invalid tokens
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('token');
+      setAccessToken(null);
+      setIsLoggedIn(false);
+    }
+  }, []);
+
+  const login = (token?: string) => {
+    if (token) {
+      localStorage.setItem('accessToken', token);
+      setAccessToken(token);
+    }
     setIsLoggedIn(true);
     console.log('User logged in');
   };
 
   const logout = () => {
-    // 실제 로그아웃 로직이 여기에 들어갑니다.
-    // 현재는 더미 로그아웃으로 설정
+    // Clear tokens from localStorage
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
+
+    // Clear token from API client
+    setAccessToken(null);
+
     setIsLoggedIn(false);
     console.log('User logged out');
   };
