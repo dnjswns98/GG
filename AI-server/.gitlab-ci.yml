@@ -1,0 +1,175 @@
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  # 빌드될 Docker 이미지의 전체 이름
+  IMAGE_TAG: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+
+# =========================
+# 1. Test 스테이지
+# =========================
+test-job:
+  stage: test
+  # (중요!) 이 Runner를 사용하라고 태그 지정
+  tags:
+    - ai-lightsail-shell
+  script:
+    - echo "Testing on host machine..."
+    # Lightsail 서버에 설치된 uv를 직접 사용
+    - uv pip install --system --no-cache -r requirements.txt
+    - echo "Test complete."
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev-AI"
+
+# =========================
+# 2. Build 스테이지
+# =========================
+build-job:
+  stage: build
+  # (중요!) 이 Runner를 사용하라고 태그 지정
+  tags:
+    - ai-lightsail-shell
+  before_script:
+    # Lightsail 서버에 설치된 Docker를 사용해 로그인
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    - echo "Building image..."
+    # Lightsail 서버에 설치된 Docker를 사용해 빌드
+    - docker build -t $IMAGE_TAG .
+    - echo "Pushing image to GitLab Registry..."
+    - docker push $IMAGE_TAG
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev-AI"
+
+# =========================
+# 3. Deploy 스테이지 (가장 간단해짐)
+# =========================
+deploy-job:
+  stage: deploy
+  # (중요!) 이 Runner를 사용하라고 태그 지정
+  tags:
+    - ai-lightsail-shell
+  script:
+    - echo "Deploying locally..."
+
+    # 1. (중요!) 환경 변수 설정 (SSH가 없으므로 바로 export)
+    # GitLab 기본 변수들
+    export CI_REGISTRY_IMAGE=$CI_REGISTRY_IMAGE
+    export CI_COMMIT_SHA=$CI_COMMIT_SHA
+    
+    # main.py(Settings)가 사용할 변수들 (AI_ 접두사)
+    export LLM_ENDPOINT=$LLM_ENDPOINT
+    # (다른 변수들도 여기에 export 추가)
+
+    # 2. docker-compose.yml 파일이 있는 디렉터리로 이동
+    cd /home/ubuntu/AI/
+    echo "Current directory: $(pwd)"
+
+    # 3. 새 이미지 PULL (docker login은 build-job에서 이미 했음)
+    echo "Pulling new image: $IMAGE_TAG"
+    docker-compose pull
+
+    # 4. 새 컨테이너 실행
+    echo "Starting new container..."
+    docker-compose up -d --force-recreate
+
+    # 5. 사용하지 않는 이전 이미지 정리
+    echo "Cleaning up old images..."
+    docker image prune -f
+
+    echo "🚀 Deployment complete!"
+
+  environment:
+    name: development
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev-AI"# 🚀 GitLab CI/CD 파이프라인 (Shell Executor 최종본)
+
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  # 빌드될 Docker 이미지의 전체 이름
+  IMAGE_TAG: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+
+# =========================
+# 1. Test 스테이지
+# =========================
+test-job:
+  stage: test
+  # (중요!) 이 Runner를 사용하라고 태그 지정
+  tags:
+    - ai-lightsail-shell
+  script:
+    - echo "Testing on host machine..."
+    # Lightsail 서버에 설치된 uv를 직접 사용
+    - uv pip install --system --no-cache -r requirements.txt
+    - echo "Test complete."
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev-AI"
+
+# =========================
+# 2. Build 스테이지
+# =========================
+build-job:
+  stage: build
+  # (중요!) 이 Runner를 사용하라고 태그 지정
+  tags:
+    - ai-lightsail-shell
+  before_script:
+    # Lightsail 서버에 설치된 Docker를 사용해 로그인
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    - echo "Building image..."
+    # Lightsail 서버에 설치된 Docker를 사용해 빌드
+    - docker build -t $IMAGE_TAG .
+    - echo "Pushing image to GitLab Registry..."
+    - docker push $IMAGE_TAG
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev-AI"
+
+# =========================
+# 3. Deploy 스테이지 (가장 간단해짐)
+# =========================
+deploy-job:
+  stage: deploy
+  # (중요!) 이 Runner를 사용하라고 태그 지정
+  tags:
+    - ai-lightsail-shell
+  script:
+    - echo "Deploying locally..."
+
+    # 1. (중요!) 환경 변수 설정 (SSH가 없으므로 바로 export)
+    # GitLab 기본 변수들
+    export CI_REGISTRY_IMAGE=$CI_REGISTRY_IMAGE
+    export CI_COMMIT_SHA=$CI_COMMIT_SHA
+    
+    # main.py(Settings)가 사용할 변수들 (AI_ 접두사)
+    export LLM_ENDPOINT=$LLM_ENDPOINT
+    # (다른 변수들도 여기에 export 추가)
+
+    # 2. docker-compose.yml 파일이 있는 디렉터리로 이동
+    cd /home/ubuntu/AI/
+    echo "Current directory: $(pwd)"
+
+    # 3. 새 이미지 PULL (docker login은 build-job에서 이미 했음)
+    echo "Pulling new image: $IMAGE_TAG"
+    docker-compose pull
+
+    # 4. 새 컨테이너 실행
+    echo "Starting new container..."
+    docker-compose up -d --force-recreate
+
+    # 5. 사용하지 않는 이전 이미지 정리
+    echo "Cleaning up old images..."
+    docker image prune -f
+
+    echo "Deployment complete!"
+
+  environment:
+    name: development
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev-AI"
