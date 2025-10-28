@@ -5,17 +5,20 @@ import com.gg.application.user.dto.response.likeGame;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.user.entity.LikeGames;
 import com.gg.application.user.entity.LikeGamesId;
-import com.gg.application.user.entity.Users;
 import com.gg.application.user.repository.UserRepository;
 import com.gg.application.user.repository.likeGamesRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.eclipse.jdt.internal.compiler.problem.ProblemSeverities.Optional;
+
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class likeGamesService {
 
     private final likeGamesRepository likeGamesRepository;
@@ -30,10 +33,10 @@ public class likeGamesService {
      *
      */
     public List<likeGame> getLikeGames(Long userId) {
-        List<LikeGames> likeGamesList = likeGamesRepository.findAllByIdUserId(userId);
+        List<LikeGames> likeGamesList = likeGamesRepository.findAllByUserId(userId);
         List<likeGame> response = new ArrayList<>();
         for(LikeGames likeGames : likeGamesList){
-            Long gameId = likeGames.getGame().getId();
+            Long gameId = likeGames.getGameId();
             Game game = gameRepository.getById(gameId);
 
             response.add(
@@ -70,14 +73,13 @@ public class likeGamesService {
      *
      */
     public void addLikeGames(Long userId, Long gameId) {
-        Users user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("존재하지 않는 유저입니다."));
-        Game game = gameRepository.findById(gameId).orElseThrow(() -> new RuntimeException("존재하지 않는 게임입니다."));
+        userRepository.findById(userId).orElseThrow(() -> new RuntimeException("존재하지 않는 유저입니다."));
+        gameRepository.findById(gameId).orElseThrow(()-> new RuntimeException("존재하지 않는 게임입니다."));
 
         LikeGames likeGames = new LikeGames();
-        likeGames.setId(new LikeGamesId(userId, gameId));
-        likeGames.setUser(user);
-        likeGames.setGame(game);
-        
+        likeGames.setUserId(userId);
+        likeGames.setGameId(gameId);
+
         likeGamesRepository.save(likeGames);
     }
 }

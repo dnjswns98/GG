@@ -9,7 +9,6 @@ import java.util.List;
 
 @Repository
 public interface likeGamesRepository extends JpaRepository<LikeGames, LikeGamesId> {
-
-    List<LikeGames> findAllByIdUserId(Long userId);
-
+    List<LikeGames> findAllByUserId(Long userId);
 }
+

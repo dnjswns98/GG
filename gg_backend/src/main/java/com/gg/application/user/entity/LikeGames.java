@@ -1,6 +1,5 @@
 package com.gg.application.user.entity;
 
-import com.gg.application.game.entity.Game;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -9,18 +8,14 @@ import lombok.*;
 @Getter
 @Setter
 @NoArgsConstructor
+@IdClass(LikeGamesId.class)
 public class LikeGames {
 
-    @EmbeddedId
-    private LikeGamesId id;
+    @Id
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 
-    @MapsId("userId")
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private Users user;
-
-    @MapsId("gameId")
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "game_id", nullable = false)
-    private Game game;
+    @Id
+    @Column(name = "game_id", nullable = false)
+    private Long gameId;
 }
