@@ -50,7 +50,7 @@ build-job:
   tags:
     - ai-lightsail-shell
   script:
-    - docker build -t $IMAGE_TAG .
+    - docker build -t $IMAGE_TAG AI-server
     - echo "Pushing image to GitLab Registry..."
     - docker push $IMAGE_TAG
   rules:
