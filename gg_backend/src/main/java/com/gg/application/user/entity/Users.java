@@ -42,14 +42,13 @@ public class Users {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
-    @Column(name = "is_deleted", nullable = false)
+    @Column(name = "is_deleted", nullable = false, columnDefinition = "boolean default false")
     private boolean isDeleted;
 
     @Builder
     public Users(Long steamId, String userName) {
         this.steamId = steamId;
         this.userName = userName;
-        this.isDeleted = false;
     }
 
     /**
@@ -58,6 +57,14 @@ public class Users {
     public void softDelete() {
         this.isDeleted = true;
         this.deletedAt = LocalDateTime.now();
+        this.refreshToken = null;
+    }
+
+    // 삭제 복구 처리
+    public void reactivate(String name) {
+        this.isDeleted = false;
+        this.deletedAt = null;
+        this.userName = name;
     }
 
     /**

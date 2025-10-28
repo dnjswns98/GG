@@ -7,4 +7,6 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<Users, Long> {
     Optional<Users> findBySteamId(Long steamId);
+
+    Optional<Users> findBySteamIdAndIsDeletedFalse(Long steamId);
 }

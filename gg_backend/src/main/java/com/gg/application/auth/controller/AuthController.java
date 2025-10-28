@@ -3,6 +3,7 @@ package com.gg.application.auth.controller;
 import com.gg.application.auth.dto.request.DevLoginRequestDto;
 import com.gg.application.auth.dto.request.DevSignupRequestDto;
 import com.gg.application.auth.dto.request.RefreshRequestDto;
+import com.gg.application.auth.dto.response.DevSignupResponseDto;
 import com.gg.application.auth.dto.response.LoginResponseDto;
 import com.gg.application.auth.dto.response.ReissueResponseDto;
 import com.gg.application.auth.service.AuthService;
@@ -45,7 +46,7 @@ public class AuthController {
 
     @PostMapping("/signup")
     @Operation(summary = "개발용 회원가입", description = "개발용 steamId, userName으로 회원가입")
-    public ResponseEntity<LoginResponseDto> signup(@RequestBody DevSignupRequestDto req) {
+    public ResponseEntity<DevSignupResponseDto> signup(@RequestBody DevSignupRequestDto req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.signup(req));
     }
 }
