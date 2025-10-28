@@ -23,7 +23,6 @@ public class Game {
     @Column(name = "game_id")
     private Long id;
 
-    @Lob
     @Column(name = "game_name", columnDefinition = "text")
     private String gameName;
 
@@ -72,7 +71,6 @@ public class Game {
     @Column(name = "like_count", columnDefinition = "int default 0")
     private int likeCount;
 
-    @Lob
     @Column(name = "header_image", columnDefinition = "text")
     private String headerImage;
 
