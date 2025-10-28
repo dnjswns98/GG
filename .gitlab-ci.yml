@@ -63,7 +63,7 @@ deploy-job:
   stage: deploy
   tags:
     - ai-lightsail-shell 
-  before_script:
+  script:
     
     # (중요!) export 명령어 (GitLab 변수명과 일치해야 함)
     - export CI_REGISTRY_IMAGE=$CI_REGISTRY_IMAGE
