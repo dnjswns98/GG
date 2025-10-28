@@ -6,6 +6,5 @@ services:
       - "80:8000"
     restart: always
     
-    # GitLab 변수(오른쪽)를 컨테이너 내부 변수(왼쪽)로 매핑
     environment:
       - LLM_ENDPOINT=${LLM_ENDPOINT}

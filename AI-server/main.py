@@ -27,7 +27,6 @@ settings = Settings()
 
 app = FastAPI(title="Chat Relay API", version="1.0.0")
 
-# CORS 설정 - 2번 서버(프론트엔드)에서 접근 가능하도록
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],  
