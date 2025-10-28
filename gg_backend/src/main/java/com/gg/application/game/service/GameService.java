@@ -55,16 +55,16 @@ public class GameService {
         );
     }
 
-    public PageResponse<GameListResponseDto> getGames(GameListRequestDto req, int page, int size) {
+    public PageResponse<GameListResponseDto> getGames(GameListRequestDto req, int page, int size, String sort, String order) {
         int p = page < 0 ? 0 : page;
         int s = size < 1 ? 20 : Math.min(size, 100);
 
-        Sort resolvedSort = sortResolver.resolve(req.getSort(), req.getOrder());
+        Sort resolvedSort = sortResolver.resolve(sort, order);
         Pageable pageable = PageRequest.of(p, s, resolvedSort);
 
         Page<GameListResponseDto> result = gameRepository.searchGame(req, pageable);
-        String sortKey = sortResolver.normalizeKey(req.getSort());
-        String sortOrder = sortResolver.normalizeOrder(req.getOrder());
+        String sortKey = sortResolver.normalizeKey(sort);
+        String sortOrder = sortResolver.normalizeOrder(order);
 
         return PageResponse.of(result, sortKey, sortOrder);
     }

@@ -28,11 +28,15 @@ public class GameController {
     @GetMapping
     @Operation(summary = "게임 목록", description = "게임 목록 조회(필터, 정렬, 검색)")
     public ResponseEntity<PageResponse<GameListResponseDto>> getGames(
-            @ParameterObject GameListRequestDto req,
+            @ModelAttribute GameListRequestDto req,
             @Parameter(description = "페이지(0-base)") @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") int size
+            @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") int size,
+            @Parameter(description = "정렬 키(rating|price|releaseDate|discount|like|averagePlaytime2weeks|averagePlaytimeForever)")
+            @RequestParam(defaultValue = "averagePlaytime2weeks") String sort,
+            @Parameter(description = "정렬 방향(asc|desc)")
+            @RequestParam(defaultValue = "desc") String order
     ) {
-        PageResponse<GameListResponseDto> body = gameService.getGames(req, page, size);
+        PageResponse<GameListResponseDto> body = gameService.getGames(req, page, size, sort, order);
         return ResponseEntity.ok(body);
     }
 }
