@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  web:
+    image: ${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}
+    container_name: my-ai-app-container
+    ports:
+      - "80:8000"
+    restart: always
+    
+    # GitLab 변수(오른쪽)를 컨테이너 내부 변수(왼쪽)로 매핑
+    environment:
+      - LLM_ENDPOINT=${LLM_ENDPOINT}
