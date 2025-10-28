@@ -39,9 +39,9 @@ public class JwtProvider {
         Date expiry = new Date(now.getTime() + ACCESS_TOKEN_EXPIRE_SECONDS);
 
         return Jwts.builder()
-                .setSubject(String.valueOf(user.getUserId()))
-                .claim("email", user.getEmail())
-                .claim("nickname", user.getNickname())
+                .setSubject(String.valueOf(user.getId()))
+                .claim("steamId", user.getSteamId())
+                .claim("userName", user.getUserName())
                 .setIssuedAt(now)
                 .setExpiration(expiry)
                 .signWith(key, SignatureAlgorithm.HS256)
@@ -53,8 +53,8 @@ public class JwtProvider {
         Date expiry = new Date(now.getTime() + REFRESH_TOKEN_EXPIRE_SECONDS);
 
         return Jwts.builder()
-                .setSubject(String.valueOf(user.getUserId()))
-                .claim("email", user.getEmail())
+                .setSubject(String.valueOf(user.getId()))
+                .claim("steamId", user.getSteamId())
                 .setIssuedAt(now)
                 .setExpiration(expiry)
                 .signWith(key, SignatureAlgorithm.HS256)
@@ -66,19 +66,20 @@ public class JwtProvider {
         try {
             Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token);
             return true;
+        } catch (io.jsonwebtoken.ExpiredJwtException e) {
+            return false; // 만료
         } catch (JwtException | IllegalArgumentException e) {
-            // 토큰이 유효하지 않음
-            return false;
+            return false; // 서명오류/변조/형식오류 등
         }
     }
 
-    public String getEmailFromToken(String token) {
+    public Long getSteamIdFromToken(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(key)
                 .build()
                 .parseClaimsJws(token)
                 .getBody()
-                .get("email", String.class);
+                .get("steamId", Long.class);
     }
 
 
@@ -91,13 +92,13 @@ public class JwtProvider {
                         .getBody().getSubject());
     }
 
-    public String getNickNameFromToken(String token) {
+    public String getUserNameFromToken(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(key)
                 .build()
                 .parseClaimsJws(token)
                 .getBody()
-                .get("nickname", String.class);
+                .get("userName", String.class);
     }
 }
 

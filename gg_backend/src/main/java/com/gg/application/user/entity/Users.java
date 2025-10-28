@@ -1,0 +1,74 @@
+package com.gg.application.user.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "users")
+@Getter
+@EntityListeners(AuditingEntityListener.class)
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@DynamicUpdate
+public class Users {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // SERIAL
+    @Column(name = "user_id")
+    private Long userId;
+
+    @Column(name = "steam_id", nullable = false)
+    private Long steamId;
+
+    @Column(name = "user_name", nullable = false, length = 20)
+    private String userName;
+
+    @Column(name = "refresh_token")
+    private String refreshToken;
+
+    @CreatedDate
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @LastModifiedDate
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @Column(name = "is_deleted", nullable = false)
+    private boolean isDeleted;
+
+    @Builder
+    public Users(Long steamId, String userName) {
+        this.steamId = steamId;
+        this.userName = userName;
+        this.isDeleted = false;
+    }
+
+    /**
+     * 삭제 처리 메서드 (Soft Delete)
+     */
+    public void softDelete() {
+        this.isDeleted = true;
+        this.deletedAt = LocalDateTime.now();
+    }
+
+    /**
+     * 닉네임 변경 등 업데이트 시 호출
+     */
+    public void updateUserName(String newName) {
+        this.userName = newName;
+    }
+
+    public void updateRefreshToken(String refreshToken) {
+        this.refreshToken = refreshToken;
+    }
+}
+
