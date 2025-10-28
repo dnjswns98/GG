@@ -39,7 +39,7 @@ public class Game {
     @Column(name = "game_final_price")
     private int gameFinalPrice;
 
-    @Column(name = "game_description")
+    @Column(name = "game_description", columnDefinition = "text")
     private String gameDescription;
 
     @Column(name = "positive")

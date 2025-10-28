@@ -1,7 +1,6 @@
 package com.gg.application.game.repository;
 
-import com.gg.application.game.dto.response.GameResponseDto;
-import com.gg.application.game.entity.QGame;
+import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.impl.JPAQueryFactory;
@@ -25,9 +24,9 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     private final JPAQueryFactory queryFactory;
 
     @Override
-    public Optional<GameResponseDto> findGameBase(long gameId) {
-        GameResponseDto dto = queryFactory
-                .select(Projections.fields(GameResponseDto.class,
+    public Optional<GameDetailResponseDto> findGameBase(long gameId) {
+        GameDetailResponseDto dto = queryFactory
+                .select(Projections.fields(GameDetailResponseDto.class,
                         game.id.as("gameId"),
                         game.gameName.as("gameName"),
                         game.releaseDate.as("releaseDate"),
