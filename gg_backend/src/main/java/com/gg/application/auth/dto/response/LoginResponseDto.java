@@ -7,7 +7,7 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LoginResponseDto {
-    private Long userId;
+    private Integer userId;
     private Long steamId;
     private String userName;
     private String accessToken;

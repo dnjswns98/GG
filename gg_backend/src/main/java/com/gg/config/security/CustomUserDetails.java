@@ -11,11 +11,11 @@ import java.util.Collections;
 @Getter
 public class CustomUserDetails implements UserDetails {
 
-    private final Long userId;
+    private final Integer userId;
     private final Long steamId;
     private final String userName;
 
-    public CustomUserDetails(Long userId, Long steamId, String userName) {
+    public CustomUserDetails(Integer userId, Long steamId, String userName) {
         this.userId = userId;
         this.steamId = steamId;
         this.userName = userName;
@@ -25,7 +25,7 @@ public class CustomUserDetails implements UserDetails {
         return new CustomUserDetails(p.getUserId(), p.getSteamId(), p.getUserName());
     }
 
-    public static CustomUserDetails fromJwtClaims(Long userId, Long steamId, String userName) {
+    public static CustomUserDetails fromJwtClaims(Integer userId, Long steamId, String userName) {
         return new CustomUserDetails(userId, steamId, userName);
     }
 

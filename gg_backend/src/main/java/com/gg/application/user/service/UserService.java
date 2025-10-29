@@ -1,7 +1,7 @@
 package com.gg.application.user.service;
 
 import com.gg.application.auth.repository.AuthRepository;
-import com.gg.application.user.entity.Users;
+import com.gg.application.user.entity.User;
 import com.gg.application.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.json.simple.JSONArray;
@@ -35,17 +35,17 @@ public class UserService {
     /**
      * 유저가 존재하면 반환 / 삭제된 계정이면 복구 / 없으면 Steam API로 이름 가져와 신규 생성 후 저장
      */
-    public Users findOrCreateBySteamId(Long steamId) throws IOException, ParseException {
+    public User findOrCreateBySteamId(Long steamId) throws IOException, ParseException {
         // 1) 활성 유저 우선 반환
-        Optional<Users> active = userRepository.findBySteamIdAndIsDeletedFalse(steamId);
+        Optional<User> active = userRepository.findBySteamIdAndIsDeletedFalse(steamId);
         if (active.isPresent()) {
             return active.get();
         }
 
         // 2) 삭제된 계정 조회
-        Optional<Users> any = userRepository.findBySteamId(steamId);
+        Optional<User> any = userRepository.findBySteamId(steamId);
         if (any.isPresent()) {
-            Users u = any.get();
+            User u = any.get();
             if (u.isDeleted()) {
                 // 복구 시 닉네임 갱신(원하면 유지도 가능)
                 String name = getUserNameFromSteam(steamId);
@@ -57,7 +57,7 @@ public class UserService {
         // 3) 신규 생성
         String name = getUserNameFromSteam(steamId);
         return userRepository.save(
-                Users.builder()
+                User.builder()
                         .steamId(steamId)
                         .userName(name)
                         .build()
@@ -102,7 +102,7 @@ public class UserService {
     }
 
     @Transactional
-    public void deleteUser(Long userId) {
+    public void deleteUser(Integer userId) {
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("user not found: " + userId));
 

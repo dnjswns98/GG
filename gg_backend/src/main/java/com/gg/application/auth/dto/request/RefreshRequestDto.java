@@ -4,6 +4,6 @@ import lombok.Getter;
 
 @Getter
 public class RefreshRequestDto {
-    private Long userId;
+    private Integer userId;
     private String refreshToken;
 }

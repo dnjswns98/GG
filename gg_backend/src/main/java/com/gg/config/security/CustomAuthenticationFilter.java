@@ -34,7 +34,7 @@ public class CustomAuthenticationFilter extends OncePerRequestFilter {
             String token = authHeader.substring("Bearer ".length());
 
             if (jwtProvider.validateToken(token)) {
-                Long userId = jwtProvider.getUserIdFromToken(token);
+                Integer userId = jwtProvider.getUserIdFromToken(token);
                 Long steamId = jwtProvider.getSteamIdFromToken(token);
                 String userName = jwtProvider.getUserNameFromToken(token);
 

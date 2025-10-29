@@ -8,11 +8,10 @@ import com.gg.application.auth.dto.response.LoginResponseDto;
 import com.gg.application.auth.dto.response.ReissueResponseDto;
 import com.gg.application.auth.repository.AuthRepository;
 import com.gg.application.auth.repository.AuthRepository.ReissueProjection;
-import com.gg.application.user.entity.Users;
+import com.gg.application.user.entity.User;
 import com.gg.application.user.repository.UserRepository;
 import com.gg.common.jwt.JwtProvider;
 import com.gg.common.jwt.JwtUserDto;
-import com.gg.config.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,9 +59,9 @@ public class AuthService {
             throw new IllegalStateException("이미 가입된 사용자입니다.");
         }
 
-        Optional<Users> existing = userRepository.findBySteamId(req.getSteamId());
+        Optional<User> existing = userRepository.findBySteamId(req.getSteamId());
 
-        Users user;
+        User user;
         boolean reactivated = false;
 
         if (existing.isPresent()) { // 삭제된 계정이라면 복구
@@ -71,7 +70,7 @@ public class AuthService {
             reactivated = true;
         } else { // 없는 계정이라면 회원가입
             user = userRepository.save(
-                    Users.builder()
+                    User.builder()
                             .steamId(req.getSteamId())
                             .userName(req.getUserName())
                             .build()
@@ -87,7 +86,7 @@ public class AuthService {
             throw new IllegalArgumentException("steamId는 필수입니다.");
         }
 
-        Users user = userRepository.findBySteamId(req.getSteamId())
+        User user = userRepository.findBySteamId(req.getSteamId())
                 .orElseThrow(() -> new IllegalArgumentException("가입되지 않은 사용자입니다."));
 
         if(user.isDeleted()){
@@ -100,7 +99,7 @@ public class AuthService {
     /**
      * Access/Refresh 발급 + Refresh 저장
      */
-    private LoginResponseDto issueTokens(Users user) {
+    private LoginResponseDto issueTokens(User user) {
         JwtUserDto principal = new JwtUserDto(user.getUserId(), user.getSteamId(), user.getUserName());
         String access  = jwtProvider.generateToken(principal);
         String refresh = jwtProvider.generateRefreshToken(principal);

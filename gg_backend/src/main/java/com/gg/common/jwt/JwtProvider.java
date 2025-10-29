@@ -83,8 +83,8 @@ public class JwtProvider {
     }
 
 
-    public Long getUserIdFromToken(String token) {
-        return Long.parseLong(
+    public Integer getUserIdFromToken(String token) {
+        return Integer.parseInt(
                 Jwts.parserBuilder()
                         .setSigningKey(key)
                         .build()

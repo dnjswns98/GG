@@ -1,25 +1,18 @@
 package com.gg.application.auth.service;
 
-import com.gg.application.auth.dto.response.LoginResponseDto;
-import com.gg.application.user.entity.Users;
+import com.gg.application.user.entity.User;
 import com.gg.application.user.service.UserService;
 import com.gg.application.auth.repository.AuthRepository;
 import com.gg.common.jwt.JwtProvider;
 import com.gg.common.jwt.JwtUserDto;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 import java.util.regex.*;
@@ -57,7 +50,7 @@ public class SteamAuthService {
         Long steamId = extractSteamId(claimedId);
 
         // 유저 조회/생성 (이름은 Steam API로 조회)
-        Users user = userService.findOrCreateBySteamId(steamId);
+        User user = userService.findOrCreateBySteamId(steamId);
 
         // JWT 발급
         JwtUserDto jwtUser = new JwtUserDto(user.getUserId(), user.getSteamId(), user.getUserName());

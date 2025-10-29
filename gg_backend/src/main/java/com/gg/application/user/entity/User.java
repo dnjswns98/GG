@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 @EntityListeners(AuditingEntityListener.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @DynamicUpdate
-public class Users {
+public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY) // SERIAL
     @Column(name = "user_id")
-    private Long userId;
+    private Integer userId;
 
     @Column(name = "steam_id", nullable = false)
     private Long steamId;
@@ -46,7 +46,7 @@ public class Users {
     private boolean isDeleted;
 
     @Builder
-    public Users(Long steamId, String userName) {
+    public User(Long steamId, String userName) {
         this.steamId = steamId;
         this.userName = userName;
     }
