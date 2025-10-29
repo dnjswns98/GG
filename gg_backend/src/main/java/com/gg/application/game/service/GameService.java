@@ -1,11 +1,18 @@
 package com.gg.application.game.service;
 
-import com.gg.application.game.dto.response.GameResponseDto;
+import com.gg.application.game.dto.request.GameListRequestDto;
+import com.gg.application.game.dto.response.GameDetailResponseDto;
+import com.gg.application.game.dto.response.GameListResponseDto;
+import com.gg.application.game.dto.response.PageResponse;
 import com.gg.application.game.entity.AttributeType;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.common.exception.NotFoundException;
 import com.querydsl.core.Tuple;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,16 +29,17 @@ import static com.gg.application.game.entity.QAttribute.attribute;
 public class GameService {
 
     private final GameRepository gameRepository;
+    private final SortResolver sortResolver = new SortResolver();
 
-    public GameResponseDto getGameDetail(long gameId) {
-        GameResponseDto dto = gameRepository.findGameBase(gameId)
+    public GameDetailResponseDto getGameDetail(long gameId) {
+        GameDetailResponseDto dto = gameRepository.findGameBase(gameId)
                 .orElseThrow(() -> new NotFoundException("게임을 찾을 수 없습니다."));
 
         List<Tuple> attrs = gameRepository.findAttributes(gameId);
         Map<String, List<String>> byType = groupByType(attrs);
 
         // DTO 새로 생성 (모든 필드 + attributes 채워서)
-        return new GameResponseDto(
+        return new GameDetailResponseDto(
                 dto.getGameId(), dto.getGameName(), dto.getReleaseDate(),
                 dto.getGameInitialPrice(), dto.getGameDiscount(), dto.getGameFinalPrice(),
                 dto.getGameDescription(), dto.getPositive(), dto.getNegative(),
@@ -47,6 +55,20 @@ public class GameService {
         );
     }
 
+    public PageResponse<GameListResponseDto> getGames(GameListRequestDto req, int page, int size, String sort, String order) {
+        int p = page < 0 ? 0 : page;
+        int s = size < 1 ? 20 : Math.min(size, 100);
+
+        Sort resolvedSort = sortResolver.resolve(sort, order);
+        Pageable pageable = PageRequest.of(p, s, resolvedSort);
+
+        Page<GameListResponseDto> result = gameRepository.searchGame(req, pageable);
+        String sortKey = sortResolver.normalizeKey(sort);
+        String sortOrder = sortResolver.normalizeOrder(order);
+
+        return PageResponse.of(result, sortKey, sortOrder);
+    }
+
     private Map<String, List<String>> groupByType(List<Tuple> rows) {
         Map<String, List<String>> map = new HashMap<>();
         for (Tuple t : rows) {
@@ -56,5 +78,50 @@ public class GameService {
             map.computeIfAbsent(type, k -> new ArrayList<>()).add(name);
         }
         return map;
+    }
+
+    static final class SortResolver {
+
+        Sort resolve(String sortKey, String order) {
+            String normalizedKey = normalizeKey(sortKey);
+            Sort.Direction dir = parseDirection(order);
+
+            switch (normalizedKey.toLowerCase()) {
+                case "price":
+                case "gamefinalprice":
+                    return Sort.by(dir, "gameFinalPrice");
+                case "releasedate":
+                    return Sort.by(dir, "releaseDate");
+                case "discount":
+                    return Sort.by(dir, "gameDiscount");
+                case "like":
+                case "likecount":
+                    return Sort.by(dir, "likeCount");
+                case "rating":
+                    return Sort.by(dir, "rating");
+                case "averageplaytime2weeks":
+                    return Sort.by(dir, "averagePlaytime2weeks");
+                case "averageplaytimeforever":
+                    return Sort.by(dir, "averagePlaytimeForever");
+                default:
+                    // 기본 정렬: 최근 2주 플레이 시간 DESC
+                    return Sort.by(Sort.Direction.DESC, "averagePlaytime2weeks");
+            }
+        }
+
+        String normalizeKey(String key) {
+            if (key == null || key.isBlank()) return "averagePlaytime2weeks";
+            return key;
+        }
+
+        String normalizeOrder(String order) {
+            if (order == null || order.isBlank()) return "desc";
+            return order.toLowerCase();
+        }
+
+        Sort.Direction parseDirection(String order) {
+            String normalized = normalizeOrder(order);
+            return "asc".equals(normalized) ? Sort.Direction.ASC : Sort.Direction.DESC;
+        }
     }
 }

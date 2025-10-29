@@ -8,7 +8,7 @@ import java.util.List;
 
 @Getter
 @NoArgsConstructor
-public class GameResponseDto {
+public class GameDetailResponseDto {
     private Long gameId;
     private String gameName;
     private LocalDate releaseDate;
@@ -34,7 +34,7 @@ public class GameResponseDto {
     private List<String> categories;
     private List<String> languages;
 
-    public GameResponseDto(
+    public GameDetailResponseDto(
             Long gameId, String gameName, LocalDate releaseDate,
             int gameInitialPrice, int gameDiscount, int gameFinalPrice,
             String gameDescription, int positive, int negative,

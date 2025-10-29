@@ -6,8 +6,9 @@ import Section from '@/components/Section';
 import GameCard from '@/components/GameCard';
 import SkeletonCard from '@/components/SkeletonCard';
 import ImageWithFallback from '@/components/ImageWithFallback';
-import { Star, Tag, Calendar, Gamepad } from 'lucide-react';
+import { Star, Tag, Calendar, Gamepad, ThumbsUp, ThumbsDown, Clock, Users, Heart } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
+import { FaWindows, FaApple, FaLinux } from 'react-icons/fa';
 
 /**
  * 게임 상세 정보 페이지 컴포넌트입니다.
@@ -26,8 +27,6 @@ const GameDetail = () => {
     const fetchGameData = async () => {
       if (!id) return;
       setLoading(true);
-      // The `getGameById` function is expected to be updated to work with the new data structure.
-      // The mock implementation might need changes, which are not covered here.
       const numericId = parseInt(id, 10);
       const [gameData, similarData] = await Promise.all([
         getGameById(numericId),
@@ -48,22 +47,36 @@ const GameDetail = () => {
     return <EmptyState message="게임을 찾을 수 없습니다." />;
   }
 
+  const formatPlaytime = (minutes: number) => {
+    if (minutes < 60) return `${minutes}분`;
+    return `${(minutes / 60).toFixed(1)}시간`;
+  }
+
   return (
     <div>
       {/* 게임 커버 이미지 및 제목 */}
       <div className="relative h-64 md:h-96 rounded-xl overflow-hidden mb-8">
-        <ImageWithFallback src={game.screenshots?.[0] || game.header_image} alt={`${game.game_name} 커버`} className="w-full h-full object-cover" />
+        <ImageWithFallback src={game.header_image} alt={`${game.game_name} 커버`} className="w-full h-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
         <div className="absolute bottom-0 left-0 p-8">
            <h1 className="text-4xl md:text-5xl font-bold text-primary">{game.game_name}</h1>
-           <p className="text-lg text-muted mt-2">{game.genres?.map(g => g.genre_name).join(', ')}</p>
         </div>
+        <button 
+          onClick={(e) => {
+            e.preventDefault();
+            console.log(`Added ${game.game_name} to wishlist`);
+          }}
+          className="absolute top-4 right-4 p-2 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors"
+          aria-label="위시리스트에 추가"
+        >
+          <Heart className="w-6 h-6" />
+        </button>
       </div>
       
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
           {/* 게임 개요 */}
-          <Section title="개요">
+          <Section title="게임 설명">
             <p className="text-muted leading-relaxed">{game.game_description}</p>
           </Section>
           {/* 스크린샷 */}
@@ -78,14 +91,29 @@ const GameDetail = () => {
         <div className="lg:col-span-1">
           {/* 게임 정보 및 '위시리스트' 버튼 */}
           <div className="bg-surface p-6 rounded-lg shadow-soft sticky top-24">
-            <button className="w-full mb-6 p-3 bg-accent text-accent-foreground rounded-md font-semibold hover:bg-accent-hover transition-colors">
-              위시리스트에 추가
-            </button>
+
             <div className="space-y-4 text-sm text-muted-foreground">
-               <div className="flex items-center gap-2"><Star className="w-5 h-5 text-yellow-400"/> <span><strong>평점:</strong> {game.rating} / 5.0</span></div>
-               <div className="flex items-center gap-2"><Tag className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">가격:</strong> {game.gmae_final_price === 0 ? '무료' : `$${(game.gmae_final_price / 100).toFixed(2)}`}</span></div>
+               <div className="flex items-center gap-2"><Star className="w-5 h-5 text-yellow-400"/> <span><strong>평점:</strong> {game.rating.toFixed(1)} / 10.0</span></div>
+               <div className="flex items-center gap-2"><ThumbsUp className="w-5 h-5 text-green-500"/> <span><strong>긍정적:</strong> {game.positive}</span></div>
+               <div className="flex items-center gap-2"><ThumbsDown className="w-5 h-5 text-red-500"/> <span><strong>부정적:</strong> {game.negative}</span></div>
+               <div className="flex items-center gap-2"><Tag className="w-5 h-5 text-accent"/> 
+                <span>
+                  <strong className="text-foreground">가격:</strong>
+                  {game.game_discount > 0 && <span className="line-through ml-2">${(game.game_initial_price / 100).toFixed(2)}</span>}
+                  <span className="ml-2 font-bold text-foreground">${(game.gmae_final_price / 100).toFixed(2)}</span>
+                  {game.game_discount > 0 && <span className="ml-2 text-green-500">({game.game_discount}% off)</span>}
+                </span>
+               </div>
                <div className="flex items-center gap-2"><Calendar className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">출시일:</strong> {new Date(game.release_date).toLocaleDateString()}</span></div>
-               <div className="flex items-center gap-2"><Gamepad className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">플랫폼:</strong> PC, 콘솔</span></div>
+               <div className="flex items-center gap-2"><Clock className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">평균 플레이 시간:</strong> {formatPlaytime(game.average_playtime_forever)}</span></div>
+               <div className="flex items-center gap-2"><Users className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">최고 동시 접속자:</strong> {game.peak_ccu}</span></div>
+               <div className="flex items-center gap-2"><Gamepad className="w-5 h-5 text-accent"/> 
+                <span className="flex items-center gap-2"><strong className="text-foreground">플랫폼:</strong> 
+                  {game.is_window && <FaWindows title="Windows"/>}
+                  {game.is_mac && <FaApple title="macOS"/>}
+                  {game.is_linux && <FaLinux title="Linux"/>}
+                </span>
+               </div>
             </div>
           </div>
         </div>
