@@ -1,0 +1,46 @@
+package com.gg.application.akinator.service;
+
+import com.gg.application.akinator.dto.request.AkinatorAnswer;
+import com.gg.application.akinator.dto.response.QuestionListDto;
+import com.gg.application.akinator.entity.Answers;
+import com.gg.application.akinator.entity.Questions;
+import com.gg.application.akinator.repository.AnswersRepository;
+import com.gg.application.akinator.repository.QuestionsRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class AkinatorService {
+
+    private final QuestionsRepository questionsRepository;
+    private final AnswersRepository answersRepository;
+
+    /**
+     * 사용자가 API 호출 시 질문, 선택지 리스트를 리턴
+     *
+     */
+    public QuestionListDto getQuestions(int sequence) {
+
+        Questions questions = questionsRepository.findById(sequence).orElseThrow(() -> new RuntimeException("존재하지 않는 질문번호 입니다."));
+        Answers answer = answersRepository.findById(sequence).orElseThrow(() -> new RuntimeException("선택지를 생성할 수 없습니다."));
+
+        return QuestionListDto.builder()
+                .answer(answer)
+                .questions(questions)
+                .build();
+    }
+
+    /**
+     * 사용자 응답을 저장 , 결과 리턴
+     *
+     */
+    public AkinatorAnswer saveAkinatorAnswer(AkinatorAnswer akinatorAnswer) {
+//        return akinatorRepository.save(null);
+        return null;
+    }
+
+}
