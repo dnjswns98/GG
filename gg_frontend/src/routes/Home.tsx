@@ -55,13 +55,50 @@ const Home = () => {
     const fetchGames = async () => {
       setLoading(true);
       const filters = Object.fromEntries(searchParams.entries());
+
+      // Step 1: 게임 목록만 먼저 가져오기
       const [popularRes, newReleasesRes] = await Promise.all([
         gameApi.getGames({ size: 8, sort: 'averagePlaytime2weeks', order: 'desc', ...filters }),
         gameApi.getGames({ size: 8, sort: 'releaseDate', order: 'desc', ...filters }),
       ]);
-      setPopularGames(popularRes.content.map(gameListItemToGame));
-      setNewGames(newReleasesRes.content.map(gameListItemToGame));
-      setLoading(false);
+
+      // Step 2: 즉시 게임 정보 표시 (이미지 없이, 빠른 초기 렌더링)
+      const popularGamesInitial = popularRes.content.map(gameListItemToGame);
+      const newGamesInitial = newReleasesRes.content.map(gameListItemToGame);
+      setPopularGames(popularGamesInitial);
+      setNewGames(newGamesInitial);
+      setLoading(false); // 여기서 로딩 종료 - 사용자가 즉시 컨텐츠 확인 가능!
+
+      // Step 3: 백그라운드에서 이미지 로드 (점진적 개선, 각각 독립적으로 실행)
+      popularRes.content.forEach(async (item, index) => {
+        try {
+          const media = await gameApi.getGameMedia(item.gameId);
+          if (media?.headerImage) {
+            setPopularGames(prev => {
+              const updated = [...prev];
+              updated[index] = { ...updated[index], header_image: media.headerImage };
+              return updated;
+            });
+          }
+        } catch (error) {
+          console.error(`Failed to load media for popular game ${item.gameId}`, error);
+        }
+      });
+
+      newReleasesRes.content.forEach(async (item, index) => {
+        try {
+          const media = await gameApi.getGameMedia(item.gameId);
+          if (media?.headerImage) {
+            setNewGames(prev => {
+              const updated = [...prev];
+              updated[index] = { ...updated[index], header_image: media.headerImage };
+              return updated;
+            });
+          }
+        } catch (error) {
+          console.error(`Failed to load media for new game ${item.gameId}`, error);
+        }
+      });
     };
     fetchGames();
   }, [searchParams]);

@@ -64,18 +64,37 @@ const Search = () => {
       const pageParam = searchParams.get('page');
       const page = pageParam ? parseInt(pageParam, 10) : 0;
 
+      // Step 1: 게임 목록만 먼저 가져오기
       const response = await gameApi.getGames({
         size: 30,
         page,
         ...filters
       });
 
-      setGames(response.content.map(gameListItemToGame));
+      // Step 2: 즉시 게임 정보 표시 (이미지 없이, 빠른 초기 렌더링)
+      const gamesInitial = response.content.map(gameListItemToGame);
+      setGames(gamesInitial);
       setTotalPages(response.totalPages);
       setCurrentPage(response.page);
       setHasNext(response.hasNext);
       setHasPrevious(response.hasPrevious);
-      setLoading(false);
+      setLoading(false); // 여기서 로딩 종료 - 사용자가 즉시 컨텐츠 확인 가능!
+
+      // Step 3: 백그라운드에서 이미지 로드 (점진적 개선, 각각 독립적으로 실행)
+      response.content.forEach(async (item, index) => {
+        try {
+          const media = await gameApi.getGameMedia(item.gameId);
+          if (media?.headerImage) {
+            setGames(prev => {
+              const updated = [...prev];
+              updated[index] = { ...updated[index], header_image: media.headerImage };
+              return updated;
+            });
+          }
+        } catch (error) {
+          console.error(`Failed to load media for game ${item.gameId}`, error);
+        }
+      });
     };
     fetchSearchResults();
   }, [searchParams]);
