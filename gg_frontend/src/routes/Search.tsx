@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem } from '@/types';
 import { gameApi } from '@/api/gameApi';
 import { useQueryParams } from '@/lib/query';
@@ -42,16 +42,28 @@ const gameListItemToGame = (item: GameListItem): Game => ({
  * 쿼리 및 필터에 따라 게임을 검색하고 결과를 표시합니다.
  */
 const Search = () => {
-  const [games, setGames] = useState<Game[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [totalPages, setTotalPages] = useState(0);
-  const [currentPage, setCurrentPage] = useState(0);
-  const [hasNext, setHasNext] = useState(false);
-  const [hasPrevious, setHasPrevious] = useState(false);
-
   const [searchParams, setSearchParams] = useSearchParams();
   const { filters } = useQueryParams();
   const query = filters.q || '';
+  const pageParam = searchParams.get('page');
+  const page = pageParam ? parseInt(pageParam, 10) : 0;
+
+  const { data, isPending, isFetching } = useQuery({
+    queryKey: ['games', 'search', searchParams.toString()],
+    queryFn: () => gameApi.getGames({
+      size: 30,
+      page,
+      ...filters
+    }),
+    placeholderData: keepPreviousData,
+  });
+
+  const games = data?.content.map(gameListItemToGame) ?? [];
+  const totalPages = data?.totalPages ?? 0;
+  const currentPage = data?.page ?? page;
+  const hasNext = data?.hasNext ?? false;
+  const hasPrevious = data?.hasPrevious ?? false;
+  const isInitialLoading = !data && isPending;
 
   /**
    * sort 파라미터에 따라 적절한 페이지 제목을 반환합니다.
@@ -69,52 +81,6 @@ const Search = () => {
     return '게임 목록';
   };
 
-  useEffect(() => {
-    /**
-     * 검색 파라미터가 변경될 때 검색 결과를 가져옵니다.
-     */
-    const fetchSearchResults = async () => {
-      setLoading(true);
-
-      // URL에서 페이지 파라미터 가져오기 (0-based)
-      const pageParam = searchParams.get('page');
-      const page = pageParam ? parseInt(pageParam, 10) : 0;
-
-      // Step 1: 게임 목록만 먼저 가져오기
-      const response = await gameApi.getGames({
-        size: 30,
-        page,
-        ...filters
-      });
-
-      // Step 2: 즉시 게임 정보 표시 (이미지 없이, 빠른 초기 렌더링)
-      const gamesInitial = response.content.map(gameListItemToGame);
-      setGames(gamesInitial);
-      setTotalPages(response.totalPages);
-      setCurrentPage(response.page);
-      setHasNext(response.hasNext);
-      setHasPrevious(response.hasPrevious);
-      setLoading(false); // 여기서 로딩 종료 - 사용자가 즉시 컨텐츠 확인 가능!
-
-      // Step 3: 백그라운드에서 이미지 로드 (점진적 개선, 각각 독립적으로 실행)
-      response.content.forEach(async (item, index) => {
-        try {
-          const media = await gameApi.getGameMedia(item.gameId);
-          if (media?.headerImage) {
-            setGames(prev => {
-              const updated = [...prev];
-              updated[index] = { ...updated[index], header_image: media.headerImage };
-              return updated;
-            });
-          }
-        } catch (error) {
-          console.error(`Failed to load media for game ${item.gameId}`, error);
-        }
-      });
-    };
-    fetchSearchResults();
-  }, [searchParams]);
-
   /**
    * 페이지를 변경합니다.
    * @param newPage - 새로운 페이지 번호 (0-based)
@@ -130,12 +96,15 @@ const Search = () => {
       <h1 className="text-3xl font-bold mb-4">{getPageTitle()}</h1>
       <FilterBar />
 
-      {loading ? (
+      {isInitialLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 mt-8">
           {Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} />)}
         </div>
       ) : games.length > 0 ? (
         <>
+          {isFetching && (
+            <div className="text-sm text-muted-foreground mt-4">최신 데이터를 불러오는 중입니다...</div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 mt-8">
             {games.map(game => <GameCard key={game.game_id} game={game} />)}
           </div>
