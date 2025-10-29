@@ -31,14 +31,29 @@ export const filtersToQueryString = (filters: GameFilters): string => {
 export const queryStringToFilters = (queryString: string): GameFilters => {
   const params = new URLSearchParams(queryString);
   const filters: GameFilters = {};
-  
+
   if (params.has('q')) filters.q = params.get('q')!;
   if (params.has('sort')) filters.sort = params.get('sort') as GameFilters['sort'];
   if (params.has('order')) filters.order = params.get('order') as GameFilters['order'];
-  if (params.has('category')) filters.category = params.getAll('category');
-  if (params.has('priceMin')) filters.priceMin = Number(params.get('priceMin'));
-  if (params.has('priceMax')) filters.priceMax = Number(params.get('priceMax'));
-  if (params.has('ratingMin')) filters.ratingMin = Number(params.get('ratingMin'));
+
+  // Attribute filters (backend parameter names)
+  if (params.has('genres')) filters.genres = params.getAll('genres');
+  if (params.has('categories')) filters.categories = params.getAll('categories');
+  if (params.has('tags')) filters.tags = params.getAll('tags');
+
+  // Price filters (backend parameter names)
+  if (params.has('minPrice')) filters.minPrice = Number(params.get('minPrice'));
+  if (params.has('maxPrice')) filters.maxPrice = Number(params.get('maxPrice'));
+
+  // Rating filter (backend parameter name)
+  if (params.has('minRating')) filters.minRating = Number(params.get('minRating'));
+
+  // Discount filter
+  if (params.has('discountFrom')) filters.discountFrom = Number(params.get('discountFrom'));
+
+  // Release date filters (backend parameter names)
+  if (params.has('releasedFrom')) filters.releasedFrom = params.get('releasedFrom')!;
+  if (params.has('releasedTo')) filters.releasedTo = params.get('releasedTo')!;
 
   return filters;
 };
