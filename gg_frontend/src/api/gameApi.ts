@@ -8,7 +8,7 @@ export const gameApi = {
    * @returns Promise with game detail data
    */
   getGameDetail: async (gameId: number): Promise<GameDetailResponse> => {
-    const response = await api.get<GameDetailResponse>(`/api/game/${gameId}`)
+    const response = await api.get<GameDetailResponse>(`/api/games/${gameId}`)
     return response.data
   },
 }
