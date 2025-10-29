@@ -63,10 +63,10 @@ const Sidebar = ({
           </div>
           <div>
             <h3 className="font-semibold mb-2">평점</h3>
-            <select className="w-full p-2 bg-background border border-lines rounded-md text-primary focus-ring">
-              <option>모두</option>
-              <option>&ge; 4.0</option>
-              <option>&ge; 3.5</option>
+            <select className="w-full p-2 bg-surface border border-lines rounded-md text-foreground focus-ring focus:border-accent focus:ring-2 focus:ring-accent/30">
+              <option className="bg-surface text-foreground">모두</option>
+              <option className="bg-surface text-foreground">&ge; 4.0</option>
+              <option className="bg-surface text-foreground">&ge; 3.5</option>
             </select>
           </div>
           <div className="flex gap-2 pt-4">

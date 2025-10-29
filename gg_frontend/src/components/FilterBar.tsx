@@ -1,4 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { ArrowDownWideNarrow, ArrowUpWideNarrow } from 'lucide-react';
 
 /**
  * 사용자가 게임 목록을 정렬할 수 있는 필터 바 컴포넌트입니다.
@@ -13,30 +15,63 @@ const FilterBar = () => {
   const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newSort = e.target.value;
     const newParams = new URLSearchParams(searchParams);
+
     if (newSort) {
       newParams.set('sort', newSort);
     } else {
       newParams.delete('sort');
     }
+    newParams.delete('page');
+
     setSearchParams(newParams);
   };
-  
+
+  const toggleOrder = () => {
+    const newOrder = currentOrder === 'asc' ? 'desc' : 'asc';
+    const newParams = new URLSearchParams(searchParams);
+    newParams.set('order', newOrder);
+    newParams.delete('page');
+    setSearchParams(newParams);
+  };
+
+  const currentSort = searchParams.get('sort') || 'averagePlaytime2weeks';
+  const currentOrder = searchParams.get('order') || 'desc';
+
   return (
-    <div className="bg-surface p-4 rounded-lg my-8 flex items-center justify-between shadow-soft">
-      <div>
-        <span className="text-muted text-sm">정렬 기준:</span>
+    <div className="bg-surface p-4 rounded-lg my-8 flex flex-col gap-3 md:flex-row md:items-center md:justify-between shadow-soft">
+      <div className="flex items-center gap-2">
+        <span className="text-muted text-sm">정렬 기준</span>
         <select
           onChange={handleSortChange}
-          value={searchParams.get('sort') || ''}
-          className="ml-2 p-2 bg-background border border-lines rounded-md text-text-primary focus:outline-none focus:border-accent hover:border-accent transition-colors"
+          value={currentSort}
+          className="p-2 bg-background border border-lines rounded-md text-text-primary focus:outline-none focus:border-accent hover:border-accent transition-colors"
         >
-          <option value="popularity" className="bg-surface text-text-primary">인기순</option>
+          <option value="averagePlaytime2weeks" className="bg-surface text-text-primary">인기순</option>
           <option value="rating" className="bg-surface text-text-primary">평점순</option>
           <option value="price" className="bg-surface text-text-primary">가격순</option>
           <option value="releaseDate" className="bg-surface text-text-primary">출시일순</option>
+          <option value="discount" className="bg-surface text-text-primary">할인율순</option>
         </select>
       </div>
-      {/* 여기에 다른 필터를 추가할 수 있습니다. */}
+
+      <Button
+        type="button"
+        variant="outline"
+        onClick={toggleOrder}
+        className="flex items-center gap-2"
+      >
+        {currentOrder === 'asc' ? (
+          <>
+            <ArrowUpWideNarrow className="w-4 h-4" />
+            오름차순
+          </>
+        ) : (
+          <>
+            <ArrowDownWideNarrow className="w-4 h-4" />
+            내림차순
+          </>
+        )}
+      </Button>
     </div>
   );
 };
