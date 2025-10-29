@@ -53,8 +53,13 @@ build-job:
   script:
     - echo "IMAGE_TAG=$IMAGE_TAG"
     - echo "CI_REGISTRY_IMAGE=$CI_REGISTRY_IMAGE"
-    # - echo $AI_REGISTRY_TOKEN | docker login -u ai-registry-token --password-stdin registry.gitlab.com
-    - echo $AI_REGISTRY_TOKEN | docker login -u project_1148556_bot_a676dff2c9d570dac03d445a5db214e1 --password-stdin registry.gitlab.com
+    
+    # ★ 방법 1: CI_REGISTRY_PASSWORD 변수 사용 (권장)
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+    
+    # ★ 또는 방법 2: CI_JOB_TOKEN 사용 (더 안전함)
+    # - echo $CI_JOB_TOKEN | docker login -u gitlab-ci-token --password-stdin $CI_REGISTRY
+    
     - docker build -t $IMAGE_TAG AI-server
     - echo "Pushing image to GitLab Registry..."
     - docker push $IMAGE_TAG
