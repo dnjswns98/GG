@@ -59,8 +59,27 @@ const Home = () => {
         gameApi.getGames({ size: 8, sort: 'averagePlaytime2weeks', order: 'desc', ...filters }),
         gameApi.getGames({ size: 8, sort: 'releaseDate', order: 'desc', ...filters }),
       ]);
-      setPopularGames(popularRes.content.map(gameListItemToGame));
-      setNewGames(newReleasesRes.content.map(gameListItemToGame));
+
+      // 게임 목록 변환 후 각 게임의 미디어 정보를 병렬로 로드
+      const [popularWithMedia, newWithMedia] = await Promise.all([
+        Promise.all(
+          popularRes.content.map(async (item) => {
+            const game = gameListItemToGame(item);
+            const media = await gameApi.getGameMedia(game.game_id);
+            return { ...game, header_image: media?.headerImage || '' };
+          })
+        ),
+        Promise.all(
+          newReleasesRes.content.map(async (item) => {
+            const game = gameListItemToGame(item);
+            const media = await gameApi.getGameMedia(game.game_id);
+            return { ...game, header_image: media?.headerImage || '' };
+          })
+        ),
+      ]);
+
+      setPopularGames(popularWithMedia);
+      setNewGames(newWithMedia);
       setLoading(false);
     };
     fetchGames();

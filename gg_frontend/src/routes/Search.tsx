@@ -70,7 +70,16 @@ const Search = () => {
         ...filters
       });
 
-      setGames(response.content.map(gameListItemToGame));
+      // 게임 목록 변환 후 각 게임의 미디어 정보를 병렬로 로드
+      const gamesWithMedia = await Promise.all(
+        response.content.map(async (item) => {
+          const game = gameListItemToGame(item);
+          const media = await gameApi.getGameMedia(game.game_id);
+          return { ...game, header_image: media?.headerImage || '' };
+        })
+      );
+
+      setGames(gamesWithMedia);
       setTotalPages(response.totalPages);
       setCurrentPage(response.page);
       setHasNext(response.hasNext);

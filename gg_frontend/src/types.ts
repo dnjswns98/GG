@@ -55,6 +55,14 @@ export interface GameDetailResponse {
   languages: string[];
 }
 
+// Backend API response type for game media (images & videos)
+export interface GameMediaResponse {
+  gameId: number;
+  headerImage: string;
+  screenshots: string[];
+  movies: string[];
+}
+
 export interface Game {
   game_id: number;
   game_name: string;
