@@ -10,7 +10,7 @@ export function cn(...inputs: ClassValue[]) {
  * @returns 포맷된 원화 문자열 (예: "3,400원")
  */
 export function formatKRW(price: number): string {
-  if (price === 0) return '무료';
+  if (!price || price === 0) return '무료';
 
   // 천단위 구분자 추가
   const formattedPrice = price.toLocaleString('ko-KR');
