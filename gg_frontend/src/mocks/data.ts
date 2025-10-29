@@ -21,11 +21,11 @@ export const mockGames: Game[] = Array.from({ length: 50 }, (_, i) => {
     game_id: i + 1,
     game_name: `멋진 모험 ${i + 1}`,
     header_image: `https://picsum.photos/seed/${i + 1}/400/225`,
-    genres: mockGenres.slice(0, Math.floor(Math.random() * 3) + 1),
+    genres: mockGenres.slice(0, Math.floor(Math.random() * 3) + 1).map(g => g.genre_name), // Genre 객체를 문자열로 변환
     rating: parseFloat((Math.random() * (10 - 3) + 3).toFixed(1)),
     game_initial_price: initial_price,
     game_discount: discount,
-    gmae_final_price: final_price,
+    game_final_price: final_price, // 수정: gmae → game
     release_date: new Date(2023, 9, (i + 1)).toISOString(),
     game_description: '이것은 멋진 어드벤처 게임을 위한 모의 설명입니다. 광활한 세계를 탐험하고, 장대한 몬스터와 싸우고, 고대의 비밀을 밝혀내세요. 당신의 여정이 기다리고 있습니다!',
     screenshots: [

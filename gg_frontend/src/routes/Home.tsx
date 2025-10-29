@@ -1,13 +1,41 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Game } from '@/types';
-import { getGames } from '@/mocks/api';
+import { Game, GameListItem } from '@/types';
+import { gameApi } from '@/api/gameApi';
 import Section from '@/components/Section';
 import GameCard from '@/components/GameCard';
 import SkeletonCard from '@/components/SkeletonCard';
 import { Button } from '@/components/ui/button';
 import { MessageSquare } from 'lucide-react';
 import Chatbot from '@/components/Chatbot';
+
+/**
+ * 백엔드 GameListItem을 프론트엔드 Game 타입으로 변환합니다.
+ */
+const gameListItemToGame = (item: GameListItem): Game => ({
+  game_id: item.gameId,
+  game_name: item.gameName,
+  game_initial_price: item.gameInitialPrice,
+  game_discount: item.gameDiscount,
+  game_final_price: item.gameFinalPrice,
+  rating: item.rating,
+  genres: item.genres,
+  header_image: '', // GameListItem에는 없으므로 빈 문자열
+  release_date: '',
+  game_description: '',
+  positive: 0,
+  negative: 0,
+  is_window: false,
+  is_mac: false,
+  is_linux: false,
+  average_playtime_2weeks: 0,
+  average_playtime_forever: 0,
+  peak_ccu: 0,
+  like_count: 0,
+  created_at: '',
+  updated_at: '',
+  is_deleted: false,
+});
 
 /**
  * 홈페이지 컴포넌트입니다.
@@ -27,12 +55,12 @@ const Home = () => {
     const fetchGames = async () => {
       setLoading(true);
       const filters = Object.fromEntries(searchParams.entries());
-      const [popular, newReleases] = await Promise.all([
-        getGames({ limit: 8, sort: 'popularity', ...filters }),
-        getGames({ limit: 8, sort: 'releaseDate', ...filters }),
+      const [popularRes, newReleasesRes] = await Promise.all([
+        gameApi.getGames({ size: 8, sort: 'averagePlaytime2weeks', order: 'desc', ...filters }),
+        gameApi.getGames({ size: 8, sort: 'releaseDate', order: 'desc', ...filters }),
       ]);
-      setPopularGames(popular);
-      setNewGames(newReleases);
+      setPopularGames(popularRes.content.map(gameListItemToGame));
+      setNewGames(newReleasesRes.content.map(gameListItemToGame));
       setLoading(false);
     };
     fetchGames();
@@ -46,16 +74,16 @@ const Home = () => {
    */
   const renderGameGrid = (games: Game[], isLoading: boolean) => (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-      {isLoading 
+      {isLoading
         ? Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
-        : games.map(game => <GameCard key={game.id} game={game} />)
+        : games.map(game => <GameCard key={game.game_id} game={game} />)
       }
     </div>
   );
 
   return (
     <div className="flex-1 min-w-0">
-      <Section title="인기 게임" seeMoreLink={`/search?sort=popularity`}>
+      <Section title="인기 게임" seeMoreLink={`/search?sort=averagePlaytime2weeks`}>
         {renderGameGrid(popularGames, loading)}
       </Section>
       <Section title="신규 출시" seeMoreLink={`/search?sort=releaseDate`}>

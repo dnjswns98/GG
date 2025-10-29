@@ -1,12 +1,41 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Game } from '@/types';
-import { getGames } from '@/mocks/api';
+import { Game, GameListItem } from '@/types';
+import { gameApi } from '@/api/gameApi';
 import { useQueryParams } from '@/lib/query';
 import GameCard from '@/components/GameCard';
 import SkeletonCard from '@/components/SkeletonCard';
 import EmptyState from '@/components/EmptyState';
 import FilterBar from '@/components/FilterBar';
+import { Button } from '@/components/ui/button';
+
+/**
+ * 백엔드 GameListItem을 프론트엔드 Game 타입으로 변환합니다.
+ */
+const gameListItemToGame = (item: GameListItem): Game => ({
+  game_id: item.gameId,
+  game_name: item.gameName,
+  game_initial_price: item.gameInitialPrice,
+  game_discount: item.gameDiscount,
+  game_final_price: item.gameFinalPrice,
+  rating: item.rating,
+  genres: item.genres,
+  header_image: '', // GameListItem에는 없으므로 빈 문자열
+  release_date: '',
+  game_description: '',
+  positive: 0,
+  negative: 0,
+  is_window: false,
+  is_mac: false,
+  is_linux: false,
+  average_playtime_2weeks: 0,
+  average_playtime_forever: 0,
+  peak_ccu: 0,
+  like_count: 0,
+  created_at: '',
+  updated_at: '',
+  is_deleted: false,
+});
 
 /**
  * 검색 결과 페이지 컴포넌트입니다.
@@ -15,7 +44,12 @@ import FilterBar from '@/components/FilterBar';
 const Search = () => {
   const [games, setGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchParams] = useSearchParams();
+  const [totalPages, setTotalPages] = useState(0);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [hasPrevious, setHasPrevious] = useState(false);
+
+  const [searchParams, setSearchParams] = useSearchParams();
   const { filters } = useQueryParams();
   const query = filters.q || '';
 
@@ -25,26 +59,77 @@ const Search = () => {
      */
     const fetchSearchResults = async () => {
       setLoading(true);
-      const results = await getGames({ limit: 30, ...filters });
-      setGames(results);
+
+      // URL에서 페이지 파라미터 가져오기 (0-based)
+      const pageParam = searchParams.get('page');
+      const page = pageParam ? parseInt(pageParam, 10) : 0;
+
+      const response = await gameApi.getGames({
+        size: 30,
+        page,
+        ...filters
+      });
+
+      setGames(response.content.map(gameListItemToGame));
+      setTotalPages(response.totalPages);
+      setCurrentPage(response.page);
+      setHasNext(response.hasNext);
+      setHasPrevious(response.hasPrevious);
       setLoading(false);
     };
     fetchSearchResults();
   }, [searchParams]);
 
+  /**
+   * 페이지를 변경합니다.
+   * @param newPage - 새로운 페이지 번호 (0-based)
+   */
+  const handlePageChange = (newPage: number) => {
+    const newParams = new URLSearchParams(searchParams);
+    newParams.set('page', newPage.toString());
+    setSearchParams(newParams);
+  };
+
   return (
     <div>
       <h1 className="text-3xl font-bold mb-4">검색 결과: "{query}"</h1>
       <FilterBar />
-      
+
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 mt-8">
           {Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} />)}
         </div>
       ) : games.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 mt-8">
-          {games.map(game => <GameCard key={game.id} game={game} />)}
-        </div>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 mt-8">
+            {games.map(game => <GameCard key={game.game_id} game={game} />)}
+          </div>
+
+          {/* 페이지네이션 */}
+          {totalPages > 1 && (
+            <div className="flex justify-center items-center gap-2 mt-8">
+              <Button
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={!hasPrevious}
+                variant="outline"
+              >
+                이전
+              </Button>
+
+              <span className="px-4 py-2">
+                페이지 {currentPage + 1} / {totalPages}
+              </span>
+
+              <Button
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={!hasNext}
+                variant="outline"
+              >
+                다음
+              </Button>
+            </div>
+          )}
+        </>
       ) : (
         <div className="mt-8">
           <EmptyState message={`'${query}'에 대한 결과가 없습니다. 다른 키워드를 시도해 보세요.`} />

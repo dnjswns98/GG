@@ -78,13 +78,13 @@ export interface Game {
   updated_at: string; // Or Date
   deleted_at?: string | null; // Or Date
   is_deleted: boolean;
-  // Assuming the API will return these as nested objects
-  genres?: Genre[];
-  categories?: Category[];
-  tags?: Tag[];
-  developers?: Developer[];
-  publishers?: Publisher[];
-  supported_languages?: SupportedLanguage[];
+  // Backend returns these as string arrays
+  genres?: string[];
+  categories?: string[];
+  tags?: string[];
+  developers?: string[];
+  publishers?: string[];
+  supported_languages?: string[];
   screenshots?: string[]; // This was in the original type, but not in the SQL schema. Keeping it for now.
 }
 
@@ -125,17 +125,79 @@ export interface Review {
 
 export interface GameFilters {
   q?: string;
-  sort?: 'popularity' | 'price' | 'rating' | 'releaseDate';
+  sort?: 'rating' | 'price' | 'releaseDate' | 'discount' | 'like' | 'averagePlaytime2weeks' | 'averagePlaytimeForever';
   order?: 'asc' | 'desc';
-  category?: string[];
-  priceMin?: number;
-  priceMax?: number;
-  ratingMin?: number;
-  releaseFrom?: string;
-  releaseTo?: string;
+  genres?: string[];
+  categories?: string[];
+  tags?: string[];
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
+  discountFrom?: number;
+  releasedFrom?: string;
+  releasedTo?: string;
 }
 
 export interface GetGamesParams extends GameFilters {
   page?: number;
   limit?: number;
 }
+
+// Backend API request parameters for game list
+export interface GameListParams {
+  // Search
+  q?: string;
+
+  // Price filters
+  minPrice?: number;
+  maxPrice?: number;
+
+  // Rating filter
+  minRating?: number;
+
+  // Discount filter
+  discountFrom?: number;
+
+  // Release date filters
+  releasedFrom?: string;
+  releasedTo?: string;
+
+  // Attribute filters (OR matching)
+  genres?: string[];
+  tags?: string[];
+  categories?: string[];
+
+  // Pagination (0-based)
+  page?: number;
+  size?: number;
+
+  // Sorting
+  sort?: 'rating' | 'price' | 'releaseDate' | 'discount' | 'like' | 'averagePlaytime2weeks' | 'averagePlaytimeForever';
+  order?: 'asc' | 'desc';
+}
+
+// Backend game list item response
+export interface GameListItem {
+  gameId: number;
+  gameName: string;
+  gameInitialPrice: number;
+  gameDiscount: number;
+  gameFinalPrice: number;
+  rating: number;
+  genres: string[];
+}
+
+// Backend paginated response
+export interface PageResponse<T> {
+  content: T[];
+  page: number;           // 0-based
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
+  sort: string;
+  order: string;
+}
+
+export type GameListResponse = PageResponse<GameListItem>;
