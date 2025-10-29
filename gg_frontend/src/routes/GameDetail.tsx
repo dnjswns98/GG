@@ -10,6 +10,7 @@ import ImageWithFallback from '@/components/ImageWithFallback';
 import { Star, Tag, Calendar, Gamepad, ThumbsUp, ThumbsDown, Clock, Users, Heart } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import { FaWindows, FaApple, FaLinux } from 'react-icons/fa';
+import { formatKRW } from '@/lib/utils';
 
 /**
  * 백엔드 응답(camelCase)을 프론트엔드 타입(snake_case)으로 변환합니다.
@@ -150,7 +151,7 @@ const GameDetail = () => {
 
             <div className="space-y-4 text-sm text-muted-foreground">
                <div className="flex items-center gap-2"><Star className="w-5 h-5 text-yellow-400"/> <span><strong>평점:</strong> {game.rating} / 5.0</span></div>
-               <div className="flex items-center gap-2"><Tag className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">가격:</strong> {game.game_final_price === 0 ? '무료' : `$${(game.game_final_price / 100).toFixed(2)}`}</span></div>
+               <div className="flex items-center gap-2"><Tag className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">가격:</strong> {formatKRW(game.game_final_price)}</span></div>
                <div className="flex items-center gap-2"><Calendar className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">출시일:</strong> {new Date(game.release_date).toLocaleDateString()}</span></div>
                <div className="flex items-center gap-2"><Gamepad className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">플랫폼:</strong> {[game.is_window && 'Windows', game.is_mac && 'Mac', game.is_linux && 'Linux'].filter(Boolean).join(', ') || 'N/A'}</span></div>
             </div>
