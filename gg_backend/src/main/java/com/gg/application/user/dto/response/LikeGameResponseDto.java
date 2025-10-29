@@ -3,11 +3,8 @@ package com.gg.application.user.dto.response;
 import lombok.*;
 
 @Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
 @Builder
-public class likeGame{
+public class LikeGameResponseDto {
     private Long gameId;
     private String gameName;
     private String headerImage;

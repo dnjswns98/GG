@@ -1,25 +1,26 @@
 package com.gg.application.user.service;
 
 import com.gg.application.game.entity.Game;
-import com.gg.application.user.dto.response.likeGame;
+import com.gg.application.user.dto.response.LikeGameResponseDto;
 import com.gg.application.game.repository.GameRepository;
-import com.gg.application.user.entity.LikeGames;
-import com.gg.application.user.entity.LikeGamesId;
+import com.gg.application.user.entity.LikeGame;
 import com.gg.application.user.repository.UserRepository;
-import com.gg.application.user.repository.likeGamesRepository;
+import com.gg.application.user.repository.LikeGameRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional
 @Slf4j
-public class likeGamesService {
+public class LikeGameService {
 
-    private final likeGamesRepository likeGamesRepository;
+    private final LikeGameRepository likeGameRepository;
     private final GameRepository gameRepository;
     private final UserRepository userRepository;
 
@@ -30,15 +31,16 @@ public class likeGamesService {
      * @return 게임 정보를 담은 리스트
      *
      */
-    public List<likeGame> getLikeGames(Long userId) {
-        List<LikeGames> likeGamesList = likeGamesRepository.findAllByUserId(userId);
-        List<likeGame> response = new ArrayList<>();
-        for(LikeGames likeGames : likeGamesList){
-            Long gameId = likeGames.getGameId();
+    @Transactional(readOnly = true)
+    public List<LikeGameResponseDto> getLikeGames(Integer userId) {
+        List<LikeGame> likeGamesList = likeGameRepository.findAllById(userId);
+        List<LikeGameResponseDto> response = new ArrayList<>();
+        for(LikeGame likeGame : likeGamesList){
+            Long gameId = likeGame.getGame().getId();
             Game game = gameRepository.findById(gameId).orElseThrow(() -> new RuntimeException("게임을 찾을 수 없습니다."));
 
             response.add(
-                    likeGame.builder()
+                    LikeGameResponseDto.builder()
                             .gameId(gameId)
                             .gameName(game.getGameName())
                             .headerImage(game.getHeaderImage())
@@ -55,12 +57,11 @@ public class likeGamesService {
      * @param gameId 게임 아이디
      *
      */
-    public void deleteLikeGames(Long userId, Long gameId) {
+    public void deleteLikeGames(Integer userId, Long gameId) {
         userRepository.findById(userId).orElseThrow(() -> new RuntimeException("존재하지 않는 유저입니다."));
         gameRepository.findById(gameId).orElseThrow(() -> new RuntimeException("존재하지 않는 게임입니다."));
-        
-        LikeGamesId id = new LikeGamesId(userId, gameId);
-        likeGamesRepository.deleteById(id);
+
+        likeGameRepository.deleteByIds(userId, gameId);
     }
 
     /**
@@ -70,16 +71,12 @@ public class likeGamesService {
      * @param gameId 게임 아이디
      *
      */
-    public void addLikeGames(Long userId, Long gameId) {
+    public void addLikeGames(Integer userId, Long gameId) {
         userRepository.findById(userId).orElseThrow(() -> new RuntimeException("존재하지 않는 유저입니다."));
         gameRepository.findById(gameId).orElseThrow(()-> new RuntimeException("존재하지 않는 게임입니다."));
 
         log.debug("userid : {}, gameId : {}", userId, gameId);
 
-        LikeGames likeGames = new LikeGames();
-        likeGames.setUserId(userId);
-        likeGames.setGameId(gameId);
-        
-        likeGamesRepository.save(likeGames);
+        likeGameRepository.insertIfNotExists(userId, gameId);
     }
 }

@@ -8,14 +8,10 @@ import lombok.*;
 @Table(name = "like_games")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class LikeGames {
+public class LikeGame {
 
     @EmbeddedId
-    private LikeGamesId id;
-
-    @Id
-    @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private LikeGameId id;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @MapsId("userId")
@@ -26,8 +22,4 @@ public class LikeGames {
     @MapsId("gameId")
     @JoinColumn(name = "game_id", nullable = false)
     private Game game;
-
-    @Id
-    @Column(name = "game_id", nullable = false)
-    private Long gameId;
 }

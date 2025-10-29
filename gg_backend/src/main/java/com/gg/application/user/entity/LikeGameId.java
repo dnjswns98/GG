@@ -1,7 +1,6 @@
 package com.gg.application.user.entity;
 
 import jakarta.persistence.Embeddable;
-import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,8 +11,7 @@ import java.io.Serializable;
 @Getter
 @EqualsAndHashCode
 @NoArgsConstructor
-@AllArgsConstructor
-public class LikeGamesId implements Serializable {
-    private Long userId;
+public class LikeGameId implements Serializable {
+    private Integer userId;
     private Long gameId;
 }

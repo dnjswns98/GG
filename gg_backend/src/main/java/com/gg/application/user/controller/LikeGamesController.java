@@ -1,7 +1,7 @@
 package com.gg.application.user.controller;
 
-import com.gg.application.user.dto.response.likeGame;
-import com.gg.application.user.service.likeGamesService;
+import com.gg.application.user.dto.response.LikeGameResponseDto;
+import com.gg.application.user.service.LikeGameService;
 import com.gg.config.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,14 +14,14 @@ import java.util.List;
 @RestController
 @RequestMapping("/wishlist")
 @RequiredArgsConstructor
-public class likeGamesController {
+public class LikeGamesController {
 
-    private final likeGamesService likeGamesService;
+    private final LikeGameService LikeGameService;
 
     @GetMapping("/me")
-    public ResponseEntity<List<likeGame>> getLikeGames(@AuthenticationPrincipal CustomUserDetails customUserDetails) {
+    public ResponseEntity<List<LikeGameResponseDto>> getLikeGames(@AuthenticationPrincipal CustomUserDetails customUserDetails) {
         try {
-            List<likeGame> games = likeGamesService.getLikeGames(customUserDetails.getUserId());
+            List<LikeGameResponseDto> games = LikeGameService.getLikeGames(customUserDetails.getUserId());
             return ResponseEntity.ok(games);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
@@ -31,7 +31,7 @@ public class likeGamesController {
     @PostMapping("/me")
     public ResponseEntity addLikeGames(@AuthenticationPrincipal CustomUserDetails customUserDetails, @RequestParam Long gameId){
         try{
-            likeGamesService.addLikeGames(customUserDetails.getUserId(), gameId);
+            LikeGameService.addLikeGames(customUserDetails.getUserId(), gameId);
             return ResponseEntity.ok().build();
         }catch (Exception e){
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
@@ -41,7 +41,7 @@ public class likeGamesController {
     @DeleteMapping("/me/{gameId}")
     public ResponseEntity deleteLikeGames(@AuthenticationPrincipal CustomUserDetails customUserDetails , @PathVariable Long gameId){
         try{
-            likeGamesService.deleteLikeGames(customUserDetails.getUserId(), gameId);
+            LikeGameService.deleteLikeGames(customUserDetails.getUserId(), gameId);
             return ResponseEntity.ok().build();
         }catch (Exception e){
             return  ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
