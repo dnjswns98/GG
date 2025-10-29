@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { Game } from '@/types';
-import { getGameById, getGames } from '@/mocks/api';
+import { Game, GameDetailResponse } from '@/types';
+import { gameApi } from '@/api/gameApi';
+import { getGames } from '@/mocks/api';
 import Section from '@/components/Section';
 import GameCard from '@/components/GameCard';
 import SkeletonCard from '@/components/SkeletonCard';
@@ -9,6 +10,37 @@ import ImageWithFallback from '@/components/ImageWithFallback';
 import { Star, Tag, Calendar, Gamepad, ThumbsUp, ThumbsDown, Clock, Users, Heart } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import { FaWindows, FaApple, FaLinux } from 'react-icons/fa';
+
+/**
+ * 백엔드 응답(camelCase)을 프론트엔드 타입(snake_case)으로 변환합니다.
+ */
+const convertToGameType = (response: GameDetailResponse): Game => {
+  return {
+    game_id: response.gameId,
+    game_name: response.gameName,
+    release_date: response.releaseDate,
+    game_initial_price: response.gameInitialPrice,
+    game_discount: response.gameDiscount,
+    game_final_price: response.gameFinalPrice,
+    game_description: response.gameDescription,
+    positive: response.positive,
+    negative: response.negative,
+    window: response.isWindow,
+    mac: response.isMac,
+    linux: response.isLinux,
+    average_playtime_2weeks: response.averagePlaytime2weeks,
+    average_playtime_forever: response.averagePlaytimeForever,
+    peak_ccu: response.peakCcu,
+    rating: response.rating,
+    like_count: response.likeCount,
+    genres: response.genres,
+    categories: response.categories,
+    tags: response.tags,
+    developers: response.developers,
+    publishers: response.publishers,
+    supported_languages: response.languages,
+  };
+};
 
 /**
  * 게임 상세 정보 페이지 컴포넌트입니다.
@@ -19,6 +51,7 @@ const GameDetail = () => {
   const [game, setGame] = useState<Game | null>(null);
   const [similarGames, setSimilarGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     /**
@@ -27,20 +60,37 @@ const GameDetail = () => {
     const fetchGameData = async () => {
       if (!id) return;
       setLoading(true);
-      const numericId = parseInt(id, 10);
-      const [gameData, similarData] = await Promise.all([
-        getGameById(numericId),
-        getGames({ limit: 4 }) // 유사한 게임을 모의로 가져옵니다.
-      ]);
-      setGame(gameData || null);
-      setSimilarGames(similarData);
-      setLoading(false);
+      setError(null);
+
+      try {
+        const numericId = parseInt(id, 10);
+
+        // 실제 백엔드 API 호출
+        const gameData = await gameApi.getGameDetail(numericId);
+        const convertedGame = convertToGameType(gameData);
+        setGame(convertedGame);
+
+        // 유사한 게임은 임시로 mock 데이터 사용 (추후 실제 API로 교체 가능)
+        const similarData = await getGames({ limit: 4 });
+        setSimilarGames(similarData);
+      } catch (err) {
+        console.error('Failed to fetch game data:', err);
+        setError('게임 정보를 불러오는데 실패했습니다.');
+        setGame(null);
+      } finally {
+        setLoading(false);
+      }
     };
+
     fetchGameData();
   }, [id]);
 
   if (loading) {
     return <div className="text-center py-20">게임 정보를 불러오는 중...</div>;
+  }
+
+  if (error) {
+    return <EmptyState message={error} />;
   }
 
   if (!game) {
@@ -60,6 +110,7 @@ const GameDetail = () => {
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
         <div className="absolute bottom-0 left-0 p-8">
            <h1 className="text-4xl md:text-5xl font-bold text-primary">{game.game_name}</h1>
+           <p className="text-lg text-muted mt-2">{game.genres?.join(', ')}</p>
         </div>
         <button 
           onClick={(e) => {
@@ -93,27 +144,10 @@ const GameDetail = () => {
           <div className="bg-surface p-6 rounded-lg shadow-soft sticky top-24">
 
             <div className="space-y-4 text-sm text-muted-foreground">
-               <div className="flex items-center gap-2"><Star className="w-5 h-5 text-yellow-400"/> <span><strong>평점:</strong> {game.rating.toFixed(1)} / 10.0</span></div>
-               <div className="flex items-center gap-2"><ThumbsUp className="w-5 h-5 text-green-500"/> <span><strong>긍정적:</strong> {game.positive}</span></div>
-               <div className="flex items-center gap-2"><ThumbsDown className="w-5 h-5 text-red-500"/> <span><strong>부정적:</strong> {game.negative}</span></div>
-               <div className="flex items-center gap-2"><Tag className="w-5 h-5 text-accent"/> 
-                <span>
-                  <strong className="text-foreground">가격:</strong>
-                  {game.game_discount > 0 && <span className="line-through ml-2">${(game.game_initial_price / 100).toFixed(2)}</span>}
-                  <span className="ml-2 font-bold text-foreground">${(game.gmae_final_price / 100).toFixed(2)}</span>
-                  {game.game_discount > 0 && <span className="ml-2 text-green-500">({game.game_discount}% off)</span>}
-                </span>
-               </div>
+               <div className="flex items-center gap-2"><Star className="w-5 h-5 text-yellow-400"/> <span><strong>평점:</strong> {game.rating} / 5.0</span></div>
+               <div className="flex items-center gap-2"><Tag className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">가격:</strong> {game.game_final_price === 0 ? '무료' : `$${(game.game_final_price / 100).toFixed(2)}`}</span></div>
                <div className="flex items-center gap-2"><Calendar className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">출시일:</strong> {new Date(game.release_date).toLocaleDateString()}</span></div>
-               <div className="flex items-center gap-2"><Clock className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">평균 플레이 시간:</strong> {formatPlaytime(game.average_playtime_forever)}</span></div>
-               <div className="flex items-center gap-2"><Users className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">최고 동시 접속자:</strong> {game.peak_ccu}</span></div>
-               <div className="flex items-center gap-2"><Gamepad className="w-5 h-5 text-accent"/> 
-                <span className="flex items-center gap-2"><strong className="text-foreground">플랫폼:</strong> 
-                  {game.is_window && <FaWindows title="Windows"/>}
-                  {game.is_mac && <FaApple title="macOS"/>}
-                  {game.is_linux && <FaLinux title="Linux"/>}
-                </span>
-               </div>
+               <div className="flex items-center gap-2"><Gamepad className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">플랫폼:</strong> {[game.window && 'Windows', game.mac && 'Mac', game.linux && 'Linux'].filter(Boolean).join(', ') || 'N/A'}</span></div>
             </div>
           </div>
         </div>

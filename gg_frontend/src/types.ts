@@ -28,13 +28,40 @@ export interface SupportedLanguage {
   language: string;
 }
 
+// Backend API response type for game detail
+export interface GameDetailResponse {
+  gameId: number;
+  gameName: string;
+  releaseDate: string;
+  gameInitialPrice: number;
+  gameDiscount: number;
+  gameFinalPrice: number;
+  gameDescription: string;
+  positive: number;
+  negative: number;
+  isWindow: boolean;
+  isMac: boolean;
+  isLinux: boolean;
+  averagePlaytime2weeks: number;
+  averagePlaytimeForever: number;
+  peakCcu: number;
+  rating: number;
+  likeCount: number;
+  developers: string[];
+  publishers: string[];
+  genres: string[];
+  tags: string[];
+  categories: string[];
+  languages: string[];
+}
+
 export interface Game {
   game_id: number;
   game_name: string;
-  release_date: string; // Or Date
+  release_date: string;
   game_initial_price: number;
   game_discount: number;
-  gmae_final_price: number;
+  game_final_price: number; // Fixed typo: gmae -> game
   game_description: string;
   positive: number;
   negative: number;

@@ -1,10 +1,9 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
-import { User } from '../types';
+import { setAccessToken } from '@/api/client';
 
 interface AuthContextType {
-  user: User | null;
-  accessToken: string | null;
-  login: (userData: User, token: string, refreshToken: string) => void;
+  isLoggedIn: boolean;
+  login: (token?: string) => void;
   logout: () => void;
 }
 

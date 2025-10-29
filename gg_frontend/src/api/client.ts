@@ -1,0 +1,60 @@
+import axios from "axios";
+
+export const api = axios.create({
+    baseURL: import.meta.env.VITE_API_BASE_URL,
+    timeout: 10000,
+})
+
+let accessToken: string | null = null
+export const setAccessToken = (t: string | null) => (accessToken = t)
+
+let refreshing = false
+let queue: (() => void)[] = []
+
+// Request interceptor to add access token
+api.interceptors.request.use(
+    (config) => {
+        // Only add Authorization header if we have a valid, non-null token
+        // Filter out null, undefined, and string literals "null" or "undefined"
+        if (
+            accessToken &&
+            accessToken !== 'null' &&
+            accessToken !== 'undefined' &&
+            accessToken.trim() !== ''
+        ) {
+            config.headers.Authorization = `Bearer ${accessToken}`
+        }
+        return config
+    },
+    (error) => {
+        return Promise.reject(error)
+    }
+)
+
+// Response interceptor for error handling
+api.interceptors.response.use(
+    (res) => res,
+    async (error) => {
+        const { response } = error
+
+        if (!response) {
+            return Promise.reject(error)
+        }
+
+        // Handle 401 Unauthorized
+        if (response.status === 401) {
+            // Clear invalid token to prevent subsequent requests from failing
+            accessToken = null
+
+            // Clear from localStorage if it exists
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('accessToken')
+                localStorage.removeItem('token')
+            }
+
+            console.warn('Authentication failed - token has been cleared')
+        }
+
+        return Promise.reject(error)
+    }
+)
