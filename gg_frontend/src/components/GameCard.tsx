@@ -31,7 +31,7 @@ const GameCard = ({ game }: GameCardProps) => {
       <div className="p-4">
         <h3 className="font-semibold text-lg truncate text-primary">{game.game_name}</h3>
         <p className="text-sm text-muted truncate">
-          {game.genres?.map((g) => g.genre_name).join(', ')}
+          {game.genres?.join(', ')}
         </p>
         <div className="flex justify-between items-center mt-2">
           <div className="flex items-center gap-1 text-primary">
@@ -43,7 +43,7 @@ const GameCard = ({ game }: GameCardProps) => {
             )}
           </div>
           <span className="font-semibold text-primary">
-            {game.gmae_final_price === 0 ? '무료' : `$${(game.gmae_final_price / 100).toFixed(2)}`}
+            {game.game_final_price === 0 ? '무료' : `$${(game.game_final_price / 100).toFixed(2)}`}
           </span>
         </div>
       </div>

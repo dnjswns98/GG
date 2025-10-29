@@ -17,25 +17,25 @@ export const getGames = async (params: GetGamesParams = {}): Promise<Game[]> => 
 
   // 검색 쿼리
   if (q) {
-    filteredGames = filteredGames.filter(game => 
+    filteredGames = filteredGames.filter(game =>
       game.game_name.toLowerCase().includes(q.toLowerCase()) ||
-      game.genres?.some(genre => genre.genre_name.toLowerCase().includes(q.toLowerCase()))
+      game.genres?.some(genre => genre.toLowerCase().includes(q.toLowerCase())) // genres는 이제 string[]
     );
   }
 
   // 카테고리 필터 (장르로 대체)
   if (category && category.length > 0) {
-    filteredGames = filteredGames.filter(game => 
-      category.every(cat => game.genres?.some(g => g.genre_name === cat))
+    filteredGames = filteredGames.filter(game =>
+      category.every(cat => game.genres?.some(g => g === cat)) // genres는 이제 string[]
     );
   }
 
   // 가격 필터
   if (priceMin !== undefined) {
-    filteredGames = filteredGames.filter(game => game.gmae_final_price >= priceMin);
+    filteredGames = filteredGames.filter(game => game.game_final_price >= priceMin); // 수정: gmae → game
   }
   if (priceMax !== undefined) {
-     filteredGames = filteredGames.filter(game => game.gmae_final_price <= priceMax);
+     filteredGames = filteredGames.filter(game => game.game_final_price <= priceMax); // 수정: gmae → game
   }
 
   // 평점 필터
@@ -53,8 +53,8 @@ export const getGames = async (params: GetGamesParams = {}): Promise<Game[]> => 
           valB = b.rating || 0;
           break;
         case 'price':
-          valA = a.gmae_final_price ?? Infinity;
-          valB = b.gmae_final_price ?? Infinity;
+          valA = a.game_final_price ?? Infinity; // 수정: gmae → game
+          valB = b.game_final_price ?? Infinity; // 수정: gmae → game
           break;
         case 'releaseDate':
           valA = new Date(a.release_date || 0).getTime();

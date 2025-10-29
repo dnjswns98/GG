@@ -25,9 +25,9 @@ const convertToGameType = (response: GameDetailResponse): Game => {
     game_description: response.gameDescription,
     positive: response.positive,
     negative: response.negative,
-    window: response.isWindow,
-    mac: response.isMac,
-    linux: response.isLinux,
+    is_window: response.isWindow, // 수정: window → is_window
+    is_mac: response.isMac, // 수정: mac → is_mac
+    is_linux: response.isLinux, // 수정: linux → is_linux
     average_playtime_2weeks: response.averagePlaytime2weeks,
     average_playtime_forever: response.averagePlaytimeForever,
     peak_ccu: response.peakCcu,
@@ -39,6 +39,11 @@ const convertToGameType = (response: GameDetailResponse): Game => {
     developers: response.developers,
     publishers: response.publishers,
     supported_languages: response.languages,
+    // 누락된 필수 속성 추가
+    header_image: '', // 백엔드 응답에 없으므로 빈 문자열로 설정
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    is_deleted: false,
   };
 };
 
@@ -147,7 +152,7 @@ const GameDetail = () => {
                <div className="flex items-center gap-2"><Star className="w-5 h-5 text-yellow-400"/> <span><strong>평점:</strong> {game.rating} / 5.0</span></div>
                <div className="flex items-center gap-2"><Tag className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">가격:</strong> {game.game_final_price === 0 ? '무료' : `$${(game.game_final_price / 100).toFixed(2)}`}</span></div>
                <div className="flex items-center gap-2"><Calendar className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">출시일:</strong> {new Date(game.release_date).toLocaleDateString()}</span></div>
-               <div className="flex items-center gap-2"><Gamepad className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">플랫폼:</strong> {[game.window && 'Windows', game.mac && 'Mac', game.linux && 'Linux'].filter(Boolean).join(', ') || 'N/A'}</span></div>
+               <div className="flex items-center gap-2"><Gamepad className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">플랫폼:</strong> {[game.is_window && 'Windows', game.is_mac && 'Mac', game.is_linux && 'Linux'].filter(Boolean).join(', ') || 'N/A'}</span></div>
             </div>
           </div>
         </div>
