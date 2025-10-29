@@ -54,7 +54,7 @@ build-job:
     - echo "IMAGE_TAG=$IMAGE_TAG"
     - echo "CI_REGISTRY_IMAGE=$CI_REGISTRY_IMAGE"
     # - echo $AI_REGISTRY_TOKEN | docker login -u ai-registry-token --password-stdin registry.gitlab.com
-    - echo $AI_REGISTRY_TOKEN | docker login -u gitlab-ci-token --password-stdin registry.gitlab.com
+    - echo $AI_REGISTRY_TOKEN | docker login -u project_1148556_bot_a676dff2c9d570dac03d445a5db214e1 --password-stdin registry.gitlab.com
     - docker build -t $IMAGE_TAG AI-server
     - echo "Pushing image to GitLab Registry..."
     - docker push $IMAGE_TAG
