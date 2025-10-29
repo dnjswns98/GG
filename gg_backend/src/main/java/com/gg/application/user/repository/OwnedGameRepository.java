@@ -1,5 +1,6 @@
 package com.gg.application.user.repository;
 
+import com.gg.application.user.dto.request.OwnedGameListInfoDto;
 import com.gg.application.user.dto.request.OwnedGameRequestDto;
 import com.gg.application.user.entity.OwnedGame;
 import com.gg.application.user.entity.OwnedGameId;
@@ -15,7 +16,18 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameI
 
     List<OwnedGame> findByIdUserIdAndIdGameIdIn(Integer userId, Collection<Long> gameIds);
 
-    // INSERT: JPQL 미지원 → Native 사용 (PostgreSQL)
+    List<Long> findGameIdsByUserId(Integer userId);
+
+    @Query("""
+        select new com.gg.application.user.dto.request.OwnedGameListInfoDto(
+                g.id, g.gameName, g.rating, g.likeCount, og.playtime2weeks, og.playtimeForever)
+        from OwnedGame og
+        join og.game g
+        where og.user.userId = :userId
+        and og.isDeleted = false
+        """)
+    List<OwnedGameListInfoDto> findDtoByUserIdAndGameId(@Param("userId") Integer userId);
+
     @Modifying
     @Query(value = """
         INSERT INTO owned_games
@@ -26,7 +38,6 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameI
         """, nativeQuery = true)
     int insertFromDto(@Param("dto") OwnedGameRequestDto dto);
 
-    // UPDATE: JPQL 가능 (EmbeddedId 경로 지정)
     @Modifying
     @Query("""
         UPDATE OwnedGame og

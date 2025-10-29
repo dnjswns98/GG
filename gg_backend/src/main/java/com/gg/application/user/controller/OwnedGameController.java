@@ -28,4 +28,12 @@ public class OwnedGameController {
         ownedGameService.syncOwnedGamesDevelopers(steamId, userId);
         return ResponseEntity.ok().build();
     }
+
+    @GetMapping("/library")
+    public ResponseEntity<List<OwnedGameListResponseDto>> getOwnedGames(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        List<OwnedGameListResponseDto> ownedGames = ownedGameService.getOwnedGames(userDetails);
+        return ResponseEntity.ok(ownedGames);
+    }
+
 }
