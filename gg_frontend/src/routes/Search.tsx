@@ -53,6 +53,22 @@ const Search = () => {
   const { filters } = useQueryParams();
   const query = filters.q || '';
 
+  /**
+   * sort 파라미터에 따라 적절한 페이지 제목을 반환합니다.
+   */
+  const getPageTitle = () => {
+    if (query) return `검색 결과: "${query}"`;
+
+    const sort = filters.sort;
+    if (sort === 'averagePlaytime2weeks') return '인기 게임';
+    if (sort === 'releaseDate') return '신규 출시';
+    if (sort === 'rating') return '평점순 게임';
+    if (sort === 'price') return '가격순 게임';
+    if (sort === 'discount') return '할인 게임';
+
+    return '게임 목록';
+  };
+
   useEffect(() => {
     /**
      * 검색 파라미터가 변경될 때 검색 결과를 가져옵니다.
@@ -111,7 +127,7 @@ const Search = () => {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-4">검색 결과: "{query}"</h1>
+      <h1 className="text-3xl font-bold mb-4">{getPageTitle()}</h1>
       <FilterBar />
 
       {loading ? (
@@ -151,7 +167,11 @@ const Search = () => {
         </>
       ) : (
         <div className="mt-8">
-          <EmptyState message={`'${query}'에 대한 결과가 없습니다. 다른 키워드를 시도해 보세요.`} />
+          <EmptyState message={
+            query
+              ? `'${query}'에 대한 결과가 없습니다. 다른 키워드를 시도해 보세요.`
+              : '조건에 맞는 게임이 없습니다.'
+          } />
         </div>
       )}
     </div>
