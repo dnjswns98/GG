@@ -2,11 +2,13 @@ package com.gg.application.user.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import lombok.Getter;
 
 import java.io.Serializable;
 import java.util.Objects;
 
 @Embeddable
+@Getter
 public class OwnedGameId implements Serializable {
 
     @Column(name = "user_id")
