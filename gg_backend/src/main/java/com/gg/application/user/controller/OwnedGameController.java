@@ -36,5 +36,11 @@ public class OwnedGameController {
         return ResponseEntity.ok(ownedGames);
     }
 
+    @GetMapping("/develop")
+    public ResponseEntity<List<OwnedGameListResponseDto>> getOwnedGamesDeveloper(
+           Integer userId) {
+        List<OwnedGameListResponseDto> ownedGames = ownedGameService.getOwnedGamesDeveloper(userId);
+        return ResponseEntity.ok(ownedGames);
+    }
 
 }
