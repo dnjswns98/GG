@@ -53,7 +53,8 @@ build-job:
   script:
     - echo "IMAGE_TAG=$IMAGE_TAG"
     - echo "CI_REGISTRY_IMAGE=$CI_REGISTRY_IMAGE"
-    - echo $AI_REGISTRY_TOKEN | docker login -u ai-registry-token --password-stdin registry.gitlab.com
+    # - echo $AI_REGISTRY_TOKEN | docker login -u ai-registry-token --password-stdin registry.gitlab.com
+    - echo $AI_REGISTRY_TOKEN | docker login -u gitlab-ci-token --password-stdin registry.gitlab.com
     - docker build -t $IMAGE_TAG AI-server
     - echo "Pushing image to GitLab Registry..."
     - docker push $IMAGE_TAG
@@ -70,6 +71,7 @@ deploy-job:
   script:
     
     # (중요!) export 명령어 (GitLab 변수명과 일치해야 함)
+    - export IMAGE_TAG=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
     - export CI_REGISTRY_IMAGE=$CI_REGISTRY_IMAGE
     - export CI_COMMIT_SHA=$CI_COMMIT_SHA
     
