@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Star, Heart } from 'lucide-react';
 import { Game } from '@/types';
 import ImageWithFallback from './ImageWithFallback';
+import { formatKRW } from '@/lib/utils';
 
 interface GameCardProps {
   /** 표시할 게임 정보 */
@@ -43,7 +44,7 @@ const GameCard = ({ game }: GameCardProps) => {
             )}
           </div>
           <span className="font-semibold text-primary">
-            {game.game_final_price === 0 ? '무료' : `$${(game.game_final_price / 100).toFixed(2)}`}
+            {formatKRW(game.game_final_price)}
           </span>
         </div>
       </div>
