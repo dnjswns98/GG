@@ -1,9 +1,7 @@
 package com.gg.application.auth.controller;
 
-import com.gg.application.auth.dto.response.LoginResponseDto;
 import com.gg.application.auth.service.SteamAuthService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,7 +21,7 @@ public class SteamAuthController {
     }
 
     @GetMapping("/callback")
-    public ResponseEntity<LoginResponseDto> callback(HttpServletRequest req) throws Exception {
-        return ResponseEntity.ok(steamAuthService.handleCallback(req));
+    public void callback(HttpServletRequest req, HttpServletResponse res) throws Exception {
+        steamAuthService.handleCallback(req, res);
     }
 }
