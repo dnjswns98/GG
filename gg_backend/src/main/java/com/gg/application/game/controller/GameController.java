@@ -3,6 +3,7 @@ package com.gg.application.game.controller;
 import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
+import com.gg.application.game.dto.response.GameMediaResponseDto;
 import com.gg.application.game.dto.response.PageResponse;
 import com.gg.application.game.service.GameService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,5 +39,11 @@ public class GameController {
     ) {
         PageResponse<GameListResponseDto> body = gameService.getGames(req, page, size, sort, order);
         return ResponseEntity.ok(body);
+    }
+
+    @GetMapping("/{gameId}/medias")
+    public ResponseEntity<GameMediaResponseDto> getGameMedia(@PathVariable long gameId) {
+        GameMediaResponseDto dto = gameService.getGameMedia(gameId);
+        return ResponseEntity.ok(dto);
     }
 }
