@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { Game, GameDetailResponse } from '@/types';
 import { gameApi } from '@/api/gameApi';
@@ -7,7 +7,7 @@ import Section from '@/components/Section';
 import GameCard from '@/components/GameCard';
 import SkeletonCard from '@/components/SkeletonCard';
 import ImageWithFallback from '@/components/ImageWithFallback';
-import { Star, Tag, Calendar, Gamepad, ThumbsUp, ThumbsDown, Clock, Users, Heart } from 'lucide-react';
+import { Star, Tag, Calendar, Gamepad, ThumbsUp, ThumbsDown, Clock, Users, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import { FaWindows, FaApple, FaLinux } from 'react-icons/fa';
 import { formatKRW } from '@/lib/utils';
@@ -58,6 +58,8 @@ const GameDetail = () => {
   const [similarGames, setSimilarGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeScreenshot, setActiveScreenshot] = useState(0);
+  const dragStartX = useRef<number | null>(null);
 
   useEffect(() => {
     /**
@@ -83,6 +85,7 @@ const GameDetail = () => {
         convertedGame.header_image = mediaData?.headerImage || '';
         convertedGame.screenshots = mediaData?.screenshots || [];
         setGame(convertedGame);
+        setActiveScreenshot(0);
 
         // 유사한 게임은 임시로 mock 데이터 사용 (추후 실제 API로 교체 가능)
         const similarData = await getGames({ limit: 4 });
@@ -146,11 +149,109 @@ const GameDetail = () => {
           </Section>
           {/* 스크린샷 */}
            <Section title="스크린샷">
-            <div className="grid grid-cols-2 gap-4">
-              {(game.screenshots || []).map((ss, i) => (
-                <ImageWithFallback key={i} src={ss} alt={`스크린샷 ${i+1}`} className="rounded-lg shadow-soft aspect-video object-cover" />
-              ))}
-            </div>
+            {game.screenshots && game.screenshots.length > 0 ? (
+              <div className="space-y-4">
+                <div
+                  className="relative aspect-video bg-background rounded-xl overflow-hidden shadow-soft select-none"
+                  onPointerDown={(e) => {
+                    dragStartX.current = e.clientX;
+                  }}
+                  onPointerMove={(e) => {
+                    if (dragStartX.current === null) return;
+                    const delta = e.clientX - dragStartX.current;
+                    if (Math.abs(delta) > 12) {
+                      e.preventDefault();
+                    }
+                  }}
+                  onPointerUp={(e) => {
+                    if (dragStartX.current === null) return;
+                    const delta = e.clientX - dragStartX.current;
+                    if (Math.abs(delta) > 60) {
+                      if (delta > 0) {
+                        setActiveScreenshot((prev) => (prev - 1 + game.screenshots!.length) % game.screenshots!.length);
+                      } else {
+                        setActiveScreenshot((prev) => (prev + 1) % game.screenshots!.length);
+                      }
+                    }
+                    dragStartX.current = null;
+                  }}
+                  onPointerLeave={() => {
+                    dragStartX.current = null;
+                  }}
+                >
+                  <ImageWithFallback
+                    src={game.screenshots[activeScreenshot]}
+                    alt={`스크린샷 ${activeScreenshot + 1}`}
+                    className="w-full h-full object-cover pointer-events-none select-none"
+                    draggable={false}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setActiveScreenshot((prev) => (prev - 1 + game.screenshots!.length) % game.screenshots!.length)}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring"
+                    aria-label="이전 스크린샷"
+                  >
+                    <ChevronLeft className="w-6 h-6" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveScreenshot((prev) => (prev + 1) % game.screenshots!.length)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring"
+                    aria-label="다음 스크린샷"
+                  >
+                    <ChevronRight className="w-6 h-6" />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-center gap-3">
+                  {(() => {
+                    const total = game.screenshots!.length;
+                    const windowSize = Math.min(total, 7);
+                    const half = Math.floor(windowSize / 2);
+
+                    let start = activeScreenshot - half;
+                    let end = activeScreenshot + half + 1;
+
+                    if (start < 0) {
+                      end += -start;
+                      start = 0;
+                    }
+                    if (end > total) {
+                      const diff = end - total;
+                      start = Math.max(0, start - diff);
+                      end = total;
+                    }
+
+                    const visibleIndexes = Array.from({ length: end - start }, (_, idx) => start + idx);
+
+                    return visibleIndexes.map((index) => {
+                      const screenshot = game.screenshots![index];
+                      const isActive = index === activeScreenshot;
+                      return (
+                        <button
+                          type="button"
+                          key={`${screenshot}-${index}`}
+                          onClick={() => setActiveScreenshot(index)}
+                          className={`relative rounded-lg overflow-hidden border-2 transition-all duration-200 focus-ring ${isActive ? 'border-accent shadow-strong' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                        >
+                          <ImageWithFallback
+                            src={screenshot}
+                            alt={`스크린샷 썸네일 ${index + 1}`}
+                            className="w-24 h-16 md:w-28 md:h-20 object-cover pointer-events-none select-none"
+                            draggable={false}
+                          />
+                          {isActive && (
+                            <span className="absolute inset-0 ring-2 ring-offset-2 ring-accent/80 rounded-md pointer-events-none" />
+                          )}
+                        </button>
+                      );
+                    });
+                  })()}
+                </div>
+              </div>
+            ) : (
+              <p className="text-muted-foreground">등록된 스크린샷이 없습니다.</p>
+            )}
           </Section>
         </div>
         <div className="lg:col-span-1">
