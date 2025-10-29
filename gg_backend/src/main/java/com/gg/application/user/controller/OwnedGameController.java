@@ -29,11 +29,12 @@ public class OwnedGameController {
         return ResponseEntity.ok().build();
     }
 
-    @GetMapping("/library")
+    @GetMapping("/")
     public ResponseEntity<List<OwnedGameListResponseDto>> getOwnedGames(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         List<OwnedGameListResponseDto> ownedGames = ownedGameService.getOwnedGames(userDetails);
         return ResponseEntity.ok(ownedGames);
     }
+
 
 }
