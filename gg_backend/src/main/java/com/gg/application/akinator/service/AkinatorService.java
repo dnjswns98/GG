@@ -1,16 +1,15 @@
 package com.gg.application.akinator.service;
 
-import com.gg.application.akinator.dto.request.AkinatorAnswer;
 import com.gg.application.akinator.dto.response.QuestionListDto;
 import com.gg.application.akinator.entity.Answers;
 import com.gg.application.akinator.entity.Questions;
+import com.gg.application.akinator.entity.UserAnswers;
 import com.gg.application.akinator.repository.AnswersRepository;
 import com.gg.application.akinator.repository.QuestionsRepository;
+import com.gg.application.akinator.repository.UserAnswersRepository;
+import com.gg.application.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -18,6 +17,7 @@ public class AkinatorService {
 
     private final QuestionsRepository questionsRepository;
     private final AnswersRepository answersRepository;
+    private final UserAnswersRepository userAnswersRepository;
 
     /**
      * 사용자가 API 호출 시 질문, 선택지 리스트를 리턴
@@ -38,9 +38,7 @@ public class AkinatorService {
      * 사용자 응답을 저장 , 결과 리턴
      *
      */
-    public AkinatorAnswer saveAkinatorAnswer(AkinatorAnswer akinatorAnswer) {
-//        return akinatorRepository.save(null);
-        return null;
+    public UserAnswers saveUserAnswer(UserAnswers userAnswers) {
+        return userAnswersRepository.save(userAnswers) ;
     }
-
 }

@@ -16,10 +16,12 @@ public class UserAnswers {
     private UserAnswersId id;
 
     @ManyToOne
+    @MapsId("userId")
     @JoinColumn(name = "user_id")
     private User user;
 
     @ManyToOne
+    @MapsId("answerId")
     @JoinColumn(name = "answer_id")
     private Answers answer;
 }
