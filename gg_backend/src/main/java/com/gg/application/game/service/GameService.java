@@ -26,7 +26,7 @@ import java.util.Map;
 import static com.gg.application.game.entity.QAttribute.attribute;
 
 @Service
-@Transactional
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class GameService {
 
