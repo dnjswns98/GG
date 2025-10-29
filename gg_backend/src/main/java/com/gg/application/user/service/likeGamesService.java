@@ -14,8 +14,6 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.eclipse.jdt.internal.compiler.problem.ProblemSeverities.Optional;
-
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -37,7 +35,7 @@ public class likeGamesService {
         List<likeGame> response = new ArrayList<>();
         for(LikeGames likeGames : likeGamesList){
             Long gameId = likeGames.getGameId();
-            Game game = gameRepository.getById(gameId);
+            Game game = gameRepository.findById(gameId).orElseThrow(() -> new RuntimeException("게임을 찾을 수 없습니다."));
 
             response.add(
                     likeGame.builder()
@@ -76,10 +74,12 @@ public class likeGamesService {
         userRepository.findById(userId).orElseThrow(() -> new RuntimeException("존재하지 않는 유저입니다."));
         gameRepository.findById(gameId).orElseThrow(()-> new RuntimeException("존재하지 않는 게임입니다."));
 
+        log.debug("userid : {}, gameId : {}", userId, gameId);
+
         LikeGames likeGames = new LikeGames();
         likeGames.setUserId(userId);
         likeGames.setGameId(gameId);
-
+        
         likeGamesRepository.save(likeGames);
     }
 }
