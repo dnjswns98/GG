@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem } from '@/types';
 import { gameApi } from '@/api/gameApi';
 import { useQueryParams } from '@/lib/query';
@@ -42,43 +42,44 @@ const gameListItemToGame = (item: GameListItem): Game => ({
  * 쿼리 및 필터에 따라 게임을 검색하고 결과를 표시합니다.
  */
 const Search = () => {
-  const [games, setGames] = useState<Game[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [totalPages, setTotalPages] = useState(0);
-  const [currentPage, setCurrentPage] = useState(0);
-  const [hasNext, setHasNext] = useState(false);
-  const [hasPrevious, setHasPrevious] = useState(false);
-
   const [searchParams, setSearchParams] = useSearchParams();
   const { filters } = useQueryParams();
   const query = filters.q || '';
+  const pageParam = searchParams.get('page');
+  const page = pageParam ? parseInt(pageParam, 10) : 0;
 
-  useEffect(() => {
-    /**
-     * 검색 파라미터가 변경될 때 검색 결과를 가져옵니다.
-     */
-    const fetchSearchResults = async () => {
-      setLoading(true);
+  const { data, isPending, isFetching } = useQuery({
+    queryKey: ['games', 'search', searchParams.toString()],
+    queryFn: () => gameApi.getGames({
+      size: 30,
+      page,
+      ...filters
+    }),
+    placeholderData: keepPreviousData,
+  });
 
-      // URL에서 페이지 파라미터 가져오기 (0-based)
-      const pageParam = searchParams.get('page');
-      const page = pageParam ? parseInt(pageParam, 10) : 0;
+  const games = data?.content.map(gameListItemToGame) ?? [];
+  const totalPages = data?.totalPages ?? 0;
+  const currentPage = data?.page ?? page;
+  const hasNext = data?.hasNext ?? false;
+  const hasPrevious = data?.hasPrevious ?? false;
+  const isInitialLoading = !data && isPending;
 
-      const response = await gameApi.getGames({
-        size: 30,
-        page,
-        ...filters
-      });
+  /**
+   * sort 파라미터에 따라 적절한 페이지 제목을 반환합니다.
+   */
+  const getPageTitle = () => {
+    if (query) return `검색 결과: "${query}"`;
 
-      setGames(response.content.map(gameListItemToGame));
-      setTotalPages(response.totalPages);
-      setCurrentPage(response.page);
-      setHasNext(response.hasNext);
-      setHasPrevious(response.hasPrevious);
-      setLoading(false);
-    };
-    fetchSearchResults();
-  }, [searchParams]);
+    const sort = filters.sort;
+    if (sort === 'averagePlaytime2weeks') return '인기 게임';
+    if (sort === 'releaseDate') return '신규 출시';
+    if (sort === 'rating') return '평점순 게임';
+    if (sort === 'price') return '가격순 게임';
+    if (sort === 'discount') return '할인 게임';
+
+    return '게임 목록';
+  };
 
   /**
    * 페이지를 변경합니다.
@@ -92,15 +93,18 @@ const Search = () => {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-4">검색 결과: "{query}"</h1>
+      <h1 className="text-3xl font-bold mb-4">{getPageTitle()}</h1>
       <FilterBar />
 
-      {loading ? (
+      {isInitialLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 mt-8">
           {Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} />)}
         </div>
       ) : games.length > 0 ? (
         <>
+          {isFetching && (
+            <div className="text-sm text-muted-foreground mt-4">최신 데이터를 불러오는 중입니다...</div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 mt-8">
             {games.map(game => <GameCard key={game.game_id} game={game} />)}
           </div>
@@ -132,7 +136,11 @@ const Search = () => {
         </>
       ) : (
         <div className="mt-8">
-          <EmptyState message={`'${query}'에 대한 결과가 없습니다. 다른 키워드를 시도해 보세요.`} />
+          <EmptyState message={
+            query
+              ? `'${query}'에 대한 결과가 없습니다. 다른 키워드를 시도해 보세요.`
+              : '조건에 맞는 게임이 없습니다.'
+          } />
         </div>
       )}
     </div>

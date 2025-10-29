@@ -71,9 +71,17 @@ const GameDetail = () => {
       try {
         const numericId = parseInt(id, 10);
 
-        // 실제 백엔드 API 호출
-        const gameData = await gameApi.getGameDetail(numericId);
+        // 게임 상세 정보와 미디어 정보를 동시에 호출
+        const [gameData, mediaData] = await Promise.all([
+          gameApi.getGameDetail(numericId),
+          gameApi.getGameMedia(numericId),
+        ]);
+
+        // 두 응답을 병합하여 Game 객체 생성
         const convertedGame = convertToGameType(gameData);
+        // mediaData가 null일 수 있음 (401 에러 등)
+        convertedGame.header_image = mediaData?.headerImage || '';
+        convertedGame.screenshots = mediaData?.screenshots || [];
         setGame(convertedGame);
 
         // 유사한 게임은 임시로 mock 데이터 사용 (추후 실제 API로 교체 가능)

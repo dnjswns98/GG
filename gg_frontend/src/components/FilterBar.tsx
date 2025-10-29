@@ -25,15 +25,15 @@ const FilterBar = () => {
     <div className="bg-surface p-4 rounded-lg my-8 flex items-center justify-between shadow-soft">
       <div>
         <span className="text-muted text-sm">정렬 기준:</span>
-        <select 
-          onChange={handleSortChange} 
+        <select
+          onChange={handleSortChange}
           value={searchParams.get('sort') || ''}
-          className="ml-2 p-2 bg-background border border-lines rounded-md text-primary"
+          className="ml-2 p-2 bg-background border border-lines rounded-md text-text-primary focus:outline-none focus:border-accent hover:border-accent transition-colors"
         >
-          <option value="popularity">인기순</option>
-          <option value="rating">평점순</option>
-          <option value="price">가격순</option>
-          <option value="releaseDate">출시일순</option>
+          <option value="popularity" className="bg-surface text-text-primary">인기순</option>
+          <option value="rating" className="bg-surface text-text-primary">평점순</option>
+          <option value="price" className="bg-surface text-text-primary">가격순</option>
+          <option value="releaseDate" className="bg-surface text-text-primary">출시일순</option>
         </select>
       </div>
       {/* 여기에 다른 필터를 추가할 수 있습니다. */}
