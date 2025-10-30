@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Section from '@/shared/components/Section';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import EmptyState from '@/shared/components/EmptyState';
+import { userApi } from '@/features/profile/api/userApi';
 
 /**
  * 사용자 계정 설정 페이지 컴포넌트입니다.
@@ -9,7 +11,24 @@ import EmptyState from '@/shared/components/EmptyState';
  */
 const Settings = () => {
   const navigate = useNavigate();
-  const { user: authUser } = useAuth();
+  const { user: authUser, logout } = useAuth();
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDeleteAccount = async () => {
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await userApi.deleteAccount();
+      logout();
+      navigate('/');
+    } catch (error) {
+      console.error('계정 삭제 실패:', error);
+      setDeleteError('계정 삭제 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+      setIsDeleting(false);
+    }
+  };
 
   if (!authUser) {
     return <EmptyState message="설정을 확인하려면 먼저 로그인해주세요." />;
@@ -68,6 +87,60 @@ const Settings = () => {
           </div>
         </div>
       </Section>
+
+      <Section title="위험 영역">
+        <div className="space-y-4">
+          <div>
+            <h3 className="text-sm font-medium text-red-500">계정 삭제</h3>
+            <p className="text-sm text-muted-foreground mt-1">
+              계정을 삭제하면 모든 데이터가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+            </p>
+          </div>
+          {deleteError && (
+            <div className="p-3 bg-red-500/10 border border-red-500 rounded-md text-red-500 text-sm">
+              {deleteError}
+            </div>
+          )}
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowDeleteDialog(true)}
+              className="py-2 px-4 rounded-md bg-red-500 text-white hover:bg-red-600 focus-ring"
+            >
+              계정 삭제
+            </button>
+          </div>
+        </div>
+      </Section>
+
+      {showDeleteDialog && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-surface rounded-lg shadow-xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-xl font-semibold text-primary">계정 삭제 확인</h2>
+            <p className="text-muted-foreground">
+              정말로 계정을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button
+                type="button"
+                onClick={() => setShowDeleteDialog(false)}
+                disabled={isDeleting}
+                className="py-2 px-4 rounded-md border border-lines bg-background text-primary hover:bg-accent/5"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteAccount}
+                disabled={isDeleting}
+                className="py-2 px-4 rounded-md bg-red-500 text-white hover:bg-red-600 focus-ring disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isDeleting ? '삭제 중...' : '삭제'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
