@@ -8,9 +8,6 @@ export const api = axios.create({
 let accessToken: string | null = null
 export const setAccessToken = (t: string | null) => (accessToken = t)
 
-let refreshing = false
-let queue: (() => void)[] = []
-
 // Request interceptor to add access token
 api.interceptors.request.use(
     (config) => {

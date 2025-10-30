@@ -7,9 +7,8 @@ import Section from '@/components/Section';
 import GameCard from '@/components/GameCard';
 import SkeletonCard from '@/components/SkeletonCard';
 import ImageWithFallback from '@/components/ImageWithFallback';
-import { Star, Tag, Calendar, Gamepad, ThumbsUp, ThumbsDown, Clock, Users, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
-import { FaWindows, FaApple, FaLinux } from 'react-icons/fa';
 import { formatKRW } from '@/lib/utils';
 
 /**
@@ -112,11 +111,6 @@ const GameDetail = () => {
 
   if (!game) {
     return <EmptyState message="게임을 찾을 수 없습니다." />;
-  }
-
-  const formatPlaytime = (minutes: number) => {
-    if (minutes < 60) return `${minutes}분`;
-    return `${(minutes / 60).toFixed(1)}시간`;
   }
 
   return (

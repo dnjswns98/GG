@@ -121,6 +121,22 @@ export interface LikeGame {
   game?: Game; // Optional: to include game details
 }
 
+export interface WishlistGameItem {
+  gameId: number;
+  gameName: string;
+  headerImage?: string;
+}
+
+export interface LibraryGameItem {
+  gameId: number;
+  gameName: string;
+  rating?: number;
+  likeCount?: number;
+  playtime2weeks?: number;
+  playtimeForever?: number;
+  genres?: string[];
+}
+
 export interface Review {
   review_id: number;
   user_id: number;
