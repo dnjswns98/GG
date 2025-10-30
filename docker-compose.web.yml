@@ -18,7 +18,6 @@ services:
     restart: unless-stopped
     networks:
       - edge-net
-      - backend-net
   
   react:
     build: ./gg_frontend
@@ -37,6 +36,3 @@ networks:
   edge-net:
     external: true
     name: edge-net
-  backend-net:
-    external: true
-    name: backend-net
