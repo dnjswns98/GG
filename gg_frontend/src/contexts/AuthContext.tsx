@@ -1,4 +1,4 @@
-import { useEffect, useState, createContext, useContext, type ReactNode } from 'react';
+import { useEffect, useState, useCallback, createContext, useContext, type ReactNode } from 'react';
 import { setAccessToken as setApiAccessToken } from '@/api/client';
 import type { User } from '@/types';
 
@@ -7,7 +7,7 @@ interface AuthContextType {
   accessToken: string | null;
   refreshToken: string | null;
   isLoggedIn: boolean;
-  login: (userData: User | null, token: string, refreshToken: string) => void;
+  login: (userData: User | null, token: string, refreshToken: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -95,54 +95,66 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [refreshToken, setRefreshTokenState] = useState<string | null>(null);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    const cookieAccessToken = getCookie(ACCESS_TOKEN_COOKIE);
-    const cookieRefreshToken = getCookie(REFRESH_TOKEN_COOKIE);
+    const initialize = async () => {
+      const storedUserRaw =
+        typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+      const cookieAccessToken = getCookie(ACCESS_TOKEN_COOKIE);
+      const cookieRefreshToken = getCookie(REFRESH_TOKEN_COOKIE);
 
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
-    }
+      if (cookieAccessToken) {
+        setAccessTokenState(cookieAccessToken);
+        setApiAccessToken(cookieAccessToken);
+      }
 
-    if (cookieAccessToken) {
-      setAccessTokenState(cookieAccessToken);
-      setApiAccessToken(cookieAccessToken);
+      if (cookieRefreshToken) {
+        setRefreshTokenState(cookieRefreshToken);
+      }
 
-      if (!storedUser) {
-        const derivedUser = extractUserFromToken(cookieAccessToken);
-        if (derivedUser) {
-          setUser(derivedUser);
-          localStorage.setItem('user', JSON.stringify(derivedUser));
+      let resolvedUser: User | null = null;
+
+      if (storedUserRaw) {
+        try {
+          resolvedUser = JSON.parse(storedUserRaw) as User;
+        } catch (error) {
+          console.warn('Failed to parse stored user', error);
         }
       }
-    }
 
-    if (cookieRefreshToken) {
-      setRefreshTokenState(cookieRefreshToken);
-    }
+      if (!resolvedUser && cookieAccessToken) {
+        resolvedUser = extractUserFromToken(cookieAccessToken);
+      }
+
+      if (resolvedUser) {
+        setUser(resolvedUser);
+        localStorage.setItem('user', JSON.stringify(resolvedUser));
+      }
+
+    };
+
+    void initialize();
   }, []);
 
-  const login = (userData: User | null, token: string, refresh: string) => {
-    let finalUser = userData;
-    if (!finalUser) {
-      finalUser = extractUserFromToken(token);
-    }
+  const login = useCallback(
+    async (userData: User | null, token: string, refresh: string) => {
+      setCookie(ACCESS_TOKEN_COOKIE, token);
+      setCookie(REFRESH_TOKEN_COOKIE, refresh);
 
-    if (finalUser) {
-      localStorage.setItem('user', JSON.stringify(finalUser));
-      setUser(finalUser);
-    } else {
-      console.warn('Unable to determine user information during login');
-    }
+      setAccessTokenState(token);
+      setRefreshTokenState(refresh);
+      setApiAccessToken(token);
 
-    setCookie(ACCESS_TOKEN_COOKIE, token);
-    setCookie(REFRESH_TOKEN_COOKIE, refresh);
+      let finalUser = userData ?? extractUserFromToken(token);
+      if (finalUser) {
+        setUser(finalUser);
+        localStorage.setItem('user', JSON.stringify(finalUser));
+      } else {
+        console.warn('Unable to determine user information during login');
+      }
+    },
+    [],
+  );
 
-    setAccessTokenState(token);
-    setRefreshTokenState(refresh);
-    setApiAccessToken(token);
-  };
-
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem('user');
     setUser(null);
 
@@ -152,7 +164,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setAccessTokenState(null);
     setRefreshTokenState(null);
     setApiAccessToken(null);
-  };
+  }, []);
 
   return (
     <AuthContext.Provider
