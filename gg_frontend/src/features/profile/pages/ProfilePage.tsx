@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { Game } from '@/features/game/types';
 import ProfileHeader from '@/features/profile/components/ProfileHeader';
 import Section from '@/shared/components/Section';
@@ -7,6 +7,7 @@ import GameCardWithWishlist, { GameCardWithWishlistProps } from '@/features/prof
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
+import { useLibrary } from '@/shared/contexts/LibraryContext';
 import { userApi } from '@/features/profile/api/userApi';
 import { wishlistItemToGame, libraryItemToGame } from '@/features/profile/lib/userGameMappers';
 
@@ -17,6 +18,7 @@ import { wishlistItemToGame, libraryItemToGame } from '@/features/profile/lib/us
 const Profile = () => {
   const { username } = useParams<{ username: string }>();
   const { user: authUser } = useAuth();
+  const { isGameOwned } = useLibrary();
   const [wishlistGames, setWishlistGames] = useState<Game[]>([]);
   const [libraryGames, setLibraryGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,11 +83,16 @@ const Profile = () => {
    * 게임 그리드를 렌더링하는 헬퍼 함수입니다.
    * @param games - 표시할 게임 배열
    * @param emptyMessage - 게임이 없을 때 표시할 메시지
+   * @param seeMoreLink - 더보기 링크 (10개 초과 시 사용)
+   * @param getWishlistProps - 위시리스트 props 생성 함수
+   * @param showOwnedInsteadOfPrice - 가격 대신 "보유 중" 표시 여부
    */
   const renderGameGrid = (
     games: Game[],
     emptyMessage: string,
+    seeMoreLink: string,
     getWishlistProps?: (game: Game) => Partial<GameCardWithWishlistProps>,
+    showOwnedInsteadOfPrice: boolean = false,
   ) => {
     if (loading) {
       return (
@@ -97,9 +104,14 @@ const Profile = () => {
     if (games.length === 0) {
       return <EmptyState message={emptyMessage} />;
     }
+
+    const hasMore = games.length > 10;
+    const displayGames = hasMore ? games.slice(0, 9) : games.slice(0, 10);
+    const remainingCount = games.length - 9;
+
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
-        {games.map((game) => {
+        {displayGames.map((game) => {
           const wishlistProps = getWishlistProps?.(game) ?? {};
           return (
             <GameCardWithWishlist
@@ -107,9 +119,24 @@ const Profile = () => {
               game={game}
               initialWishlisted={wishlistProps.initialWishlisted}
               onWishlistChange={wishlistProps.onWishlistChange}
+              isOwned={showOwnedInsteadOfPrice || isGameOwned(game.game_id)}
+              showOwnedInsteadOfPrice={showOwnedInsteadOfPrice}
+              openInModal={true}
             />
           );
         })}
+        {hasMore && (
+          <Link
+            to={seeMoreLink}
+            className="bg-card rounded-lg overflow-hidden shadow-soft hover:shadow-strong transition-all duration-300 flex items-center justify-center relative group cursor-pointer focus-ring"
+          >
+            <div className="absolute inset-0 bg-gradient-to-br from-accent/20 to-accent/5" />
+            <div className="relative z-10 text-center p-6">
+              <p className="text-2xl font-bold text-accent">+{remainingCount}</p>
+              <p className="text-sm text-muted-foreground mt-1">더보기</p>
+            </div>
+          </Link>
+        )}
       </div>
     );
   };
@@ -145,10 +172,11 @@ const Profile = () => {
         </p>
       )}
       <div className="mt-12">
-        <Section title="위시리스트" seeMoreLink={`/profile/${profileUsername}/wishlist`}>
+        <Section title="위시리스트" seeMoreLink={wishlistGames.length > 10 ? undefined : `/profile/${profileUsername}/wishlist`}>
           {renderGameGrid(
             wishlistGames,
             "아직 위시리스트에 담은 게임이 없습니다. 탐색을 시작해보세요.",
+            `/profile/${profileUsername}/wishlist`,
             (game) => ({
               initialWishlisted: true,
               onWishlistChange: (next) => {
@@ -157,12 +185,16 @@ const Profile = () => {
                 }
               },
             }),
+            false,
           )}
         </Section>
-        <Section title="라이브러리" seeMoreLink={`/profile/${profileUsername}/library`}>
+        <Section title="라이브러리" seeMoreLink={libraryGames.length > 10 ? undefined : `/profile/${profileUsername}/library`}>
           {renderGameGrid(
             libraryGames,
             "라이브러리에 게임이 없습니다.",
+            `/profile/${profileUsername}/library`,
+            undefined,
+            true,
           )}
         </Section>
       </div>
