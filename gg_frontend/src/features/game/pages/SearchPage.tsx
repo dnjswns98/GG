@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
 import { useQueryParams } from '@/features/game/lib/query';
-import GameCard from '@/shared/components/GameCard';
+import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import FilterBar from '@/features/game/components/FilterBar';
@@ -106,7 +106,9 @@ const Search = () => {
             <div className="text-sm text-muted-foreground mt-4">최신 데이터를 불러오는 중입니다...</div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 mt-8">
-            {games.map(game => <GameCard key={game.game_id} game={game} />)}
+            {games.map(game => (
+              <GameCardWithWishlist key={game.game_id} game={game} />
+            ))}
           </div>
 
           {/* 페이지네이션 */}

@@ -13,4 +13,10 @@ export const userApi = {
   syncLibrary: async (): Promise<void> => {
     await api.post('/api/library/me');
   },
+  addToWishlist: async (gameId: number): Promise<void> => {
+    await api.post('/wishlist/me', null, { params: { gameId } });
+  },
+  removeFromWishlist: async (gameId: number): Promise<void> => {
+    await api.delete(`/wishlist/me/${gameId}`);
+  },
 };
