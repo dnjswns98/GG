@@ -13,14 +13,18 @@ import com.gg.common.steam.SteamApiClient;
 import com.gg.config.security.CustomUserDetails;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -31,6 +35,7 @@ public class OwnedGameService {
     private final OwnedGameRepository ownedGameRepository;
     private final SteamApiClient steamApiClient;
 
+    @Transactional(readOnly = true)
     public List<OwnedGameListResponseDto> getOwnedGames(CustomUserDetails userDetails) {
         Integer userId = userDetails.getUserId();
 
@@ -58,6 +63,7 @@ public class OwnedGameService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<OwnedGameListResponseDto> getOwnedGamesDeveloper(Integer userId) {
 
         List<OwnedGameListInfoDto> cores = ownedGameRepository.findDtoByUserIdAndGameId(userId);
@@ -84,35 +90,46 @@ public class OwnedGameService {
                 .toList();
     }
 
+    @Async("steamSyncExecutor")
     public void syncOwnedGames(CustomUserDetails userDetails) {
+        try {
+            Integer userId = userDetails.getUserId();
 
-        Integer userId = userDetails.getUserId();
+            // 사용자 steamId 확인 (없으면 중단)
+            var user = userRepository.findBySteamId(userDetails.getSteamId())
+                    .orElseThrow(() -> new IllegalArgumentException("Steam Id not found"));
+            Long steamId = user.getSteamId();  // Long 사용 (SteamApiClient 시그니처에 맞춤)
 
-        Long steamId = userRepository.findBySteamId(userDetails.getSteamId())
-                .orElseThrow(() -> new IllegalArgumentException("Steam Id not found")).getSteamId();
+            // 1) Steam API → 요청 DTO 리스트
+            List<OwnedGameRequestDto> list = steamApiClient.getOwnedGames(userId, steamId);
+            if (list.isEmpty()) return;
 
-        // 1) Steam API → 요청 DTO 리스트
-        List<OwnedGameRequestDto> list = steamApiClient.getOwnedGames(userId, steamId);
-        if (list.isEmpty()) return;
+            // 2) games 존재하는 appId만 허용 (사전 로딩)
+            Set<Long> appIds = list.stream()
+                    .map(OwnedGameRequestDto::getGameId)
+                    .collect(Collectors.toSet());
 
-        // games 존재하는 appId만 허용
-        var appIds = list.stream().map(OwnedGameRequestDto::getGameId).collect(Collectors.toSet());
-        var gameMap = gameRepository.findAllById(appIds).stream()
-                .collect(Collectors.toMap(Game::getId, g -> g));
+            Map<Long, Game> gameMap = gameRepository.findAllById(appIds).stream()
+                    .collect(Collectors.toMap(Game::getId, g -> g));
 
-        // 기존 owned_games 미리 조회
-        var existingMap = ownedGameRepository.findByIdUserIdAndIdGameIdIn(userId, appIds).stream()
-                .collect(Collectors.toMap(og -> og.getId().getGameId(), og -> Boolean.TRUE));
+            // 3) 기존 owned_games 미리 조회 (존재 여부만)
+            Set<Long> existingIds = ownedGameRepository
+                    .findByIdUserIdAndIdGameIdIn(userId, appIds).stream()
+                    .map(og -> og.getId().getGameId())
+                    .collect(Collectors.toSet());
 
-        // 개별 처리: 엔티티 생성/세터 금지 → 레포지토리 쿼리만 호출
-        for (var dto : list) {
-            if (!gameMap.containsKey(dto.getGameId())) continue;  // games에 없으면 무시
+            // 4) 개별 처리: 엔티티 생성/세터 금지 → 레포지토리 쿼리 호출
+            for (OwnedGameRequestDto dto : list) {
+                if (!gameMap.containsKey(dto.getGameId())) continue; // games에 없으면 무시
 
-            if (existingMap.containsKey(dto.getGameId())) {
-                updateOwnedGame(dto);  // JPQL update
-            } else {
-                insertOwnedGame(dto);  // native insert
+                if (existingIds.contains(dto.getGameId())) {
+                    ownedGameRepository.updateFromDto(dto); // JPQL UPDATE
+                } else {
+                    ownedGameRepository.insertFromDto(dto); // Native INSERT (ON CONFLICT DO NOTHING)
+                }
             }
+        } catch (Exception e) {
+            log.error("Async Steam sync failed. userId={}", userDetails.getUserId(), e);
         }
     }
 

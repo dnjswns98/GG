@@ -19,10 +19,10 @@ public class OwnedGameController {
     private final OwnedGameService ownedGameService;
 
     @PostMapping("/me")
-    @Operation(summary = "보유 게임 연동")
-    public ResponseEntity<Void> syncOwnedGame(@AuthenticationPrincipal CustomUserDetails userDetails) {
+    @Operation(summary = "보유 게임 연동(비동기)")
+    public ResponseEntity<Void> syncOwnedGamesAsync(@AuthenticationPrincipal CustomUserDetails userDetails) {
         ownedGameService.syncOwnedGames(userDetails);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.accepted().build();
     }
 
     @PostMapping("/develop")
