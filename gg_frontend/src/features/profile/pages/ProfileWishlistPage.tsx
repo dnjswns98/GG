@@ -5,6 +5,7 @@ import GameCardWithWishlist from '@/features/profile/components/GameCardWithWish
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
+import { useLibrary } from '@/shared/contexts/LibraryContext';
 import { userApi } from '@/features/profile/api/userApi';
 import { wishlistItemToGame } from '@/features/profile/lib/userGameMappers';
 
@@ -15,6 +16,7 @@ import { wishlistItemToGame } from '@/features/profile/lib/userGameMappers';
 const ProfileWishlist = () => {
   const { username } = useParams<{ username: string }>();
   const { user } = useAuth();
+  const { isGameOwned } = useLibrary();
   const [games, setGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +97,8 @@ const ProfileWishlist = () => {
                     setGames(prev => prev.filter(g => g.game_id !== game.game_id));
                   }
                 }}
+                isOwned={isGameOwned(game.game_id)}
+                openInModal={true}
               />
             ))}
           </div>

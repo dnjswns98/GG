@@ -5,6 +5,7 @@ import { Game } from '@/features/game/types';
 import ImageWithFallback from './ImageWithFallback';
 import { formatKRW } from '@/shared/lib/utils';
 import { gameApi } from '@/features/game/api/gameApi';
+import { useGameModal } from '@/shared/contexts/GameModalContext';
 
 interface WishlistConfig {
   isWishlisted?: boolean;
@@ -16,13 +17,20 @@ interface GameCardProps {
   /** 표시할 게임 정보 */
   game: Game;
   wishlist?: WishlistConfig;
+  /** 사용자가 보유한 게임인지 여부 */
+  isOwned?: boolean;
+  /** 가격 대신 "보유 중"을 표시할지 여부 (프로필 라이브러리용) */
+  showOwnedInsteadOfPrice?: boolean;
+  /** 클릭 시 모달로 열지 여부 (true: 모달, false: 페이지 이동) */
+  openInModal?: boolean;
 }
 
 /**
  * 개별 게임 정보를 표시하는 카드 컴포넌트입니다.
  * 클릭하면 해당 게임의 상세 페이지로 이동합니다.
  */
-const GameCard = ({ game, wishlist }: GameCardProps) => {
+const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = false, openInModal = false }: GameCardProps) => {
+  const { openGameModal } = useGameModal();
   const { data: media } = useQuery({
     queryKey: ['gameMedia', game.game_id],
     queryFn: () => gameApi.getGameMedia(game.game_id),
@@ -33,6 +41,10 @@ const GameCard = ({ game, wishlist }: GameCardProps) => {
 
   const headerImage = media?.headerImage || game.header_image;
   const wishlisted = wishlist?.isWishlisted ?? false;
+
+  const handleCardClick = () => {
+    openGameModal(game.game_id);
+  };
 
   const handleWishlistClick = async (e: React.MouseEvent) => {
     if (!wishlist || wishlist.loading) {
@@ -51,8 +63,8 @@ const GameCard = ({ game, wishlist }: GameCardProps) => {
     }
   };
 
-  return (
-    <Link to={`/game/${game.game_id}`} className="bg-card rounded-lg overflow-hidden shadow-soft hover:shadow-strong transition-all duration-300 block group focus-ring relative">
+  const cardContent = (
+    <>
       <div className="aspect-[16/9] overflow-hidden">
         <ImageWithFallback
           src={headerImage}
@@ -74,9 +86,20 @@ const GameCard = ({ game, wishlist }: GameCardProps) => {
               </>
             )}
           </div>
-          <span className="font-semibold text-primary">
-            {formatKRW(game.game_final_price)}
-          </span>
+          <div className="flex items-center gap-2">
+            {showOwnedInsteadOfPrice && isOwned ? (
+              <span className="font-semibold text-green-500">보유 중</span>
+            ) : (
+              <>
+                <span className="font-semibold text-primary">
+                  {formatKRW(game.game_final_price)}
+                </span>
+                {isOwned && !showOwnedInsteadOfPrice && (
+                  <span className="text-xs bg-green-500/20 text-green-500 px-2 py-0.5 rounded">보유</span>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
       {wishlist && (
@@ -89,6 +112,34 @@ const GameCard = ({ game, wishlist }: GameCardProps) => {
           <Heart className="w-5 h-5" fill={wishlisted ? 'currentColor' : 'none'} />
         </button>
       )}
+    </>
+  );
+
+  if (openInModal) {
+    return (
+      <div
+        onClick={handleCardClick}
+        className="bg-card rounded-lg overflow-hidden shadow-soft hover:shadow-strong transition-all duration-300 block group focus-ring relative cursor-pointer"
+        role="button"
+        tabIndex={0}
+        onKeyPress={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleCardClick();
+          }
+        }}
+      >
+        {cardContent}
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      to={`/game/${game.game_id}`}
+      className="bg-card rounded-lg overflow-hidden shadow-soft hover:shadow-strong transition-all duration-300 block group focus-ring relative"
+    >
+      {cardContent}
     </Link>
   );
 };
