@@ -11,6 +11,10 @@ import com.gg.application.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
 @Service
 @RequiredArgsConstructor
 public class AkinatorService {
@@ -26,10 +30,16 @@ public class AkinatorService {
     public QuestionListDto getQuestions(int sequence) {
 
         Questions questions = questionsRepository.findById(sequence).orElseThrow(() -> new RuntimeException("존재하지 않는 질문번호 입니다."));
-        Answers answer = answersRepository.findById(sequence).orElseThrow(() -> new RuntimeException("선택지를 생성할 수 없습니다."));
+
+        List<Answers> answersList = answersRepository.findAllByQuestion_Id(sequence);
+        if(answersList.isEmpty()) throw new RuntimeException("선택지를 생성할 수 없습니다.");
+
+        List<String> answerContents = answersList.stream()
+                .map(Answers::getContent)
+                .collect(Collectors.toList());
 
         return QuestionListDto.builder()
-                .answer(answer)
+                .answer(answerContents)
                 .questions(questions)
                 .build();
     }

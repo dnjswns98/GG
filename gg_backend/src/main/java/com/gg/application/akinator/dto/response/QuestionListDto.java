@@ -5,9 +5,11 @@ import com.gg.application.akinator.entity.Questions;
 import lombok.Builder;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 @Builder
 public class QuestionListDto {
     Questions questions;
-    Answers answer;
+    List<String> answer;
 }

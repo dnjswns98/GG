@@ -9,6 +9,7 @@ import lombok.Data;
 public class Answers {
 
     @Id
+    @Column(name = "answer_id")
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
 
@@ -18,6 +19,5 @@ public class Answers {
 
     @Column(name = "content", columnDefinition = "text")
     private String content;
-
 }
 
