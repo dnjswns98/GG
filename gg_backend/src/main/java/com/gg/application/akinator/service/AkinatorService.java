@@ -41,7 +41,7 @@ public class AkinatorService {
      * @param userId 유저 ID 값
      * @return 해당 질문과 선택지들이 담긴 QuestionListDto 객체를 반환
      */
-    @Cacheable(value = "questions", key = "'akinator'+#userId")
+    @Cacheable(value = "questions", key = "'akinator' +#userId")
     public QuestionListDto getQuestions(Integer userId) {
 
         //0. 사용자 단계를 조회
@@ -70,6 +70,7 @@ public class AkinatorService {
                 .collect(Collectors.toList());
 
         return QuestionListDto.builder()
+                .isLastStep(false)
                 .answer(answerContents)
                 .questions(questions)
                 .build();
