@@ -21,9 +21,9 @@ public class AkinatorController {
     private final AkinatorService akinatorService;
 
     @PostMapping("/Question")
-    public ResponseEntity<?> Question(@RequestParam int sequence) {
+    public ResponseEntity<?> Question(@AuthenticationPrincipal CustomUserDetails customUserDetails) {
         try{
-            return ResponseEntity.ok().body(akinatorService.getQuestions(sequence));
+            return ResponseEntity.ok().body(akinatorService.getQuestions(customUserDetails.getUserId()));
         }catch(Exception e){
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
         }

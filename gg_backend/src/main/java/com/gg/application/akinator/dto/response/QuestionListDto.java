@@ -10,6 +10,8 @@ import java.util.List;
 @Data
 @Builder
 public class QuestionListDto {
-    Questions questions;
-    List<String> answer;
+    private Boolean isLastStep;
+    private Questions questions;
+    private List<String> answer;
+    private List<AkinatorResultDto> results;
 }
