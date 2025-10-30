@@ -18,7 +18,7 @@ interface HeaderProps {
 const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, user } = useAuth();
 
   /**
    * 검색 폼 제출 시 호출되는 핸들러입니다.
@@ -31,12 +31,19 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
     }
   };
 
-  const handleProfileClick = (e: React.MouseEvent) => {
+  const ensureAuthenticated = (e: React.MouseEvent) => {
     if (!isLoggedIn) {
-      e.preventDefault(); // Prevent default Link navigation
+      e.preventDefault();
       navigate('/login');
     }
   };
+
+  const handleProfileClick = ensureAuthenticated;
+  const handleProtectedNavigation = ensureAuthenticated;
+
+  const profileLink = isLoggedIn && user ? `/profile/${user.user_name}` : '/login';
+  const wishlistLink = isLoggedIn && user ? `/profile/${user.user_name}/wishlist` : '/login';
+  const libraryLink = isLoggedIn && user ? `/profile/${user.user_name}/library` : '/login';
 
   return (
     <header className="bg-surface sticky top-0 z-30 shadow-soft">
@@ -54,8 +61,22 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
         </div>
 
         <div className="hidden md:flex items-center gap-8" role="navigation" aria-label="메인 네비게이션">
-          <Link to="/profile/Gamer123/wishlist" className="text-muted-foreground hover:text-primary transition-colors" aria-label="위시리스트로 이동">위시리스트</Link>
-          <Link to="/profile/Gamer123/library" className="text-muted-foreground hover:text-primary transition-colors" aria-label="라이브러리로 이동">라이브러리</Link>
+          <Link
+            to={wishlistLink}
+            onClick={handleProtectedNavigation}
+            className="text-muted-foreground hover:text-primary transition-colors"
+            aria-label="위시리스트로 이동"
+          >
+            위시리스트
+          </Link>
+          <Link
+            to={libraryLink}
+            onClick={handleProtectedNavigation}
+            className="text-muted-foreground hover:text-primary transition-colors"
+            aria-label="라이브러리로 이동"
+          >
+            라이브러리
+          </Link>
           <Link to="/akinator" className="text-muted-foreground hover:text-primary transition-colors" aria-label="아키네이터로 이동">아키네이터</Link>
         </div>
 
@@ -71,7 +92,12 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
             />
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           </form>
-          <Link to={isLoggedIn ? "/profile/Gamer123" : "/login"} onClick={handleProfileClick} aria-label="프로필 열기" className="p-2 focus-ring rounded-md">
+          <Link
+            to={profileLink}
+            onClick={handleProfileClick}
+            aria-label="프로필 열기"
+            className="p-2 focus-ring rounded-md"
+          >
             <User className="w-6 h-6 text-muted-foreground hover:text-primary" />
           </Link>
           
