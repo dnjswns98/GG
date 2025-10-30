@@ -1,0 +1,38 @@
+services:
+  spring:
+    build: ./gg_backend
+    image: spring-app:latest
+    container_name: gg_backend
+    env_file: ./gg_backend/.env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # 예: DB/Redis 내부 호스트명 사용
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER: x-forwarded-for
+      SERVER_TOMCAT_REMOTEIP_PROTOCOL_HEADER: x-forwarded-proto
+    expose:
+      - "8080"
+    restart: unless-stopped
+    networks:
+      - edge-net
+  
+  react:
+    build: ./gg_frontend
+    image: react-app:latest
+    container_name: gg_frontend
+    env_file: ./gg_frontend/.env
+    volumes:
+      # 소스/산출물 바인드 (dist가 호스트에 남음)
+      - ./gg_frontend:/app
+    working_dir: /app
+    restart: "no"
+    networks:
+      - edge-net
+
+networks:
+  edge-net:
+    external: true
+    name: edge-net
