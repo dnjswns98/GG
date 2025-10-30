@@ -1,15 +1,17 @@
-import { useState, useEffect, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Game, GameDetailResponse } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
 import { getGames } from '@/shared/mocks/api';
 import Section from '@/shared/components/Section';
-import GameCard from '@/shared/components/GameCard';
+import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import ImageWithFallback from '@/shared/components/ImageWithFallback';
 import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
 import EmptyState from '@/shared/components/EmptyState';
 import { formatKRW } from '@/shared/lib/utils';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import { useWishlist } from '@/features/profile/hooks/useWishlist';
 
 /**
  * 백엔드 응답(camelCase)을 프론트엔드 타입(snake_case)으로 변환합니다.
@@ -53,12 +55,15 @@ const convertToGameType = (response: GameDetailResponse): Game => {
  */
 const GameDetail = () => {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { isLoggedIn } = useAuth();
   const [game, setGame] = useState<Game | null>(null);
   const [similarGames, setSimilarGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeScreenshot, setActiveScreenshot] = useState(0);
   const dragStartX = useRef<number | null>(null);
+  const { isWishlisted: checkWishlisted, toggle, isLoading: wishlistLoading, isPending } = useWishlist();
 
   useEffect(() => {
     /**
@@ -101,6 +106,39 @@ const GameDetail = () => {
     fetchGameData();
   }, [id]);
 
+  const wishlisted = game ? checkWishlisted(game.game_id) : false;
+
+  const toggleWishlist = useCallback(async () => {
+    if (!game) return;
+
+    if (!isLoggedIn) {
+      navigate('/login');
+      return;
+    }
+
+    if (wishlistLoading || isPending) {
+      return;
+    }
+
+    try {
+      await toggle(
+        {
+          gameId: game.game_id,
+          gameName: game.game_name,
+          headerImage: game.header_image,
+        },
+        !wishlisted,
+      );
+    } catch (err) {
+      console.error('위시리스트 업데이트에 실패했습니다.', err);
+    }
+  }, [game, isLoggedIn, wishlistLoading, isPending, toggle, wishlisted, navigate]);
+
+  const wishlistButtonDisabled = useMemo(
+    () => wishlistLoading || isPending,
+    [wishlistLoading, isPending],
+  );
+
   if (loading) {
     return <div className="text-center py-20">게임 정보를 불러오는 중...</div>;
   }
@@ -123,15 +161,16 @@ const GameDetail = () => {
            <h1 className="text-4xl md:text-5xl font-bold text-primary">{game.game_name}</h1>
            <p className="text-lg text-muted mt-2">{game.genres?.join(', ')}</p>
         </div>
-        <button 
+        <button
           onClick={(e) => {
             e.preventDefault();
-            console.log(`Added ${game.game_name} to wishlist`);
+            toggleWishlist();
           }}
-          className="absolute top-4 right-4 p-2 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors"
-          aria-label="위시리스트에 추가"
+          disabled={wishlistButtonDisabled}
+          className="absolute top-4 right-4 p-2 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-60"
+          aria-label={wishlisted ? '위시리스트에서 제거' : '위시리스트에 추가'}
         >
-          <Heart className="w-6 h-6" />
+          <Heart className="w-6 h-6" fill={wishlisted ? 'currentColor' : 'none'} />
         </button>
       </div>
       
@@ -267,7 +306,9 @@ const GameDetail = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {loading 
             ? Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)
-            : similarGames.map(g => <GameCard key={g.game_id} game={g} />)
+            : similarGames.map(g => (
+                <GameCardWithWishlist key={g.game_id} game={g} />
+              ))
           }
         </div>
       </Section>

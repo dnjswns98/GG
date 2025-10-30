@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
 import Section from '@/shared/components/Section';
-import GameCard from '@/shared/components/GameCard';
+import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import { Button } from '@/shared/components/ui/button';
 import { MessageSquare } from 'lucide-react';
@@ -86,7 +86,7 @@ const Home = () => {
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
       {isLoading
         ? Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
-        : games.map(game => <GameCard key={game.game_id} game={game} />)
+        : games.map(game => <GameCardWithWishlist key={game.game_id} game={game} />)
       }
     </div>
   );

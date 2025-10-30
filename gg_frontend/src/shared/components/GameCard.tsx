@@ -6,16 +6,23 @@ import ImageWithFallback from './ImageWithFallback';
 import { formatKRW } from '@/shared/lib/utils';
 import { gameApi } from '@/features/game/api/gameApi';
 
+interface WishlistConfig {
+  isWishlisted?: boolean;
+  onToggle?: (next: boolean) => Promise<boolean | void> | boolean | void;
+  loading?: boolean;
+}
+
 interface GameCardProps {
   /** 표시할 게임 정보 */
   game: Game;
+  wishlist?: WishlistConfig;
 }
 
 /**
  * 개별 게임 정보를 표시하는 카드 컴포넌트입니다.
  * 클릭하면 해당 게임의 상세 페이지로 이동합니다.
  */
-const GameCard = ({ game }: GameCardProps) => {
+const GameCard = ({ game, wishlist }: GameCardProps) => {
   const { data: media } = useQuery({
     queryKey: ['gameMedia', game.game_id],
     queryFn: () => gameApi.getGameMedia(game.game_id),
@@ -25,11 +32,23 @@ const GameCard = ({ game }: GameCardProps) => {
   });
 
   const headerImage = media?.headerImage || game.header_image;
+  const wishlisted = wishlist?.isWishlisted ?? false;
 
-  const handleWishlistClick = (e: React.MouseEvent) => {
+  const handleWishlistClick = async (e: React.MouseEvent) => {
+    if (!wishlist || wishlist.loading) {
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
-    console.log(`Added ${game.game_name} to wishlist`);
+    const next = !wishlisted;
+    try {
+      const result = await wishlist.onToggle?.(next);
+      if (result !== false) {
+        // rely on parent state via props
+      }
+    } catch (error) {
+      console.error('Wishlist toggle failed', error);
+    }
   };
 
   return (
@@ -60,13 +79,16 @@ const GameCard = ({ game }: GameCardProps) => {
           </span>
         </div>
       </div>
-      <button 
-        onClick={handleWishlistClick} 
-        className="absolute top-2 right-2 p-1.5 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors"
-        aria-label="위시리스트에 추가"
-      >
-        <Heart className="w-5 h-5" />
-      </button>
+      {wishlist && (
+        <button
+          onClick={handleWishlistClick}
+          disabled={wishlist.loading}
+          className="absolute top-2 right-2 p-1.5 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-60"
+          aria-label={wishlisted ? '위시리스트에서 제거' : '위시리스트에 추가'}
+        >
+          <Heart className="w-5 h-5" fill={wishlisted ? 'currentColor' : 'none'} />
+        </button>
+      )}
     </Link>
   );
 };
