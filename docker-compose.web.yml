@@ -3,6 +3,7 @@ services:
     build: ./gg_backend
     image: spring-app:latest
     container_name: gg_backend
+    env_file: ./gg_backend/.env
     environment:
       SPRING_PROFILES_ACTIVE: prod
       # 예: DB/Redis 내부 호스트명 사용
