@@ -32,6 +32,7 @@ const SteamCallback = () => {
         updated_at: new Date().toISOString(),
       };
 
+      console.log({accessToken, refreshToken})
       login(user, accessToken, refreshToken);
       
       // 로그인 후 사용자를 리디렉션할 경로입니다.
