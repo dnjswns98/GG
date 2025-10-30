@@ -21,6 +21,7 @@ const Profile = () => {
   const [libraryGames, setLibraryGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isSyncingLibrary, setIsSyncingLibrary] = useState(false);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
 
   useEffect(() => {
@@ -43,10 +44,26 @@ const Profile = () => {
       setError(null);
 
       try {
+        setIsSyncingLibrary(true);
+        await userApi.syncLibrary().catch(() => undefined);
+        setIsSyncingLibrary(false);
+
+        const fetchLibraryWithRetry = async (retries = 3, delayMs = 700) => {
+          for (let attempt = 0; attempt < retries; attempt += 1) {
+            const libraryData = await userApi.getLibrary();
+            if (libraryData.length > 0 || attempt === retries - 1) {
+              return libraryData;
+            }
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+          }
+          return [];
+        };
+
         const [wishlistData, libraryData] = await Promise.all([
           userApi.getWishlist(),
-          userApi.getLibrary(),
+          fetchLibraryWithRetry(),
         ]);
+
         setWishlistGames(wishlistData.map(wishlistItemToGame));
         setLibraryGames(libraryData.map(libraryItemToGame));
       } catch (err) {
@@ -54,6 +71,7 @@ const Profile = () => {
         setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
       } finally {
         setLoading(false);
+        setIsSyncingLibrary(false);
       }
     };
     fetchProfileData();
@@ -107,6 +125,11 @@ const Profile = () => {
         wishlistCount={wishlistGames.length}
         libraryCount={libraryGames.length}
       />
+      {isSyncingLibrary && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          스팀 라이브러리를 최신화하는 중입니다. 잠시만 기다려주세요.
+        </p>
+      )}
       <div className="mt-12">
         <Section title="위시리스트" seeMoreLink={`/profile/${profileUsername}/wishlist`}>
           {renderGameGrid(wishlistGames, "아직 위시리스트에 담은 게임이 없습니다. 탐색을 시작해보세요.")}

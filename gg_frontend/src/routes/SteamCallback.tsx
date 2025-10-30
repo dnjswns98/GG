@@ -33,11 +33,14 @@ const SteamCallback = () => {
       };
 
       console.log({accessToken, refreshToken})
-      login(user, accessToken, refreshToken);
-      
-      // 로그인 후 사용자를 리디렉션할 경로입니다.
-      // 여기서는 홈페이지('/')로 설정했습니다.
-      navigate('/');
+      login(user, accessToken, refreshToken)
+        .then(() => {
+          navigate('/');
+        })
+        .catch((err) => {
+          console.error('Login failed during Steam callback', err);
+          navigate('/login');
+        });
     } else {
       // 토큰이나 사용자 정보가 없는 경우 에러 처리
       console.error("Steam callback is missing required parameters.");

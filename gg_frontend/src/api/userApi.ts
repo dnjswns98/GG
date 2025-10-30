@@ -10,4 +10,7 @@ export const userApi = {
     const response = await api.get<LibraryGameItem[]>('/api/library/');
     return response.data;
   },
+  syncLibrary: async (): Promise<void> => {
+    await api.post('/api/library/me');
+  },
 };
