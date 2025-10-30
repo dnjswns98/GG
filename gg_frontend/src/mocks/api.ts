@@ -11,7 +11,17 @@ const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
  */
 export const getGames = async (params: GetGamesParams = {}): Promise<Game[]> => {
   await delay(500);
-  const { q, sort, order = 'desc', category, priceMin, priceMax, ratingMin, page = 1, limit = 10 } = params;
+  const {
+    q,
+    sort,
+    order = 'desc',
+    genres,
+    minPrice,
+    maxPrice,
+    minRating,
+    page = 1,
+    limit = 10,
+  } = params;
 
   let filteredGames = [...mockGames];
 
@@ -23,24 +33,24 @@ export const getGames = async (params: GetGamesParams = {}): Promise<Game[]> => 
     );
   }
 
-  // 카테고리 필터 (장르로 대체)
-  if (category && category.length > 0) {
-    filteredGames = filteredGames.filter(game =>
-      category.every(cat => game.genres?.some(g => g === cat)) // genres는 이제 string[]
+  // 장르 필터
+  if (genres && genres.length > 0) {
+    filteredGames = filteredGames.filter((game) =>
+      genres.every((cat: string) => game.genres?.some((g) => g === cat))
     );
   }
 
   // 가격 필터
-  if (priceMin !== undefined) {
-    filteredGames = filteredGames.filter(game => game.game_final_price >= priceMin); // 수정: gmae → game
+  if (minPrice !== undefined) {
+    filteredGames = filteredGames.filter(game => game.game_final_price >= minPrice); // 수정: gmae → game
   }
-  if (priceMax !== undefined) {
-     filteredGames = filteredGames.filter(game => game.game_final_price <= priceMax); // 수정: gmae → game
+  if (maxPrice !== undefined) {
+     filteredGames = filteredGames.filter(game => game.game_final_price <= maxPrice); // 수정: gmae → game
   }
 
   // 평점 필터
-  if (ratingMin) {
-    filteredGames = filteredGames.filter(game => game.rating && game.rating >= ratingMin);
+  if (minRating !== undefined) {
+    filteredGames = filteredGames.filter(game => game.rating && game.rating >= minRating);
   }
 
   // 정렬

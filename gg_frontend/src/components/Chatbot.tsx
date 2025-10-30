@@ -37,7 +37,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
             <h4 className="font-bold mb-2">추천 게임:</h4>
             <div className="space-y-2">
               {recommendations.map(game => (
-                <GameCard key={game.id} game={game} />
+                <GameCard key={game.game_id} game={game} />
               ))}
             </div>
           </div>

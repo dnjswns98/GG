@@ -7,13 +7,15 @@ import { useNavigate } from 'react-router-dom';
 interface ProfileHeaderProps {
   /** 표시할 사용자 정보 */
   user: User;
+  wishlistCount: number;
+  libraryCount: number;
 }
 
 /**
  * 사용자 프로필 페이지의 헤더 컴포넌트입니다.
  * 사용자 아바타, 이름, '위시리스트' 수를 표시합니다.
  */
-const ProfileHeader = ({ user }: ProfileHeaderProps) => {
+const ProfileHeader = ({ user, wishlistCount, libraryCount }: ProfileHeaderProps) => {
   const { logout } = useAuth();
   const navigate = useNavigate();
 
@@ -36,9 +38,12 @@ const ProfileHeader = ({ user }: ProfileHeaderProps) => {
             <div className="flex items-center justify-center md:justify-start gap-6 mt-4 text-muted-foreground">
               <div className="flex items-center gap-2">
                 <Heart className="w-5 h-5" />
-                <span><strong>{user.wishlistCount || 0}</strong> 위시리스트</span>
+                <span><strong>{wishlistCount}</strong> 위시리스트</span>
               </div>
-              
+              <div className="flex items-center gap-2">
+                <Star className="w-5 h-5" />
+                <span><strong>{libraryCount}</strong> 라이브러리</span>
+              </div>
             </div>
           </div>
           <div className="mt-2 md:mt-0 flex gap-2">
