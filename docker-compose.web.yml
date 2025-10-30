@@ -19,6 +19,14 @@ services:
     networks:
       - edge-net
   
+  fastapi:
+    build: ./gg_recommend
+    image: fastapi-app:latest
+    container_name: gg_recommend
+    env_file: ./gg_recommend/.env
+    networks:
+      - edge-net
+
   react:
     build: ./gg_frontend
     image: react-app:latest
