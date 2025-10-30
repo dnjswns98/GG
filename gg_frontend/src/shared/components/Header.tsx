@@ -92,15 +92,25 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
             />
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           </form>
-          <Link
-            to={profileLink}
-            onClick={handleProfileClick}
-            aria-label="프로필 열기"
-            className="p-2 focus-ring rounded-md"
-          >
-            <User className="w-6 h-6 text-muted-foreground hover:text-primary" />
-          </Link>
-          
+          {isLoggedIn ? (
+            <Link
+              to={profileLink}
+              onClick={handleProfileClick}
+              aria-label="프로필 열기"
+              className="p-2 focus-ring rounded-md"
+            >
+              <User className="w-6 h-6 text-muted-foreground hover:text-primary" />
+            </Link>
+          ) : (
+            <Link
+              to="/login"
+              className="py-2 px-4 rounded-md bg-accent text-onAccent hover:opacity-95 focus-ring"
+              aria-label="로그인"
+            >
+              로그인
+            </Link>
+          )}
+
         </div>
       </nav>
     </header>

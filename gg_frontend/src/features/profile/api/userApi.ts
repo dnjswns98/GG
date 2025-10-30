@@ -19,4 +19,7 @@ export const userApi = {
   removeFromWishlist: async (gameId: number): Promise<void> => {
     await api.delete(`/wishlist/me/${gameId}`);
   },
+  deleteAccount: async (): Promise<void> => {
+    await api.delete('/api/user/');
+  },
 };
