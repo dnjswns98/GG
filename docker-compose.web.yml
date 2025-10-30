@@ -19,6 +19,22 @@ services:
     networks:
       - edge-net
       - backend-net
+  
+  react:
+    build: ./gg_frontend
+    image: react-app:latest
+    container_name: gg_frontend
+    volumes:
+      - ./web-build:/web-build
+    # export 스테이지 이미지를 기반으로 dist -> /web-build 복사만 수행하고 종료
+    entrypoint: ["/bin/sh","-lc"]
+    command: >
+      "rm -rf /web-build/* &&
+       cp -r /export/dist/* /web-build/ &&
+       echo 'Frontend build artifacts copied to ./web-build'"
+    networks:
+      - edge-net
+    restart: "no"
 
 networks:
   edge-net:
