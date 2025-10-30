@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Game } from '@/features/game/types';
-import GameCard from '@/shared/components/GameCard';
+import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
@@ -85,7 +85,9 @@ const ProfileLibrary = () => {
       {games.length > 0 ? (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-            {games.map(game => <GameCard key={game.game_id} game={game} />)}
+            {games.map(game => (
+              <GameCardWithWishlist key={game.game_id} game={game} />
+            ))}
           </div>
         </>
       ) : (

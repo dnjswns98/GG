@@ -21,7 +21,7 @@ const ProfileHeader = ({ user, wishlistCount, libraryCount }: ProfileHeaderProps
 
   const handleLogout = () => {
     logout();
-    navigate('/login'); // Redirect to login page after logout
+    navigate('/'); // Redirect to main page after logout
   };
 
   return (
@@ -42,7 +42,7 @@ const ProfileHeader = ({ user, wishlistCount, libraryCount }: ProfileHeaderProps
               </div>
               <div className="flex items-center gap-2">
                 <Star className="w-5 h-5" />
-                <span><strong>{libraryCount}</strong> 라이브러리</span>
+                <span><strong>{libraryCount}</strong> 보유 게임 </span>
               </div>
             </div>
           </div>

@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { Game } from '@/features/game/types';
 import ProfileHeader from '@/features/profile/components/ProfileHeader';
 import Section from '@/shared/components/Section';
-import GameCard from '@/shared/components/GameCard';
+import GameCardWithWishlist, { GameCardWithWishlistProps } from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
@@ -82,7 +82,11 @@ const Profile = () => {
    * @param games - 표시할 게임 배열
    * @param emptyMessage - 게임이 없을 때 표시할 메시지
    */
-  const renderGameGrid = (games: Game[], emptyMessage: string) => {
+  const renderGameGrid = (
+    games: Game[],
+    emptyMessage: string,
+    getWishlistProps?: (game: Game) => Partial<GameCardWithWishlistProps>,
+  ) => {
     if (loading) {
       return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
@@ -95,7 +99,17 @@ const Profile = () => {
     }
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
-        {games.map(game => <GameCard key={game.game_id} game={game} />)}
+        {games.map((game) => {
+          const wishlistProps = getWishlistProps?.(game) ?? {};
+          return (
+            <GameCardWithWishlist
+              key={game.game_id}
+              game={game}
+              initialWishlisted={wishlistProps.initialWishlisted}
+              onWishlistChange={wishlistProps.onWishlistChange}
+            />
+          );
+        })}
       </div>
     );
   };
@@ -132,10 +146,24 @@ const Profile = () => {
       )}
       <div className="mt-12">
         <Section title="위시리스트" seeMoreLink={`/profile/${profileUsername}/wishlist`}>
-          {renderGameGrid(wishlistGames, "아직 위시리스트에 담은 게임이 없습니다. 탐색을 시작해보세요.")}
+          {renderGameGrid(
+            wishlistGames,
+            "아직 위시리스트에 담은 게임이 없습니다. 탐색을 시작해보세요.",
+            (game) => ({
+              initialWishlisted: true,
+              onWishlistChange: (next) => {
+                if (!next) {
+                  setWishlistGames((prev) => prev.filter((g) => g.game_id !== game.game_id));
+                }
+              },
+            }),
+          )}
         </Section>
         <Section title="라이브러리" seeMoreLink={`/profile/${profileUsername}/library`}>
-          {renderGameGrid(libraryGames, "라이브러리에 게임이 없습니다.")}
+          {renderGameGrid(
+            libraryGames,
+            "라이브러리에 게임이 없습니다.",
+          )}
         </Section>
       </div>
     </div>
