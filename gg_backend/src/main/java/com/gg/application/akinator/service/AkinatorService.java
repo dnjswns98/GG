@@ -1,6 +1,7 @@
 package com.gg.application.akinator.service;
 
 import com.gg.application.akinator.dto.response.AkinatorResultDto;
+import com.gg.application.akinator.dto.response.AnswerDto;
 import com.gg.application.akinator.dto.response.QuestionListDto;
 import com.gg.application.akinator.entity.Answers;
 import com.gg.application.akinator.entity.Questions;
@@ -65,13 +66,16 @@ public class AkinatorService {
         if (answersList.isEmpty()) throw new RuntimeException("선택지를 생성할 수 없습니다.");
 
         //4. 객체 생성 후 리턴
-        List<String> answerContents = answersList.stream()
-                .map(Answers::getContent)
+        List<AnswerDto> answers = answersList.stream()
+                .map(answer -> AnswerDto.builder()
+                        .id(answer.getId())
+                        .content(answer.getContent())
+                        .build())
                 .collect(Collectors.toList());
 
         return QuestionListDto.builder()
                 .isLastStep(false)
-                .answer(answerContents)
+                .answer(answers)
                 .questions(questions)
                 .build();
     }
@@ -102,13 +106,23 @@ public class AkinatorService {
      * */
     private Integer getCache(Integer userId) {
         Cache cache = cacheManager.getCache("questions");
+        String key = "akinator" + userId;
         if (cache == null) throw new NullPointerException("캐시가 비었어요");
-        Cache.ValueWrapper wrapper = cache.get("akinator" + userId);
+        Cache.ValueWrapper wrapper = cache.get(key);
 
+        Integer sequence;
         if (wrapper != null) {
-            return (Integer) wrapper.get();
+            sequence = (Integer) wrapper.get();
+            if (sequence < 10) {
+                sequence = sequence + 1;
+                cache.put(key, sequence);
+            }
+        } else {
+            sequence = 0;
+            cache.put(key, sequence);
         }
-        return null;
+
+        return sequence;
     }
 
     /**

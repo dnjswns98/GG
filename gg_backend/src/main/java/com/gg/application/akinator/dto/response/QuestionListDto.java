@@ -12,6 +12,7 @@ import java.util.List;
 public class QuestionListDto {
     private Boolean isLastStep;
     private Questions questions;
-    private List<String> answer;
+    private List<AnswerDto> answer;
     private List<AkinatorResultDto> results;
 }
+
