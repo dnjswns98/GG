@@ -9,7 +9,6 @@ import lombok.NoArgsConstructor;
 @Entity
 @Data
 @Table(name = "user_answers")
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserAnswers {
 
     @EmbeddedId
