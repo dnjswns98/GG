@@ -1,0 +1,27 @@
+from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    DB_HOST: str
+    DB_PORT: int
+    DB_NAME: str
+    DB_USER: str
+    DB_PASSWORD: str
+
+    ALPHA: float = 0.6
+    BETA: float = 0.1
+    GAMMA: float = 0.15
+    DELTA: float = 0.1
+    KAPPA: float = 0.2
+
+    CF_K: int = 200
+    CB_TOPM: int = 500
+    FINAL_TOPN: int = 40
+
+    ART_DIR: str = "app/data/artifacts"
+
+    model_config = {
+        "env_file": ".env",
+        "env_file_encoding": "utf-8",
+    }
+
+settings = Settings()
