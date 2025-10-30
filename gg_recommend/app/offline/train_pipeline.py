@@ -1,0 +1,258 @@
+import os, json, math, joblib
+import numpy as np
+import pandas as pd
+from datetime import datetime, timezone
+from dotenv import load_dotenv
+from scipy import sparse
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.decomposition import TruncatedSVD
+
+load_dotenv()
+
+# ---------- 환경설정 ----------
+ART = os.environ.get("ART_DIR")
+os.makedirs(ART, exist_ok=True)
+
+DB_HOST = os.environ.get("DB_HOST")
+DB_PORT = int(os.environ.get("DB_PORT"))
+DB_NAME = os.environ.get("DB_NAME")
+DB_USER = os.environ.get("DB_USER")
+DB_PASSWORD = os.environ.get("DB_PASSWORD")
+
+SQLALCHEMY_URL = f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+
+# ---------- 공용 헬퍼 ----------
+def zscore(s: pd.Series) -> pd.Series:
+    m, sd = s.mean(), s.std(ddof=0)
+    if sd == 0 or np.isnan(sd): sd = 1.0
+    return (s - m) / sd
+
+def to_days_since(d):
+    if pd.isna(d): return None
+    dt = pd.to_datetime(d).to_pydatetime().replace(tzinfo=timezone.utc)
+    return int((datetime.now(timezone.utc) - dt).days)
+
+# ---------- DB → DataFrame ----------
+from sqlalchemy import create_engine, text
+engine = create_engine(SQLALCHEMY_URL, pool_pre_ping=True)
+
+# 1) signals (user-item 신호)
+SQL_SIGNALS = """
+WITH helpful_signed AS (
+  SELECT
+      rh.user_id,
+      r.game_id,
+      SUM(
+        CASE
+          WHEN r.rating >= 4 THEN 1
+          WHEN r.rating <= 2 THEN -1
+          ELSE 0
+        END
+      ) AS h_sum
+  FROM review_helpfuls rh
+  JOIN reviews r ON r.review_id = rh.review_id
+  GROUP BY rh.user_id, r.game_id
+),
+pairs AS (
+  SELECT user_id, game_id FROM like_games
+  UNION
+  SELECT user_id, game_id FROM owned_games
+  UNION
+  SELECT user_id, game_id FROM helpful_signed
+)
+SELECT
+    p.user_id,
+    p.game_id,
+    CASE WHEN lg.user_id IS NOT NULL THEN 1 ELSE 0 END AS liked,
+    COALESCE(og.playtime_2weeks,   0) AS play2w,
+    COALESCE(og.playtime_forever,  0) AS playforever,
+    COALESCE(h.h_sum,              0) AS h_sum
+FROM pairs p
+LEFT JOIN like_games   lg ON lg.user_id = p.user_id AND lg.game_id = p.game_id
+LEFT JOIN owned_games  og ON og.user_id = p.user_id AND og.game_id = p.game_id
+LEFT JOIN helpful_signed h ON h.user_id = p.user_id AND h.game_id = p.game_id
+;
+"""
+
+# 2) items_meta (전역 메타 + 텍스트)
+SQL_ITEMS_META = """
+SELECT
+    g.game_id,
+    g.like_count,
+    g.peak_ccu,
+    g.average_playtime_2weeks,
+    g.average_playtime_forever,
+    g.release_date,
+    CONCAT_WS(' ',
+      COALESCE( string_agg(DISTINCT a.name, ' ' ORDER BY a.name)
+              FILTER (WHERE a.name IS NOT NULL), '' ),
+      COALESCE(g.game_description, '')
+    ) AS text_blob
+FROM games g
+LEFT JOIN game_attributes ga ON ga.game_id = g.game_id
+LEFT JOIN attributes a       ON a.attribute_id = ga.attribute_id
+GROUP BY g.game_id, g.like_count, g.peak_ccu,
+         g.average_playtime_2weeks, g.average_playtime_forever, g.release_date
+;
+"""
+
+# 3) 설문 → 사용자 선호 속성
+SQL_USER_LIKED_ATTRS = """
+WITH ua AS (
+  SELECT ua.user_id, lower(trim(a2.content)) AS answer_txt
+  FROM user_answers ua
+  JOIN answers a2 ON a2.answer_id = ua.answer_id
+),
+match_attr AS (
+  SELECT ua.user_id, ga.attribute_id
+  FROM ua
+  JOIN attributes at ON lower(at.name) = ua.answer_txt
+  JOIN game_attributes ga ON ga.attribute_id = at.attribute_id
+  GROUP BY ua.user_id, ga.attribute_id
+)
+SELECT user_id, array_agg(attribute_id ORDER BY attribute_id) AS liked_attribute_ids
+FROM match_attr
+GROUP BY user_id
+;
+"""
+
+# 4) 속성→게임 매핑
+SQL_ATTR2GAME = "SELECT attribute_id, game_id FROM game_attributes;"
+
+print("[1/6] Loading data from PostgreSQL...")
+signals = pd.read_sql(SQL_SIGNALS, engine)
+items_meta = pd.read_sql(SQL_ITEMS_META, engine)
+user_liked_attrs = pd.read_sql(SQL_USER_LIKED_ATTRS, engine)
+attr2game = pd.read_sql(SQL_ATTR2GAME, engine)
+
+# ---------- r_ui 계산 ----------
+print("[2/6] Computing r_ui...")
+w_like, w_own, w_2w, w_forever, w_help = 3.0, 1.0, 0.7, 0.3, 2.0
+signals = signals.fillna({"liked":0, "play2w":0, "playforever":0, "h_sum":0})
+
+signals["r_ui"] = (
+    w_like    * signals["liked"].astype(int)
+  + w_own     * (signals["playforever"] > 0).astype(int)
+  + w_2w      * np.log1p(signals["play2w"])
+  + w_forever * np.log1p(signals["playforever"])
+  + w_help    * signals["h_sum"]
+)
+
+# 사용자/아이템 인덱스 매핑
+users = {u:i for i,u in enumerate(sorted(signals["user_id"].unique()))}
+items_cf = {g:i for i,g in enumerate(sorted(signals["game_id"].unique()))}
+
+ui = sparse.coo_matrix(
+    (signals["r_ui"].values,
+     ([users[u] for u in signals["user_id"].values],
+      [items_cf[g] for g in signals["game_id"].values])),
+    shape=(len(users), len(items_cf))
+).tocsr()
+
+# ---------- CF: item-item KNN (간단 코사인) ----------
+print("[3/6] Building CF item-kNN...")
+item_norms = np.sqrt(ui.power(2).sum(axis=0)).A1 + 1e-9
+ui_norm = ui @ sparse.diags(1.0 / item_norms)
+
+S = ui_norm.T @ ui_norm              # 주의: 대규모면 ANN/부분 계산으로 개선 필요
+S_dense = S.toarray()
+np.fill_diagonal(S_dense, 0.0)
+
+K = 200
+n_items = S_dense.shape[0]
+K_eff = min(K, n_items-1)
+
+top_idx = np.argpartition(-S_dense, K_eff, axis=1)[:, :K_eff]
+top_val = np.take_along_axis(S_dense, top_idx, axis=1)
+
+# 행/열 인덱스 맞춰주기
+rows = np.repeat(np.arange(n_items), K_eff)
+cols = np.tile(np.arange(K_eff), n_items)
+
+cf_neighbors = sparse.csr_matrix((top_idx.ravel(), (rows, cols)),
+                                 shape=(n_items, K_eff))
+cf_sims      = sparse.csr_matrix((top_val.ravel(), (rows, cols)),
+                                 shape=(n_items, K_eff))
+
+# ---------- 콘텐츠 임베딩: TF-IDF → SVD ----------
+print("[4/6] Building CB embeddings (TF-IDF -> SVD)...")
+items_meta = items_meta.fillna({"text_blob":""})
+tfidf = TfidfVectorizer(ngram_range=(1,2), min_df=3, max_features=200_000)
+Xtf = tfidf.fit_transform(items_meta["text_blob"])
+
+svd = TruncatedSVD(n_components=128, random_state=42)
+X = svd.fit_transform(Xtf)           # (n_items, 128)
+X = sparse.csr_matrix(X)
+
+# item 정렬(행 인덱스) 일치
+items_all = {g:i for i,g in enumerate(sorted(items_meta["game_id"].unique()))}
+items_meta["row"] = items_meta["game_id"].map(items_all)
+items_meta = items_meta.dropna(subset=["row"]).sort_values("row").reset_index(drop=True)
+X = X[items_meta.index]  # TF-IDF->SVD 임베딩도 동일 순서로
+
+# ---------- 전역 메타(pop_z, engage_z, days_since_release) ----------
+print("[5/6] Computing global meta features...")
+for c in ["like_count","peak_ccu","average_playtime_2weeks","average_playtime_forever"]:
+    items_meta[c] = items_meta[c].fillna(0)
+
+pop_raw = np.log1p(items_meta["like_count"]) + np.log1p(items_meta["peak_ccu"])
+eng_raw = np.log1p(items_meta["average_playtime_2weeks"] + items_meta["average_playtime_forever"])
+
+items_meta["pop_z"] = zscore(pop_raw)
+items_meta["engage_z"] = zscore(eng_raw)
+items_meta["days_since_release"] = items_meta["release_date"].apply(to_days_since)
+
+item_meta = []
+for _, r in items_meta.iterrows():
+    item_meta.append({
+        "game_id": int(r["game_id"]),
+        "pop_z": float(r["pop_z"]),
+        "engage_z": float(r["engage_z"]),
+        "days_since_release": None if pd.isna(r["days_since_release"]) else int(r["days_since_release"])
+    })
+
+# ---------- 설문 기반 초기 프로필 ----------
+print("[6/6] Building user seed profiles from survey...")
+# attr→game rows 매핑
+attr2game["row"] = attr2game["game_id"].map(items_all)
+attr2game = attr2game.dropna(subset=["row"])
+attr2game["row"] = attr2game["row"].astype(int)
+
+seed_profiles = {}
+if not user_liked_attrs.empty:
+    for _, rec in user_liked_attrs.iterrows():
+        uid = int(rec["user_id"])
+        raw = str(rec["liked_attribute_ids"]).strip("{}")
+        if not raw:
+            continue
+        liked_attrs = [int(x) for x in raw.split(",") if x.strip().isdigit()]
+        rows = attr2game[attr2game["attribute_id"].isin(liked_attrs)]["row"].unique().tolist()
+        if not rows:
+            continue
+        vec = X[rows].mean(axis=0)  # 1 x d
+        seed_profiles[str(uid)] = vec.A.tolist()[0]
+
+# ---------- 저장 ----------
+print("Saving artifacts to:", ART)
+# CF
+sparse.save_npz(os.path.join(ART, "cf_neighbors.npz"), cf_neighbors)
+sparse.save_npz(os.path.join(ART, "cf_sims.npz"), cf_sims)
+with open(os.path.join(ART, "cf_item_to_row.json"), "w") as f:
+    json.dump({int(g): int(i) for g,i in items_cf.items()}, f)
+
+# CB
+joblib.dump(tfidf, os.path.join(ART, "tfidf.pkl"))
+joblib.dump(svd,   os.path.join(ART, "svd.pkl"))
+sparse.save_npz(os.path.join(ART, "cb_vectors.npz"), X)
+with open(os.path.join(ART, "item_to_row.json"), "w") as f:  # ★ CB 전용(전체 게임)
+    json.dump({int(g): int(i) for g,i in items_all.items()}, f)
+
+# 매핑/메타
+with open(os.path.join(ART, "item_to_row.json"), "w") as f:
+    json.dump({int(g): int(i) for g,i in items_all.items()}, f)
+joblib.dump(item_meta, os.path.join(ART, "item_meta.pkl"))
+
+# 설문 시드
+joblib.dump(seed_profiles, os.path.join(ART, "user_seed_profile.pkl"))
+
+print("Done.")

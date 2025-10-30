@@ -14,9 +14,13 @@ def user_profile_vector(positive_rows: list[int], negative_rows: list[int] | Non
         prof = pos
     return prof  # 1 x d sparse vector
 
-def cb_search(profile_vec, topM=500):
+def cb_search(profile_vec, topM: int = 200):
     X = ArtifactLoader.get("cb_vec")
-    # 빠른 ANN을 쓰려면 Annoy/FAISS 인덱스를 로딩해서 사용.
-    sim = cosine_similarity(profile_vec, X).ravel()
-    idx = np.argpartition(-sim, topM)[:topM]
-    return {int(i): float(sim[i]) for i in idx}
+    n_items = X.shape[0]
+
+    topM_eff = min(topM, n_items - 1)   # 안전 보정
+
+    sims = (X @ profile_vec.T).toarray().ravel()
+    top_idx = np.argpartition(-sims, topM_eff)[:topM_eff]
+    top_scores = sims[top_idx]
+    return dict(zip(top_idx.tolist(), top_scores.tolist()))
