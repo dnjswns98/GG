@@ -30,46 +30,46 @@ public class Game {
     private LocalDate releaseDate;
 
     @Column(name = "game_initial_price")
-    private int gameInitialPrice;
+    private Integer gameInitialPrice;
 
     @Column(name = "game_discount")
-    private int gameDiscount;
+    private Integer gameDiscount;
 
     @Column(name = "game_final_price")
-    private int gameFinalPrice;
+    private Integer gameFinalPrice;
 
     @Column(name = "game_description", columnDefinition = "text")
     private String gameDescription;
 
     @Column(name = "positive")
-    private int positive;
+    private Integer positive;
 
     @Column(name = "negative")
-    private int negative;
+    private Integer negative;
 
     @Column(name = "is_window", nullable = false, columnDefinition = "boolean default false")
-    private boolean isWindow;
+    private Boolean isWindow;
 
     @Column(name = "is_mac", nullable = false, columnDefinition = "boolean default false")
-    private boolean isMac;
+    private Boolean isMac;
 
     @Column(name = "is_linux", nullable = false, columnDefinition = "boolean default false")
-    private boolean isLinux;
+    private Boolean isLinux;
 
     @Column(name = "average_playtime_2weeks")
-    private int averagePlaytime2weeks;
+    private Integer averagePlaytime2weeks;
 
     @Column(name = "average_playtime_forever")
-    private int averagePlaytimeForever;
+    private Integer averagePlaytimeForever;
 
     @Column(name = "peak_ccu")
-    private int peakCcu;
+    private Integer peakCcu;
 
     @Column(name = "rating", columnDefinition = "REAL default 0.0")
-    private float rating;
+    private Float rating;
 
     @Column(name = "like_count", columnDefinition = "int default 0")
-    private int likeCount;
+    private Integer likeCount;
 
     @Column(name = "header_image", columnDefinition = "text")
     private String headerImage;
@@ -86,5 +86,5 @@ public class Game {
     private LocalDateTime deletedAt;
 
     @Column(name = "is_deleted", nullable = false, columnDefinition = "boolean default false")
-    private boolean isDeleted;
+    private Boolean isDeleted;
 }

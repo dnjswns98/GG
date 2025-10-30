@@ -3,9 +3,11 @@ package com.gg.application.game.service;
 import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
+import com.gg.application.game.dto.response.GameMediaResponseDto;
 import com.gg.application.game.dto.response.PageResponse;
 import com.gg.application.game.entity.AttributeType;
 import com.gg.application.game.repository.GameRepository;
+import com.gg.application.game.repository.MediaRepository;
 import com.gg.common.exception.NotFoundException;
 import com.querydsl.core.Tuple;
 import lombok.RequiredArgsConstructor;
@@ -24,11 +26,12 @@ import java.util.Map;
 import static com.gg.application.game.entity.QAttribute.attribute;
 
 @Service
-@Transactional
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class GameService {
 
     private final GameRepository gameRepository;
+    private final MediaRepository mediaRepository;
     private final SortResolver sortResolver = new SortResolver();
 
     public GameDetailResponseDto getGameDetail(long gameId) {
@@ -67,6 +70,19 @@ public class GameService {
         String sortOrder = sortResolver.normalizeOrder(order);
 
         return PageResponse.of(result, sortKey, sortOrder);
+    }
+
+    public GameMediaResponseDto getGameMedia(long gameId) {
+        String headerImage = gameRepository.findHeaderImageById(gameId).orElse(null);
+        List<String> screenshots = mediaRepository.findScreenshotsById(gameId).orElse(null);
+        List<String> movies = mediaRepository.findMoviesById(gameId).orElse(null);
+
+        return GameMediaResponseDto.builder()
+                .gameId(gameId)
+                .headerImage(headerImage)
+                .screenshots(screenshots)
+                .movies(movies)
+                .build();
     }
 
     private Map<String, List<String>> groupByType(List<Tuple> rows) {

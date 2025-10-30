@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Star, Heart } from 'lucide-react';
 import { Game } from '@/types';
 import ImageWithFallback from './ImageWithFallback';
+import { formatKRW } from '@/lib/utils';
+import { gameApi } from '@/api/gameApi';
 
 interface GameCardProps {
   /** 표시할 게임 정보 */
@@ -13,6 +16,16 @@ interface GameCardProps {
  * 클릭하면 해당 게임의 상세 페이지로 이동합니다.
  */
 const GameCard = ({ game }: GameCardProps) => {
+  const { data: media } = useQuery({
+    queryKey: ['gameMedia', game.game_id],
+    queryFn: () => gameApi.getGameMedia(game.game_id),
+    enabled: !game.header_image,
+    staleTime: 1000 * 60 * 60 * 12, // 12 hours
+    gcTime: 1000 * 60 * 60 * 24 * 3, // 3 days
+  });
+
+  const headerImage = media?.headerImage || game.header_image;
+
   const handleWishlistClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -23,7 +36,7 @@ const GameCard = ({ game }: GameCardProps) => {
     <Link to={`/game/${game.game_id}`} className="bg-card rounded-lg overflow-hidden shadow-soft hover:shadow-strong transition-all duration-300 block group focus-ring relative">
       <div className="aspect-[16/9] overflow-hidden">
         <ImageWithFallback
-          src={game.header_image}
+          src={headerImage}
           alt={game.game_name}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
@@ -43,7 +56,7 @@ const GameCard = ({ game }: GameCardProps) => {
             )}
           </div>
           <span className="font-semibold text-primary">
-            {game.game_final_price === 0 ? '무료' : `$${(game.game_final_price / 100).toFixed(2)}`}
+            {formatKRW(game.game_final_price)}
           </span>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Section from '@/components/Section';
 import { getUser, updateUser } from '@/mocks/api';
+import type { User } from '@/types';
 
 /**
  * 사용자 계정 설정 페이지 컴포넌트입니다.
@@ -25,7 +26,7 @@ const Settings = () => {
       // 데모용으로 현재 사용자를 'Gamer123'으로 가정합니다.
       const user = await getUser('Gamer123');
       if (user) {
-        setUsername(user.username || '');
+        setUsername(user.user_name || '');
         setEmail((user as any).email || 'gamer@example.com');
         setIsPublic((user as any).isPublic ?? true);
         setBio((user as any).bio || '');
@@ -42,7 +43,7 @@ const Settings = () => {
     e.preventDefault();
     setSaving(true);
     // 모의 업데이트
-    await updateUser('Gamer123', { username, email, isPublic, bio });
+    await updateUser('Gamer123', { user_name: username } as Partial<User>);
     setSaving(false);
     navigate(`/profile/${encodeURIComponent(username)}`);
   };

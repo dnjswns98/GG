@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem } from '@/types';
 import { gameApi } from '@/api/gameApi';
 import Section from '@/components/Section';
@@ -41,30 +42,39 @@ const gameListItemToGame = (item: GameListItem): Game => ({
  * 홈페이지 컴포넌트입니다.
  */
 const Home = () => {
-  const [popularGames, setPopularGames] = useState<Game[]>([]);
-  const [newGames, setNewGames] = useState<Game[]>([]);
-  const [loading, setLoading] = useState(true);
   const [isChatbotOpen, setIsChatbotOpen] = useState(false);
   
   const [searchParams] = useSearchParams();
+  const filters = useMemo(
+    () => Object.fromEntries(searchParams.entries()),
+    [searchParams],
+  );
 
-  useEffect(() => {
-    /**
-     * 컴포넌트가 마운트되거나 검색 파라미터가 변경될 때 게임 데이터를 가져옵니다.
-     */
-    const fetchGames = async () => {
-      setLoading(true);
-      const filters = Object.fromEntries(searchParams.entries());
-      const [popularRes, newReleasesRes] = await Promise.all([
-        gameApi.getGames({ size: 8, sort: 'averagePlaytime2weeks', order: 'desc', ...filters }),
-        gameApi.getGames({ size: 8, sort: 'releaseDate', order: 'desc', ...filters }),
-      ]);
-      setPopularGames(popularRes.content.map(gameListItemToGame));
-      setNewGames(newReleasesRes.content.map(gameListItemToGame));
-      setLoading(false);
-    };
-    fetchGames();
-  }, [searchParams]);
+  const {
+    data: popularData,
+    isPending: isPopularPending,
+    isFetching: isPopularFetching,
+  } = useQuery({
+    queryKey: ['games', 'home', 'popular', searchParams.toString()],
+    queryFn: () => gameApi.getGames({ size: 8, sort: 'averagePlaytime2weeks', order: 'desc', ...filters }),
+    placeholderData: keepPreviousData,
+  });
+
+  const {
+    data: newReleasesData,
+    isPending: isNewPending,
+    isFetching: isNewFetching,
+  } = useQuery({
+    queryKey: ['games', 'home', 'new', searchParams.toString()],
+    queryFn: () => gameApi.getGames({ size: 8, sort: 'releaseDate', order: 'desc', ...filters }),
+    placeholderData: keepPreviousData,
+  });
+
+  const popularGames = popularData?.content.map(gameListItemToGame) ?? [];
+  const newGames = newReleasesData?.content.map(gameListItemToGame) ?? [];
+  const loadingPopular = !popularData && isPopularPending;
+  const loadingNew = !newReleasesData && isNewPending;
+  const isRefetching = (isPopularFetching && !!popularData) || (isNewFetching && !!newReleasesData);
 
   /**
    * 게임 목록을 그리는 헬퍼 함수입니다.
@@ -83,11 +93,14 @@ const Home = () => {
 
   return (
     <div className="flex-1 min-w-0">
+      {isRefetching && (
+        <div className="text-sm text-muted-foreground mb-2">캐시를 불러왔습니다. 최신 데이터를 확인 중입니다...</div>
+      )}
       <Section title="인기 게임" seeMoreLink={`/search?sort=averagePlaytime2weeks`}>
-        {renderGameGrid(popularGames, loading)}
+        {renderGameGrid(popularGames, loadingPopular)}
       </Section>
       <Section title="신규 출시" seeMoreLink={`/search?sort=releaseDate`}>
-        {renderGameGrid(newGames, loading)}
+        {renderGameGrid(newGames, loadingNew)}
       </Section>
       <div className="fixed bottom-4 right-4">
         <Button 

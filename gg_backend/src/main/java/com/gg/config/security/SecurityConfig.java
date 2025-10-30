@@ -29,6 +29,7 @@ public class SecurityConfig {
     private final CustomAuthenticationFilter customAuthenticationFilter;
 
     private static final String[] PUBLIC_ENDPOINTS = {
+            "/api/auth/**", "/api/games/**", "/api/library/**"
             "/api/auth/**", "/api/games/**","/api/akinator/**"
 
 //            "/manage/health", "/manage/health/**",

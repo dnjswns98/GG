@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { mockGames } from '@/mocks/data';
 import { Game } from '@/types';
 import GameCard from '@/components/GameCard';
-import { Button } from '@/components/ui/button'; // Assuming shadcn/ui button
+import { Button } from '@/components/ui/button';
 
 interface Question {
   id: number;
@@ -10,15 +10,18 @@ interface Question {
   options: { label: string; filter: (game: Game) => boolean }[];
 }
 
+const isMultiplayerGame = (game: Game) =>
+  Boolean(game.categories?.some((category) => /멀티|multiplayer/i.test(category)));
+
 const questions: Question[] = [
   {
     id: 1,
     text: '어떤 장르의 게임을 선호하시나요?',
     options: [
-      { label: '액션', filter: (game) => game.genres.some(g => g.genre_name === '액션') },
-      { label: 'RPG', filter: (game) => game.genres.some(g => g.genre_name === 'RPG') },
-      { label: '어드벤처', filter: (game) => game.genres.some(g => g.genre_name === '어드벤처') },
-      { label: '전략', filter: (game) => game.genres.some(g => g.genre_name === '전략') },
+      { label: '액션', filter: (game) => game.genres?.some((g) => g === '액션') ?? false },
+      { label: 'RPG', filter: (game) => game.genres?.some((g) => g === 'RPG') ?? false },
+      { label: '어드벤처', filter: (game) => game.genres?.some((g) => g === '어드벤처') ?? false },
+      { label: '전략', filter: (game) => game.genres?.some((g) => g === '전략') ?? false },
       { label: '상관 없음', filter: () => true },
     ],
   },
@@ -26,8 +29,8 @@ const questions: Question[] = [
     id: 2,
     text: '싱글 플레이를 선호하시나요, 멀티 플레이를 선호하시나요?',
     options: [
-      { label: '싱글 플레이', filter: (game) => !game.multiplayer }, // Assuming 'multiplayer' property exists or can be inferred
-      { label: '멀티 플레이', filter: (game) => game.multiplayer },
+      { label: '싱글 플레이', filter: (game) => !isMultiplayerGame(game) },
+      { label: '멀티 플레이', filter: (game) => isMultiplayerGame(game) },
       { label: '상관 없음', filter: () => true },
     ],
   },
@@ -35,7 +38,7 @@ const questions: Question[] = [
     id: 3,
     text: '가격대에 민감하신가요?',
     options: [
-      { label: '네, 저렴한 게임이 좋아요', filter: (game) => game.gmae_final_price < 20000 },
+      { label: '네, 저렴한 게임이 좋아요', filter: (game) => game.game_final_price < 20000 },
       { label: '아니요, 가격은 중요하지 않아요', filter: () => true },
     ],
   },
