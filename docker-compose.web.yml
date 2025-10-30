@@ -24,17 +24,14 @@ services:
     build: ./gg_frontend
     image: react-app:latest
     container_name: gg_frontend
+    env_file: ./gg_frontend/.env
     volumes:
-      - ./web-build:/web-build
-    # export 스테이지 이미지를 기반으로 dist -> /web-build 복사만 수행하고 종료
-    entrypoint: ["/bin/sh","-lc"]
-    command: >
-      "rm -rf /web-build/* &&
-       cp -r /export/dist/* /web-build/ &&
-       echo 'Frontend build artifacts copied to ./web-build'"
+      # 소스/산출물 바인드 (dist가 호스트에 남음)
+      - ./gg_frontend:/app
+    working_dir: /app
+    restart: "no"
     networks:
       - edge-net
-    restart: "no"
 
 networks:
   edge-net:

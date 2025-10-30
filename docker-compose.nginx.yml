@@ -9,7 +9,7 @@ services:
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - /var/www/certbot:/var/www/certbot:ro
       - /etc/nginx/conf.d:/etc/nginx/conf.d:ro
-      - ./web-build:/usr/share/nginx/html:ro
+      - ./gg_frontend/dist:/usr/share/nginx/html:ro
     networks:
       - edge-net
     restart: unless-stopped
