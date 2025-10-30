@@ -13,6 +13,7 @@ import com.gg.application.user.entity.User;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AkinatorService {
 
     @Autowired
@@ -42,7 +44,6 @@ public class AkinatorService {
      * @param userId 유저 ID 값
      * @return 해당 질문과 선택지들이 담긴 QuestionListDto 객체를 반환
      */
-    @Cacheable(value = "questions", key = "'akinator' +#userId")
     public QuestionListDto getQuestions(Integer userId) {
 
         //0. 사용자 단계를 조회
@@ -113,8 +114,10 @@ public class AkinatorService {
         Integer sequence;
         if (wrapper != null) {
             sequence = (Integer) wrapper.get();
+            log.debug(sequence.toString());
             if (sequence < 10) {
                 sequence = sequence + 1;
+                log.debug(sequence.toString());
                 cache.put(key, sequence);
             }
         } else {
