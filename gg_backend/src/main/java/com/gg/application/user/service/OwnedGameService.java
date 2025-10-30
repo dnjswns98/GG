@@ -31,6 +31,7 @@ public class OwnedGameService {
     private final OwnedGameRepository ownedGameRepository;
     private final SteamApiClient steamApiClient;
 
+    @Transactional(readOnly = true)
     public List<OwnedGameListResponseDto> getOwnedGames(CustomUserDetails userDetails) {
         Integer userId = userDetails.getUserId();
 
@@ -58,6 +59,7 @@ public class OwnedGameService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<OwnedGameListResponseDto> getOwnedGamesDeveloper(Integer userId) {
 
         List<OwnedGameListInfoDto> cores = ownedGameRepository.findDtoByUserIdAndGameId(userId);
