@@ -7,7 +7,7 @@ interface AuthContextType {
   accessToken: string | null;
   refreshToken: string | null;
   isLoggedIn: boolean;
-  login: (userData: User, token: string, refreshToken: string) => void;
+  login: (userData: User | null, token: string, refreshToken: string) => void;
   logout: () => void;
 }
 
@@ -43,6 +43,52 @@ const clearCookie = (name: string) => {
   document.cookie = `${name}=; Max-Age=0; path=/;`;
 };
 
+const decodeBase64Url = (value: string) => {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padding = normalized.length % 4 === 0 ? 0 : 4 - (normalized.length % 4);
+  const padded = normalized + '='.repeat(padding);
+
+  if (typeof globalThis.atob === 'function') {
+    return globalThis.atob(padded);
+  }
+
+  const nodeBuffer = (globalThis as any).Buffer;
+  if (typeof nodeBuffer === 'function') {
+    return nodeBuffer.from(padded, 'base64').toString('utf-8');
+  }
+
+  throw new Error('Base64 decoding is not supported in this environment');
+};
+
+const extractUserFromToken = (token: string): User | null => {
+  try {
+    const [, payload] = token.split('.');
+    if (!payload) return null;
+    const json = decodeBase64Url(payload);
+    const claims = JSON.parse(json) as {
+      sub?: string;
+      steamId?: number | string;
+      userName?: string;
+    };
+
+    if (!claims || !claims.sub || !claims.userName) {
+      return null;
+    }
+
+    const now = new Date().toISOString();
+    return {
+      user_id: Number(claims.sub),
+      steam_id: Number(claims.steamId ?? 0),
+      user_name: claims.userName,
+      created_at: now,
+      updated_at: now,
+    };
+  } catch (error) {
+    console.warn('Failed to extract user from token', error);
+    return null;
+  }
+};
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessTokenState] = useState<string | null>(null);
@@ -60,6 +106,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (cookieAccessToken) {
       setAccessTokenState(cookieAccessToken);
       setApiAccessToken(cookieAccessToken);
+
+      if (!storedUser) {
+        const derivedUser = extractUserFromToken(cookieAccessToken);
+        if (derivedUser) {
+          setUser(derivedUser);
+          localStorage.setItem('user', JSON.stringify(derivedUser));
+        }
+      }
     }
 
     if (cookieRefreshToken) {
@@ -67,9 +121,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-  const login = (userData: User, token: string, refresh: string) => {
-    localStorage.setItem('user', JSON.stringify(userData));
-    setUser(userData);
+  const login = (userData: User | null, token: string, refresh: string) => {
+    let finalUser = userData;
+    if (!finalUser) {
+      finalUser = extractUserFromToken(token);
+    }
+
+    if (finalUser) {
+      localStorage.setItem('user', JSON.stringify(finalUser));
+      setUser(finalUser);
+    } else {
+      console.warn('Unable to determine user information during login');
+    }
 
     setCookie(ACCESS_TOKEN_COOKIE, token);
     setCookie(REFRESH_TOKEN_COOKIE, refresh);
