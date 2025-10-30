@@ -39,8 +39,7 @@ ENV TZ=Asia/Seoul \
 # build/libs 안에 하나만 나오도록 설정되어 있다면 * 로 충분
 COPY --from=build /workspace/build/libs/*.jar /app/app.jar
 
-# (선택) 비루트로 실행
-RUN adduser -D -u 1001 spring
-USER 1001
+RUN groupadd -r app && useradd -r -g app app
+USER app
 
 ENTRYPOINT ["sh","-c","java $JAVA_OPTS -jar /app/app.jar"]
