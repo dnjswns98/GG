@@ -4,9 +4,11 @@ from app.api.routes_admin import router as admin_router
 
 app = FastAPI(
     title="Game Reco Service",
-    docs_url="/py/docs",              # Swagger UI 경로
-    openapi_url="/py/openapi.json",   # OpenAPI 스키마 경로
-    redoc_url=None
+    version="1.0.0",
+    docs_url="/py/docs",                # ✅ 문서 URL을 /py로
+    openapi_url="/py/openapi.json",     # ✅ 스키마 URL을 /py로
+    redoc_url=None,
+    swagger_ui_parameters={"url": "/py/openapi.json"}  # ✅ UI가 참조할 스키마도 /py로
 )
 
 
