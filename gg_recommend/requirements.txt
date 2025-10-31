@@ -24,3 +24,6 @@ psycopg[binary]==3.2.3
 
 # --- Text feature extraction ---
 PyYAML==6.0.3
+
+
+pydantic-settings==2.5.2
