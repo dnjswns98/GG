@@ -172,23 +172,50 @@ public class AkinatorService {
                 Map.entry(17, builder -> builder.goalBuilding(1.0f))
         );
         Map<Integer, List<String>> answerGenreMap = Map.ofEntries(
-                Map.entry(18, List.of("MOBA", "Strategy")),  // 리그 오브 레전드
-                Map.entry(19, List.of("Battle Royale", "Shooter")),  // 포트나이트
-                Map.entry(20, List.of("Sandbox", "Survival")),  // 마인크래프트
-                Map.entry(21, List.of("Hero Shooter", "Team-Based")),  // 오버워치
-                Map.entry(22, List.of("Action-Adventure", "RPG")),  // 젤다의 전설
-                Map.entry(23, List.of("Sports", "Simulation")),  // FIFA 시리즈
-                Map.entry(24, List.of("Party Game", "Social Deduction")),  // 어몽 어스
-                Map.entry(25, List.of("Racing", "Arcade")),  // 템페스트
-                Map.entry(26, List.of("RPG", "Adventure")),  // 포켓몬 시리즈
-                Map.entry(27, List.of("MMORPG", "RPG"))  // 월드 오브 워크래프트
+                // 리그 오브 레전드 (LoL)
+                Map.entry(18, List.of("대규모 멀티플레이어", "전략", "액션")),
+
+                // 포트나이트
+                Map.entry(19, List.of("액션", "슈팅", "생존", "대규모 멀티플레이어")),
+
+                // 마인크래프트
+                Map.entry(20, List.of("시뮬레이션", "샌드박스", "어드벤처")),
+
+                // 오버워치
+                Map.entry(21, List.of("액션", "슈팅", "대규모 멀티플레이어")),
+
+                // 젤다의 전설: 브레스 오브 더 와일드
+                Map.entry(22, List.of("어드벤처", "액션", "RPG")),
+
+                // FIFA 시리즈
+                Map.entry(23, List.of("스포츠", "시뮬레이션")),
+
+                // 어몽 어스 (Among Us)
+                Map.entry(24, List.of("파티 게임", "캐주얼", "대규모 멀티플레이어")),
+
+                // 템페스트 (Tempest)
+                Map.entry(25, List.of("액션", "어드벤처", "RPG")),
+
+                // 포켓몬 시리즈
+                Map.entry(26, List.of("RPG", "어드벤처")),
+
+                // 월드 오브 워크래프트 (WoW)
+                Map.entry(27, List.of("대규모 멀티플레이어", "RPG", "어드벤처"))
         );
+
 
         Map<Integer, List<String>> answerTagMap = Map.ofEntries(
-                Map.entry(18, List.of("Competitive", "Multiplayer")),
-                Map.entry(19, List.of("Free to Play", "Battle Royale"))
+                Map.entry(18, List.of("Competitive", "Multiplayer", "MOBA", "Strategy")),                        // 리그 오브 레전드
+                Map.entry(19, List.of("Battle Royale", "Multiplayer", "Free to Play")),                         // 포트나이트
+                Map.entry(20, List.of("Sandbox", "Survival", "Exploration", "Creative")),                     // 마인크래프트
+                Map.entry(21, List.of("Hero Shooter", "Team-Based", "Multiplayer", "FPS")),                   // 오버워치
+                Map.entry(22, List.of("Adventure", "Open World", "Fantasy", "Story Rich")),                    // 젤다의 전설
+                Map.entry(23, List.of("Sports", "Simulation", "FIFA", "Multiplayer")),                        // FIFA 시리즈
+                Map.entry(24, List.of("Social Deduction", "Party Game", "Cooperative", "Multiplayer")),     // 어몽 어스
+                Map.entry(25, List.of("Racing", "Arcade", "Fast-Paced")),                                    // 템페스트
+                Map.entry(26, List.of("RPG", "Adventure", "Collectathon", "Fantasy")),                     // 포켓몬 시리즈
+                Map.entry(27, List.of("MMORPG", "RPG", "Fantasy", "Massively Multiplayer"))               // 월드 오브 워크래프트
         );
-
         Set<String> selectedGenres = new HashSet<>();
         Set<String> selectedTags = new HashSet<>();
 
