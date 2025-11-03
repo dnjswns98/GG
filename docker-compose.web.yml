@@ -43,6 +43,23 @@ services:
     restart: "no"
     networks:
       - edge-net
+  
+  trainer:
+    build:
+      context: ./gg_recommend
+      dockerfile: Dockerfile.trainer
+    image: gg-trainer:latest
+    container_name: gg_trainer
+    environment:
+      - ART_DIR=/app/data/artifacts
+      - TZ=Asia/Seoul
+    volumes:
+      # 🔸 fastapi와 동일한 artifacts 볼륨 공유
+      - ./gg_recommend/app/data/artifacts:/app/data/artifacts
+    networks:
+      - edge-net
+    depends_on:
+      - fastapi
 
 networks:
   edge-net:
