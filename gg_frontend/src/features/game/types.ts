@@ -143,3 +143,29 @@ export interface GameListItem {
 }
 
 export type GameListResponse = PageResponse<GameListItem>;
+
+// Chatbot types
+export interface SourceGame {
+  game_id: string;
+  name: string;
+  genres: string[];
+  score: number;
+}
+
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp?: string;
+  sourceGames?: SourceGame[];
+}
+
+export interface ChatRequest {
+  user_id: string;
+  message: string;
+}
+
+export interface ChatResponse {
+  user_id: string;
+  answer: string;
+  source_games?: SourceGame[];
+}

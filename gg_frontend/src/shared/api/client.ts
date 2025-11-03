@@ -55,3 +55,9 @@ api.interceptors.response.use(
         return Promise.reject(error)
     }
 )
+
+// Chatbot API client (uses Vite proxy in development)
+export const chatApiClient = axios.create({
+    baseURL: 'http://3.38.180.144:8001',
+    timeout: 30000, // 30 seconds for AI responses
+})

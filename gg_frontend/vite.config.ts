@@ -11,4 +11,13 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  server: {
+    proxy: {
+      '/api/v1/chat': {
+        target: 'http://3.38.180.144:8001',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
 })
