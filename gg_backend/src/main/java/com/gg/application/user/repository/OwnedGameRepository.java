@@ -19,11 +19,20 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameI
 
     @Query("""
         select new com.gg.application.user.dto.request.OwnedGameListInfoDto(
-                g.id, g.gameName, g.rating, g.likeCount, og.playtime2weeks, og.playtimeForever, g.headerImage)
+            g.id,
+            g.gameName,
+            cast(function('round',
+                    coalesce( (select avg(r.rating) from Review r where r.game.id = g.id), 0
+            ), 1) as float),
+            g.likeCount,
+            og.playtime2weeks,
+            og.playtimeForever,
+            g.headerImage
+        )
         from OwnedGame og
         join og.game g
         where og.user.userId = :userId
-        and og.isDeleted = false
+          and og.isDeleted = false
         """)
     List<OwnedGameListInfoDto> findDtoByUserIdAndGameId(@Param("userId") Integer userId);
 
