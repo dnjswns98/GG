@@ -1,0 +1,28 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# 런타임 유틸 + 크론 + 타임존
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    cron curl tzdata ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+ENV TZ=Asia/Seoul
+ENV ART_DIR=/app/data/artifacts
+
+# (fastapi 컨테이너와 동일한 의존성 사용) 
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 전체 코드 복사 (train_pipeline.py, services, models 등)
+COPY . .
+
+# 크론탭 등록
+# 매일 03:30 KST에 학습 -> 성공 시 FastAPI로 /py/reload POST
+# 로그는 /var/log/cron.log 로 모읍니다.
+RUN printf 'SHELL=/bin/sh\n' >> /etc/crontab && \
+    printf 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n' >> /etc/crontab && \
+    printf '30 3 * * * root cd /app && python app/offline/train_pipeline.py >> /var/log/cron.log 2>&1 && curl -fsS -X POST http://gg_recommend:8000/py/reload >> /var/log/cron.log 2>&1\n' >> /etc/crontab
+
+# 크론 포그라운드 실행 + 로그 tail
+CMD ["/bin/sh", "-lc", "touch /var/log/cron.log && cron -f"]
