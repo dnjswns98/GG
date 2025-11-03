@@ -6,6 +6,7 @@ import ReviewForm from './ReviewForm';
 import { reviewApi, type GetReviewsParams } from '@/features/profile/api/reviewApi';
 import type { ReviewListItem, ReviewRequest, MyReviewResponse } from '@/features/profile/types';
 import { useAuth } from '@/shared/contexts/AuthContext';
+import { useLibrary } from '@/shared/contexts/LibraryContext';
 
 interface ReviewListProps {
   gameId: number;
@@ -13,6 +14,7 @@ interface ReviewListProps {
 
 const ReviewList = ({ gameId }: ReviewListProps) => {
   const { isLoggedIn, user } = useAuth();
+  const { isGameOwned } = useLibrary();
 
   const [reviews, setReviews] = useState<ReviewListItem[]>([]);
   const [myReview, setMyReview] = useState<MyReviewResponse | null>(null);
@@ -135,9 +137,19 @@ const ReviewList = ({ gameId }: ReviewListProps) => {
       </div>
 
       {isLoggedIn && !myReview && !showForm && !editingReview && (
-        <Button onClick={() => setShowForm(true)} className="w-full">
-          리뷰 작성하기
-        </Button>
+        <>
+          {isGameOwned(gameId) ? (
+            <Button onClick={() => setShowForm(true)} className="w-full">
+              리뷰 작성하기
+            </Button>
+          ) : (
+            <div className="p-3 bg-muted rounded-lg text-center">
+              <p className="text-sm text-muted-foreground">
+                이 게임을 보유해야 리뷰를 작성할 수 있습니다.
+              </p>
+            </div>
+          )}
+        </>
       )}
 
       {showForm && (
