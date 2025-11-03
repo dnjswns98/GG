@@ -16,3 +16,6 @@ __pycache__/
 
 # FastAPI artifacts
 app/data/
+
+# log
+var/
