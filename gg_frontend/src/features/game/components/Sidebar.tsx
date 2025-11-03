@@ -77,24 +77,32 @@ const Sidebar = ({
     </>
   );
 
-  return (
-    <>
-      {/* 모바일 오버레이 */}
-      <div
-        className={`fixed inset-0 z-40 bg-black/50 transition-opacity md:hidden ${isMobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-        onClick={onMobileClose}
-        aria-hidden="true"
-      />
-      {/* 사이드바 */}
-      <aside 
-        className={`fixed md:absolute top-0 md:top-auto md:h-auto z-50 md:z-20 bg-surface p-6 shadow-strong md:shadow-soft md:rounded-lg transition-all duration-300 h-full w-64 ${isMobileOpen ? 'left-0' : '-left-64'} md:left-auto md:translate-x-0 ${isCollapsed ? 'md:w-20' : 'md:w-64'}`} 
-        style={{color: 'var(--color-primary)'}}
-      >
-        {sidebarContent}
-      </aside>
-    </>
-  );
+
+return (
+  <>
+    {/* 모바일 오버레이 */}
+    <div
+      className={`fixed inset-0 z-40 bg-black/50 transition-opacity md:hidden ${
+        isMobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+      }`}
+      onClick={onMobileClose}
+      aria-hidden="true"
+    />
+    {/* 사이드바 */}
+    <aside
+      className={`fixed md:absolute top-0 md:top-auto md:h-auto z-50 md:z-20 bg-surface p-6 shadow-strong md:shadow-soft md:rounded-lg transition-all duration-300 h-full w-64 ${
+        isMobileOpen ? 'left-0' : '-left-64'
+      } md:left-auto md:translate-x-0 ${
+        isCollapsed ? 'md:w-20' : 'md:w-64'
+      }`}
+      style={{ color: 'var(--color-primary)' }}
+    >
+      {sidebarContent}
+    </aside>
+  </>
+);
 };
 
 export default Sidebar;
+
 
