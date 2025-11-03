@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
+import { recommendationApi } from '@/features/game/api/recommendationApi';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
@@ -10,6 +11,7 @@ import { Button } from '@/shared/components/ui/button';
 import { MessageSquare } from 'lucide-react';
 import Chatbot from '@/features/game/components/Chatbot';
 import { getSafeList } from '@/shared/lib/utils';
+import { useAuth } from '@/shared/contexts/AuthContext';
 
 /**
  * 백엔드 GameListItem을 프론트엔드 Game 타입으로 변환합니다.
@@ -17,12 +19,12 @@ import { getSafeList } from '@/shared/lib/utils';
 const gameListItemToGame = (item: GameListItem): Game => ({
   game_id: item.gameId,
   game_name: item.gameName,
+  header_image: item.headerImage,
   game_initial_price: item.gameInitialPrice,
   game_discount: item.gameDiscount,
   game_final_price: item.gameFinalPrice,
   rating: item.rating,
   genres: item.genres,
-  header_image: '', // GameListItem에는 없으므로 빈 문자열
   release_date: '',
   game_description: '',
   positive: 0,
@@ -44,6 +46,7 @@ const gameListItemToGame = (item: GameListItem): Game => ({
  */
 const Home = () => {
   const [isChatbotOpen, setIsChatbotOpen] = useState(false);
+  const { user, isLoggedIn } = useAuth();
   
   const [searchParams] = useSearchParams();
   const filters = useMemo(
@@ -71,10 +74,24 @@ const Home = () => {
     placeholderData: keepPreviousData,
   });
 
+  const {
+    data: recommendedData,
+    isPending: isRecommendedPending,
+  } = useQuery({
+    queryKey: ['games', 'home', 'recommended', user?.user_id],
+    queryFn: () => recommendationApi.getRecommendedGames(user!.user_id),
+    enabled: isLoggedIn && !!user?.user_id,
+  });
+
+  
   const popularGames = getSafeList(popularData).map(gameListItemToGame);
   const newGames = getSafeList(newReleasesData).map(gameListItemToGame);
+  const recommendedGames = getSafeList(recommendedData).map(gameListItemToGame);
+
   const loadingPopular = !popularData && isPopularPending;
   const loadingNew = !newReleasesData && isNewPending;
+  const loadingRecommended = !recommendedData && isRecommendedPending;
+
   const isRefetching = (isPopularFetching && !!popularData) || (isNewFetching && !!newReleasesData);
 
   /**
@@ -96,6 +113,11 @@ const Home = () => {
     <div className="flex-1 min-w-0">
       {isRefetching && (
         <div className="text-sm text-muted-foreground mb-2">캐시를 불러왔습니다. 최신 데이터를 확인 중입니다...</div>
+      )}
+      {isLoggedIn && (
+        <Section title="추천 게임" seeMoreLink={`/recommend`}>
+          {renderGameGrid(recommendedGames, loadingRecommended)}
+        </Section>
       )}
       <Section title="인기 게임" seeMoreLink={`/search?sort=averagePlaytime2weeks`}>
         {renderGameGrid(popularGames, loadingPopular)}
