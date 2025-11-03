@@ -17,3 +17,16 @@ export function formatKRW(price: number): string {
 
   return `${formattedPrice}원`;
 }
+
+export const getSafeList = <T>(data: unknown): T[] => {
+  if (Array.isArray(data)) {
+    // 1. data가 [...] (배열)인 경우
+    return data;
+  }
+  if (data && typeof data === 'object' && Array.isArray((data as any).content)) {
+    // 2. data가 { content: [...] } (객체)인 경우
+    return (data as any).content;
+  }
+  // 3. data가 undefined, null이거나 배열을 포함하지 않는 경우
+  return [];
+};

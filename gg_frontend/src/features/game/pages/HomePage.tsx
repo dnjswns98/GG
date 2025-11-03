@@ -9,6 +9,7 @@ import SkeletonCard from '@/shared/components/SkeletonCard';
 import { Button } from '@/shared/components/ui/button';
 import { MessageSquare } from 'lucide-react';
 import Chatbot from '@/features/game/components/Chatbot';
+import { getSafeList } from '@/shared/lib/utils';
 
 /**
  * 백엔드 GameListItem을 프론트엔드 Game 타입으로 변환합니다.
@@ -70,8 +71,8 @@ const Home = () => {
     placeholderData: keepPreviousData,
   });
 
-  const popularGames = popularData?.content.map(gameListItemToGame) ?? [];
-  const newGames = newReleasesData?.content.map(gameListItemToGame) ?? [];
+  const popularGames = getSafeList(popularData).map(gameListItemToGame);
+  const newGames = getSafeList(newReleasesData).map(gameListItemToGame);
   const loadingPopular = !popularData && isPopularPending;
   const loadingNew = !newReleasesData && isNewPending;
   const isRefetching = (isPopularFetching && !!popularData) || (isNewFetching && !!newReleasesData);
