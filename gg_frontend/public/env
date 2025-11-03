@@ -1,6 +1,0 @@
-DATABASE_URL=jdbc:postgresql://goodgamefinder.xyz:5432/GG
-DATABASE_USERNAME=root
-DATABASE_PASSWORD=TXxbfhyj9iRmyBqnT3_V
-
-SERVER_PORT=8080
-SERVER_ADDRESS=localhost
