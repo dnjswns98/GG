@@ -58,6 +58,7 @@ public class OwnedGameService {
                         .likeCount(c.getLikeCount())
                         .playtime2weeks(c.getPlaytime2weeks())
                         .playtimeForever(c.getPlaytimeForever())
+                        .headerImage(c.getHeaderImage())
                         .genres(genresMap.getOrDefault(c.getGameId(), List.of()))
                         .build())
                 .toList();
@@ -85,6 +86,7 @@ public class OwnedGameService {
                         .likeCount(c.getLikeCount())
                         .playtime2weeks(c.getPlaytime2weeks())
                         .playtimeForever(c.getPlaytimeForever())
+                        .headerImage(c.getHeaderImage())
                         .genres(genresMap.getOrDefault(c.getGameId(), List.of()))
                         .build())
                 .toList();

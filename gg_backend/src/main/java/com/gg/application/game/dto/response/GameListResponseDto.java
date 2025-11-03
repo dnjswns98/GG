@@ -17,6 +17,7 @@ public class GameListResponseDto {
     private Integer gameDiscount;
     private Integer gameFinalPrice;
     private Float rating;
+    private String headerImage;
 
     private List<String> genres;
 }
