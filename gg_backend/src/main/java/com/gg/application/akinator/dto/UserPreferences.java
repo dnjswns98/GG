@@ -1,0 +1,26 @@
+package com.gg.application.akinator.dto;
+
+import lombok.Builder;
+import lombok.Data;
+
+@Data
+@Builder
+/**
+ * 1. 게임 장르, 카테고리별로 나눠서 10개정도의 게임을 보여주고 여러개 고를 수 있도록
+ * 2. 멀티플레이, 솔로플레잉 여부
+ * 3. 최근 출시작 or 스테디셀러를 더 선호하는지
+ * 4. 선호하는 게임 플랫폼 (PC, 콘솔, linux , mac)
+ * 5. 게임 난이도
+ * 6. 플레이타임 ( 10분 이하, 1~2시간, 이것보다 오래)
+ * 7. 게임 내 목표 선호(스토리, 경쟁, 건설/창조)
+ * **/
+public class UserPreferences {
+    Float genreAction;
+    Float genreStrategy;
+    Float multiplayer;
+    Float recentRelease;
+    Float platformPC;
+    Float difficultyHard;
+    Float playtimeShort;
+    Float goalCompetition;
+}
