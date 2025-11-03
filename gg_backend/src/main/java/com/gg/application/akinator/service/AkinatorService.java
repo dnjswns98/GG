@@ -50,10 +50,10 @@ public class AkinatorService {
 
         //0. 사용자 단계를 조회
         Integer sequence = getCache(userId);
-        if (sequence == null) sequence = 0;
+        if (sequence == null) sequence = 1;
 
         //1. 만약 마지막 단계라면 결과를 보냄
-        if (sequence == 10) {
+        if (sequence == 7) {
             List<AkinatorResultDto> results = akinatorResult(userId);
             return QuestionListDto.builder()
                     .isLastStep(true)
@@ -120,13 +120,13 @@ public class AkinatorService {
         if (wrapper != null) {
             sequence = (Integer) wrapper.get();
             log.debug(sequence.toString());
-            if (sequence < 10) {
+            if (sequence < 7) {
                 sequence = sequence + 1;
                 log.debug(sequence.toString());
                 cache.put(key, sequence);
             }
         } else {
-            sequence = 0;
+            sequence = 1;
             cache.put(key, sequence);
         }
 
@@ -152,6 +152,7 @@ public class AkinatorService {
          * 6. 플레이타임 ( 10분 이하, 1~2시간, 이것보다 오래)
          * 7. 게임 내 목표 선호(스토리, 경쟁, 건설/창조)
          * **/
+
         return akinatorResultDto;
     }
 }
