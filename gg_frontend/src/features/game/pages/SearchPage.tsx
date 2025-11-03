@@ -8,6 +8,7 @@ import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import FilterBar from '@/features/game/components/FilterBar';
 import { Button } from '@/shared/components/ui/button';
+import { getSafeList } from '@/shared/lib/utils';
 
 /**
  * 백엔드 GameListItem을 프론트엔드 Game 타입으로 변환합니다.
@@ -58,7 +59,7 @@ const Search = () => {
     placeholderData: keepPreviousData,
   });
 
-  const games = data?.content.map(gameListItemToGame) ?? [];
+  const games = getSafeList(data).map(gameListItemToGame);
   const totalPages = data?.totalPages ?? 0;
   const currentPage = data?.page ?? page;
   const hasNext = data?.hasNext ?? false;
