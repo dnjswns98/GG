@@ -7,6 +7,7 @@ import com.gg.common.jwt.JwtProvider;
 import com.gg.common.jwt.JwtUserDto;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,16 +30,20 @@ public class SteamAuthService {
 
     private final String STEAM_OPENID_URL = "https://steamcommunity.com/openid/login";
 
+    @Value("${steam.realm}")
+    private String realmUrl;
+
+    @Value("${steam.callback}")
+    private String callbackUrl;
+
     public String buildLoginUrl() {
         return UriComponentsBuilder.fromHttpUrl(STEAM_OPENID_URL)
                 .queryParam("openid.ns", "http://specs.openid.net/auth/2.0")
                 .queryParam("openid.mode", "checkid_setup")
                 .queryParam("openid.claimed_id", "http://specs.openid.net/auth/2.0/identifier_select")
                 .queryParam("openid.identity", "http://specs.openid.net/auth/2.0/identifier_select")
-                .queryParam("openid.return_to", "http://localhost:8080/api/auth/steam/callback")
-                .queryParam("openid.realm", "http://localhost:8080")
-//                .queryParam("openid.return_to", "http://goodgamefinder.xyz/api/auth/steam/callback")
-//                .queryParam("openid.realm", "http://goodgamefinder.xyz")
+                .queryParam("openid.return_to", callbackUrl)
+                .queryParam("openid.realm", realmUrl)
                 .toUriString();
     }
 
