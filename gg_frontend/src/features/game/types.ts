@@ -140,6 +140,7 @@ export interface GameListItem {
   gameFinalPrice: number;
   rating: number;
   genres: string[];
+  headerImage?: string;
 }
 
 export type GameListResponse = PageResponse<GameListItem>;

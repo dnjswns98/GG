@@ -25,6 +25,7 @@ const gameListItemToGame = (item: GameListItem): Game => ({
   game_final_price: item.gameFinalPrice,
   rating: item.rating,
   genres: item.genres,
+  header_image: item.headerImage || '', // 백엔드에서 제공하는 headerImage 활용
   release_date: '',
   game_description: '',
   positive: 0,
