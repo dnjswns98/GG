@@ -147,29 +147,29 @@ public class AkinatorService {
      */
     private List<AkinatorResultDto> akinatorResult(Integer userId) {
         List<AkinatorResultDto> akinatorResultDto = new ArrayList<>();
-        List<UserAnswers> userAnswers = userAnswersRepository.findByUser_Id(userId);
-        UserPreferences.UserPreferencesBuilder userPreferences = UserPreferences.builder();
-        for (UserAnswers ua : userAnswers) {
-            int answerId = ua.getAnswer().getId();
-
-            switch (answerId) {
-                case 1:
-                    break;
-                case 2:
-                    break;
-                case 3:
-                    break;
-                case 4:
-                    break;
-                case 5:
-                    break;
-                case 6:
-                    break;
-                case 7:
-                    break;
-            }
-        }
-
+//        List<UserAnswers> userAnswers = userAnswersRepository.findByUserId(userId);
+//        UserPreferences.UserPreferencesBuilder userPreferences = UserPreferences.builder();
+//        for (UserAnswers ua : userAnswers) {
+//            int answerId = ua.getAnswer().getId();
+//
+//            switch (answerId) {
+//                case 1:
+//                    break;
+//                case 2:
+//                    break;
+//                case 3:
+//                    break;
+//                case 4:
+//                    break;
+//                case 5:
+//                    break;
+//                case 6:
+//                    break;
+//                case 7:
+//                    break;
+//            }
+//        }
+//
         return akinatorResultDto;
     }
 }
