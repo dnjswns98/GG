@@ -4,6 +4,7 @@ import com.gg.config.security.CustomAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -47,7 +48,7 @@ public class SecurityConfig {
     };
 
     private static final String[] NEED_AUTHENTICATION_ENDPOINT = {
-
+            "/api/review/**"
     };
 
     @Bean
@@ -62,9 +63,11 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> {
                     auth
+                            .requestMatchers(HttpMethod.GET, "/api/review/*/list").permitAll()
                             .requestMatchers(NEED_AUTHENTICATION_ENDPOINT).authenticated()
                             .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                             .requestMatchers(OPEN_API_ENDPOINT).permitAll()
+                            .requestMatchers("/error").permitAll()
                             .anyRequest().authenticated(); // 모든 요청에 인증 요구
                 })
                 .exceptionHandling(exceptions -> exceptions
