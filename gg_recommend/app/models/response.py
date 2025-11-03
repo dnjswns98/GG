@@ -12,3 +12,7 @@ class RecommendResponse(BaseModel):
 class SimilarResponse(BaseModel):
     game_id: int
     items: List[int]
+
+class PopularResponse(BaseModel):
+    title: str = "지금 인기 급상승"
+    items: list[int]
