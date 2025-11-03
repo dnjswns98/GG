@@ -1,20 +1,28 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { X } from 'lucide-react';
-import { Game, GameDetailResponse } from '@/features/game/types';
-import { gameApi } from '@/features/game/api/gameApi';
-import { getGames } from '@/shared/mocks/api';
-import Section from '@/shared/components/Section';
-import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
-import ReviewList from '@/features/profile/components/ReviewList';
-import SkeletonCard from '@/shared/components/SkeletonCard';
-import ImageWithFallback from '@/shared/components/ImageWithFallback';
-import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
-import EmptyState from '@/shared/components/EmptyState';
-import { formatKRW } from '@/shared/lib/utils';
-import { useAuth } from '@/shared/contexts/AuthContext';
-import { useWishlist } from '@/features/profile/hooks/useWishlist';
-import { useGameModal } from '@/shared/contexts/GameModalContext';
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import { X } from "lucide-react";
+import { Game, GameDetailResponse } from "@/features/game/types";
+import { gameApi } from "@/features/game/api/gameApi";
+import { similarApi } from "@/features/game/api/similarApi";
+import Section from "@/shared/components/Section";
+import GameCardWithWishlist from "@/features/profile/components/GameCardWithWishlist";
+import ReviewList from "@/features/profile/components/ReviewList";
+import SkeletonCard from "@/shared/components/SkeletonCard";
+import ImageWithFallback from "@/shared/components/ImageWithFallback";
+import {
+  Star,
+  Tag,
+  Calendar,
+  Gamepad,
+  Heart,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+import EmptyState from "@/shared/components/EmptyState";
+import { formatKRW } from "@/shared/lib/utils";
+import { useAuth } from "@/shared/contexts/AuthContext";
+import { useWishlist } from "@/features/profile/hooks/useWishlist";
+import { useGameModal } from "@/shared/contexts/GameModalContext";
 
 const convertToGameType = (response: GameDetailResponse): Game => {
   return {
@@ -41,7 +49,7 @@ const convertToGameType = (response: GameDetailResponse): Game => {
     developers: response.developers,
     publishers: response.publishers,
     supported_languages: response.languages,
-    header_image: '',
+    header_image: "",
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     is_deleted: false,
@@ -58,7 +66,12 @@ const GameDetailModal = () => {
   const [error, setError] = useState<string | null>(null);
   const [activeScreenshot, setActiveScreenshot] = useState(0);
   const dragStartX = useRef<number | null>(null);
-  const { isWishlisted: checkWishlisted, toggle, isLoading: wishlistLoading, isPending } = useWishlist();
+  const {
+    isWishlisted: checkWishlisted,
+    toggle,
+    isLoading: wishlistLoading,
+    isPending,
+  } = useWishlist();
 
   useEffect(() => {
     if (!isOpen || !openGameId) return;
@@ -74,16 +87,54 @@ const GameDetailModal = () => {
         ]);
 
         const convertedGame = convertToGameType(gameData);
-        convertedGame.header_image = mediaData?.headerImage || '';
+        convertedGame.header_image = mediaData?.headerImage || "";
         convertedGame.screenshots = mediaData?.screenshots || [];
         setGame(convertedGame);
         setActiveScreenshot(0);
 
-        const similarData = await getGames({ limit: 4 });
-        setSimilarGames(similarData);
+        // --- [수정] 유사한 게임 로직 변경 (API 연동) ---
+
+        // 1. 유사한 게임 ID 목록 가져오기 (k=4)
+        const similarResponse = await similarApi.getSimilarGameIds(
+          openGameId,
+          4
+        );
+        const similarGameIds = similarResponse.items;
+
+        if (similarGameIds && similarGameIds.length > 0) {
+          // 2. 각 ID에 대해 상세 정보와 미디어 정보를 병렬로 가져오기
+          const similarGamesPromises = similarGameIds.map(async (simId) => {
+            try {
+              const [simGameData, simMediaData] = await Promise.all([
+                gameApi.getGameDetail(simId),
+                gameApi.getGameMedia(simId),
+              ]);
+
+              // 3. 데이터 변환 및 병합
+              const simConvertedGame = convertToGameType(simGameData);
+              simConvertedGame.header_image = simMediaData?.headerImage || "";
+              return simConvertedGame;
+            } catch (err) {
+              console.error(
+                `Failed to fetch details for similar game ${simId}:`,
+                err
+              );
+              return null; // 하나가 실패해도 전체가 중단되지 않도록 null 반환
+            }
+          });
+
+          // 4. 모든 Promise가 완료될 때까지 대기
+          const fullSimilarGames = await Promise.all(similarGamesPromises);
+
+          // 5. null이 아닌 게임들만 필터링하여 상태 업데이트
+          setSimilarGames(
+            fullSimilarGames.filter((game) => game !== null) as Game[]
+          );
+        }
+        // --- [수정] 로직 종료 ---
       } catch (err) {
-        console.error('Failed to fetch game data:', err);
-        setError('게임 정보를 불러오는데 실패했습니다.');
+        console.error("Failed to fetch game data:", err);
+        setError("게임 정보를 불러오는데 실패했습니다.");
         setGame(null);
       } finally {
         setLoading(false);
@@ -95,19 +146,19 @@ const GameDetailModal = () => {
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === "Escape" && isOpen) {
         closeGameModal();
       }
     };
 
     if (isOpen) {
-      document.addEventListener('keydown', handleEsc);
-      document.body.style.overflow = 'hidden';
+      document.addEventListener("keydown", handleEsc);
+      document.body.style.overflow = "hidden";
     }
 
     return () => {
-      document.removeEventListener('keydown', handleEsc);
-      document.body.style.overflow = 'unset';
+      document.removeEventListener("keydown", handleEsc);
+      document.body.style.overflow = "unset";
     };
   }, [isOpen, closeGameModal]);
 
@@ -118,7 +169,7 @@ const GameDetailModal = () => {
 
     if (!isLoggedIn) {
       closeGameModal();
-      navigate('/login');
+      navigate("/login");
       return;
     }
 
@@ -131,16 +182,25 @@ const GameDetailModal = () => {
           gameName: game.game_name,
           headerImage: game.header_image,
         },
-        !wishlisted,
+        !wishlisted
       );
     } catch (err) {
-      console.error('위시리스트 업데이트에 실패했습니다.', err);
+      console.error("위시리스트 업데이트에 실패했습니다.", err);
     }
-  }, [game, isLoggedIn, wishlistLoading, isPending, toggle, wishlisted, navigate, closeGameModal]);
+  }, [
+    game,
+    isLoggedIn,
+    wishlistLoading,
+    isPending,
+    toggle,
+    wishlisted,
+    navigate,
+    closeGameModal,
+  ]);
 
   const wishlistButtonDisabled = useMemo(
     () => wishlistLoading || isPending,
-    [wishlistLoading, isPending],
+    [wishlistLoading, isPending]
   );
 
   if (!isOpen || !openGameId) {
@@ -177,11 +237,19 @@ const GameDetailModal = () => {
           ) : (
             <div>
               <div className="relative h-48 md:h-64 rounded-xl overflow-hidden mb-6">
-                <ImageWithFallback src={game.header_image} alt={`${game.game_name} 커버`} className="w-full h-full object-cover" />
+                <ImageWithFallback
+                  src={game.header_image}
+                  alt={`${game.game_name} 커버`}
+                  className="w-full h-full object-cover"
+                />
                 <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
                 <div className="absolute bottom-0 left-0 p-6">
-                  <h1 className="text-3xl md:text-4xl font-bold text-primary">{game.game_name}</h1>
-                  <p className="text-md text-muted mt-1">{game.genres?.join(', ')}</p>
+                  <h1 className="text-3xl md:text-4xl font-bold text-primary">
+                    {game.game_name}
+                  </h1>
+                  <p className="text-md text-muted mt-1">
+                    {game.genres?.join(", ")}
+                  </p>
                 </div>
                 <button
                   onClick={(e) => {
@@ -190,16 +258,23 @@ const GameDetailModal = () => {
                   }}
                   disabled={wishlistButtonDisabled}
                   className="absolute top-4 right-4 p-2 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-60"
-                  aria-label={wishlisted ? '위시리스트에서 제거' : '위시리스트에 추가'}
+                  aria-label={
+                    wishlisted ? "위시리스트에서 제거" : "위시리스트에 추가"
+                  }
                 >
-                  <Heart className="w-6 h-6" fill={wishlisted ? 'currentColor' : 'none'} />
+                  <Heart
+                    className="w-6 h-6"
+                    fill={wishlisted ? "currentColor" : "none"}
+                  />
                 </button>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2">
                   <Section title="게임 설명">
-                    <p className="text-muted leading-relaxed">{game.game_description}</p>
+                    <p className="text-muted leading-relaxed">
+                      {game.game_description}
+                    </p>
                   </Section>
 
                   <Section title="스크린샷">
@@ -222,9 +297,16 @@ const GameDetailModal = () => {
                             const delta = e.clientX - dragStartX.current;
                             if (Math.abs(delta) > 60) {
                               if (delta > 0) {
-                                setActiveScreenshot((prev) => (prev - 1 + game.screenshots!.length) % game.screenshots!.length);
+                                setActiveScreenshot(
+                                  (prev) =>
+                                    (prev - 1 + game.screenshots!.length) %
+                                    game.screenshots!.length
+                                );
                               } else {
-                                setActiveScreenshot((prev) => (prev + 1) % game.screenshots!.length);
+                                setActiveScreenshot(
+                                  (prev) =>
+                                    (prev + 1) % game.screenshots!.length
+                                );
                               }
                             }
                             dragStartX.current = null;
@@ -241,7 +323,13 @@ const GameDetailModal = () => {
                           />
                           <button
                             type="button"
-                            onClick={() => setActiveScreenshot((prev) => (prev - 1 + game.screenshots!.length) % game.screenshots!.length)}
+                            onClick={() =>
+                              setActiveScreenshot(
+                                (prev) =>
+                                  (prev - 1 + game.screenshots!.length) %
+                                  game.screenshots!.length
+                              )
+                            }
                             className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring"
                             aria-label="이전 스크린샷"
                           >
@@ -249,7 +337,11 @@ const GameDetailModal = () => {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setActiveScreenshot((prev) => (prev + 1) % game.screenshots!.length)}
+                            onClick={() =>
+                              setActiveScreenshot(
+                                (prev) => (prev + 1) % game.screenshots!.length
+                              )
+                            }
                             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring"
                             aria-label="다음 스크린샷"
                           >
@@ -258,28 +350,36 @@ const GameDetailModal = () => {
                         </div>
 
                         <div className="flex items-center justify-center gap-2 flex-wrap">
-                          {game.screenshots.slice(0, 7).map((screenshot, index) => {
-                            const isActive = index === activeScreenshot;
-                            return (
-                              <button
-                                type="button"
-                                key={`${screenshot}-${index}`}
-                                onClick={() => setActiveScreenshot(index)}
-                                className={`relative rounded-lg overflow-hidden border-2 transition-all duration-200 focus-ring ${isActive ? 'border-accent shadow-strong' : 'border-transparent opacity-70 hover:opacity-100'}`}
-                              >
-                                <ImageWithFallback
-                                  src={screenshot}
-                                  alt={`스크린샷 썸네일 ${index + 1}`}
-                                  className="w-16 h-10 md:w-20 md:h-14 object-cover pointer-events-none select-none"
-                                  draggable={false}
-                                />
-                              </button>
-                            );
-                          })}
+                          {game.screenshots
+                            .slice(0, 7)
+                            .map((screenshot, index) => {
+                              const isActive = index === activeScreenshot;
+                              return (
+                                <button
+                                  type="button"
+                                  key={`${screenshot}-${index}`}
+                                  onClick={() => setActiveScreenshot(index)}
+                                  className={`relative rounded-lg overflow-hidden border-2 transition-all duration-200 focus-ring ${
+                                    isActive
+                                      ? "border-accent shadow-strong"
+                                      : "border-transparent opacity-70 hover:opacity-100"
+                                  }`}
+                                >
+                                  <ImageWithFallback
+                                    src={screenshot}
+                                    alt={`스크린샷 썸네일 ${index + 1}`}
+                                    className="w-16 h-10 md:w-20 md:h-14 object-cover pointer-events-none select-none"
+                                    draggable={false}
+                                  />
+                                </button>
+                              );
+                            })}
                         </div>
                       </div>
                     ) : (
-                      <p className="text-muted-foreground">등록된 스크린샷이 없습니다.</p>
+                      <p className="text-muted-foreground">
+                        등록된 스크린샷이 없습니다.
+                      </p>
                     )}
                   </Section>
 
@@ -300,20 +400,28 @@ const GameDetailModal = () => {
                       <div className="flex items-center gap-2">
                         <Tag className="w-5 h-5 text-accent" />
                         <span>
-                          <strong className="text-foreground">가격:</strong> {formatKRW(game.game_final_price)}
+                          <strong className="text-foreground">가격:</strong>{" "}
+                          {formatKRW(game.game_final_price)}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Calendar className="w-5 h-5 text-accent" />
                         <span>
-                          <strong className="text-foreground">출시일:</strong> {new Date(game.release_date).toLocaleDateString()}
+                          <strong className="text-foreground">출시일:</strong>{" "}
+                          {new Date(game.release_date).toLocaleDateString()}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Gamepad className="w-5 h-5 text-accent" />
                         <span>
-                          <strong className="text-foreground">플랫폼:</strong>{' '}
-                          {[game.is_window && 'Windows', game.is_mac && 'Mac', game.is_linux && 'Linux'].filter(Boolean).join(', ') || 'N/A'}
+                          <strong className="text-foreground">플랫폼:</strong>{" "}
+                          {[
+                            game.is_window && "Windows",
+                            game.is_mac && "Mac",
+                            game.is_linux && "Linux",
+                          ]
+                            .filter(Boolean)
+                            .join(", ") || "N/A"}
                         </span>
                       </div>
                     </div>
@@ -324,8 +432,12 @@ const GameDetailModal = () => {
               <Section title="유사한 게임">
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                   {loading
-                    ? Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)
-                    : similarGames.map((g) => <GameCardWithWishlist key={g.game_id} game={g} />)}
+                    ? Array.from({ length: 4 }).map((_, i) => (
+                        <SkeletonCard key={i} />
+                      ))
+                    : similarGames.map((g) => (
+                        <GameCardWithWishlist key={g.game_id} game={g} />
+                      ))}
                 </div>
               </Section>
             </div>
