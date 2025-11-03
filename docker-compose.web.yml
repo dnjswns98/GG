@@ -26,6 +26,8 @@ services:
     env_file: ./gg_recommend/.env
     expose:
       - "8000"
+    volumes:
+      - ./gg_recommend/app/data/artifacts:/app/data/artifacts
     networks:
       - edge-net
 
