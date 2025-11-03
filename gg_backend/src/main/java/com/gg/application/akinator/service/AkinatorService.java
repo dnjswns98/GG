@@ -293,7 +293,7 @@ public class AkinatorService {
             Game topGame = rankedGames.get(0);
             return akinatorResultDto
                     .gameName(topGame.getGameName())
-                    .gamePrice(topGame.getGameFinalPrice())
+                    .gamePrice(topGame.getGameInitialPrice())
                     .headerImage(topGame.getHeaderImage())
                     .build();
         }
