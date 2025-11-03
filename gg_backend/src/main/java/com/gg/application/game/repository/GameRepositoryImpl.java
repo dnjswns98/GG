@@ -148,6 +148,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                         game.gameDiscount,
                         game.gameFinalPrice,
                         game.rating,
+                        game.headerImage,
                         attribute.name
                 )
                 .from(game)
@@ -182,6 +183,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                             .gameDiscount(base.get(game.gameDiscount))
                             .gameFinalPrice(base.get(game.gameFinalPrice))
                             .rating(base.get(game.rating))
+                            .headerImage(base.get(game.headerImage))
                             .genres(genres)
                             .build();
                 })
