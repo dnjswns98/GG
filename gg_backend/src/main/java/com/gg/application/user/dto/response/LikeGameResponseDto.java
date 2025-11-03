@@ -8,4 +8,5 @@ public class LikeGameResponseDto {
     private Long gameId;
     private String gameName;
     private String headerImage;
+    private Integer gameInitialPrice;
 }

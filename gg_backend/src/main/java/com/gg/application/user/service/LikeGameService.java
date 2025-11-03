@@ -44,6 +44,7 @@ public class LikeGameService {
                             .gameId(gameId)
                             .gameName(game.getGameName())
                             .headerImage(game.getHeaderImage())
+                            .gameInitialPrice(game.getGameInitialPrice())
                             .build()
             );
         }
