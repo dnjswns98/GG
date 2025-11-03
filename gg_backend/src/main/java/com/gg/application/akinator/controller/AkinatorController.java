@@ -20,7 +20,7 @@ public class AkinatorController {
 
     private final AkinatorService akinatorService;
 
-    @PostMapping("/Question")
+    @PostMapping("/question")
     public ResponseEntity<?> Question(@AuthenticationPrincipal CustomUserDetails customUserDetails) {
         try{
             return ResponseEntity.ok().body(akinatorService.getQuestions(customUserDetails.getUserId()));
@@ -30,7 +30,7 @@ public class AkinatorController {
 
     }
 
-    @GetMapping("/Answer")
+    @GetMapping("/answer")
     public ResponseEntity Answer(@AuthenticationPrincipal CustomUserDetails customUserDetails, @RequestParam int answerId) {
         try{
             akinatorService.saveUserAnswer(customUserDetails.getUserId(),answerId);

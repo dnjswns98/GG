@@ -90,17 +90,18 @@ public class AkinatorService {
      * @param answerId 사용자가 선택한 답변의 id값
      */
     public void saveUserAnswer(Integer userId, Integer answerId) {
-        UserAnswersId userAnswersId = new UserAnswersId();
-        userAnswersId.setUserId(userId);
-        userAnswersId.setAnswerId(answerId);
+        UserAnswersId userAnswersId = UserAnswersId.builder()
+                .answerId(answerId)
+                .userId(userId).build();
 
         User user = entityManager.getReference(User.class, userId);
         Answers answer = entityManager.getReference(Answers.class, answerId);
 
-        UserAnswers userAnswers = new UserAnswers();
-        userAnswers.setId(userAnswersId);
-        userAnswers.setUser(user);
-        userAnswers.setAnswer(answer);
+        UserAnswers userAnswers = UserAnswers.builder()
+                .id(userAnswersId)
+                .user(user)
+                .answer(answer)
+                .build();
 
         userAnswersRepository.save(userAnswers);
     }

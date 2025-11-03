@@ -2,12 +2,11 @@ package com.gg.application.akinator.entity;
 
 import com.gg.application.user.entity.User;
 import jakarta.persistence.*;
-import lombok.AccessLevel;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 @Entity
-@Data
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(name = "user_answers")
 public class UserAnswers {
 
@@ -23,4 +22,11 @@ public class UserAnswers {
     @MapsId("answerId")
     @JoinColumn(name = "answer_id")
     private Answers answer;
+
+    @Builder
+    public UserAnswers(UserAnswersId id, User user, Answers answer) {
+        this.id = id;
+        this.user = user;
+        this.answer = answer;
+    }
 }
