@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Game, GameDetailResponse } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
-import { getGames } from '@/shared/mocks/api';
+import { similarApi } from '@/features/game/api/similarApi';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import ReviewList from '@/features/profile/components/ReviewList';
@@ -92,9 +92,41 @@ const GameDetail = () => {
         setGame(convertedGame);
         setActiveScreenshot(0);
 
-        // 유사한 게임은 임시로 mock 데이터 사용 (추후 실제 API로 교체 가능)
-        const similarData = await getGames({ limit: 4 });
-        setSimilarGames(similarData);
+        // 1. 유사한 게임 ID 목록 가져오기 (k=4)
+        const similarResponse = await similarApi.getSimilarGameIds(numericId, 4);
+        const similarGameIds = similarResponse.items;
+
+        if (similarGameIds && similarGameIds.length > 0) {
+          // 2. 각 ID에 대해 상세 정보와 미디어 정보를 병렬로 가져오기
+          const similarGamesPromises = similarGameIds.map(async (simId) => {
+            try {
+              // 메인 게임을 가져올 때와 동일한 로직 사용
+              const [simGameData, simMediaData] = await Promise.all([
+                gameApi.getGameDetail(simId),
+                gameApi.getGameMedia(simId),
+              ]);
+
+              // 3. 데이터 변환 및 병합
+              const simConvertedGame = convertToGameType(simGameData);
+              simConvertedGame.header_image = simMediaData?.headerImage || '';
+              
+              // GameCardWithWishlist는 header_image만 필요합니다.
+              return simConvertedGame;
+
+            } catch (err) {
+              console.error(`Failed to fetch details for similar game ${simId}:`, err);
+              return null; // 하나가 실패해도 전체가 중단되지 않도록 null 반환
+            }
+          });
+
+          // 4. 모든 Promise가 완료될 때까지 대기
+          const fullSimilarGames = await Promise.all(similarGamesPromises);
+          
+          // 5. null이 아닌 게임들만 필터링하여 상태 업데이트
+          setSimilarGames(fullSimilarGames.filter(game => game !== null) as Game[]);
+        }
+        // --- [수정] 로직 종료 ---
+
       } catch (err) {
         console.error('Failed to fetch game data:', err);
         setError('게임 정보를 불러오는데 실패했습니다.');

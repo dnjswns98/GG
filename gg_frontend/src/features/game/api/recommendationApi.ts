@@ -28,8 +28,8 @@ export const recommendationApi = {
    * @param gameId - 게임 ID
    * @returns 유사한 게임 목록
    */
-  getSimilarGames: async (gameId: number): Promise<GameListItem[]> => {
-    const response = await recommendationApiClient.get<GameListItem[]>(`/py/similar/${gameId}`);
+  getSimilarGames: async (gameId: number, params?: { k?: number }): Promise<GameListItem[]> => {
+    const response = await recommendationApiClient.get<GameListItem[]>(`/py/similar/${gameId}`, { params });
     return response.data;
   },
 };
