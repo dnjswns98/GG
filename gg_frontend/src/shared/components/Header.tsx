@@ -62,6 +62,13 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
 
         <div className="hidden md:flex items-center gap-8" role="navigation" aria-label="메인 네비게이션">
           <Link
+            to="/all-games"
+            className="text-muted-foreground hover:text-primary transition-colors"
+            aria-label="전체 게임 페이지로 이동"
+          >
+            전체게임
+          </Link>
+          <Link
             to={wishlistLink}
             onClick={handleProtectedNavigation}
             className="text-muted-foreground hover:text-primary transition-colors"
