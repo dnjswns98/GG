@@ -29,6 +29,7 @@ export interface WishlistGameItem {
   gameId: number;
   gameName: string;
   headerImage?: string;
+  gameInitialPrice?: number;
 }
 
 export interface LibraryGameItem {

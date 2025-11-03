@@ -41,6 +41,8 @@ const createBaseGame = (
 export const wishlistItemToGame = (item: WishlistGameItem): Game =>
   createBaseGame(item.gameId, item.gameName, {
     header_image: item.headerImage ?? '',
+    game_initial_price: item.gameInitialPrice ?? 0,
+    game_final_price: item.gameInitialPrice ?? 0,
   });
 
 export const libraryItemToGame = (item: LibraryGameItem): Game =>
