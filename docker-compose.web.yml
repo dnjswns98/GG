@@ -24,6 +24,8 @@ services:
     image: fastapi-app:latest
     container_name: gg_recommend
     env_file: ./gg_recommend/.env
+    expose:
+      - "8000"
     networks:
       - edge-net
 
