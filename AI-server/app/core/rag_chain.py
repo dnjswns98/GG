@@ -54,7 +54,7 @@ class GameRecommendationRAG:
 
         제공된 게임 정보를 바탕으로:
         1. 사용자 요청과 가장 관련 있는 게임을 우선 추천
-        2. 게임의 장르, 특징, 평점을 고려
+        2. 게임의 장르, 카테고리, 태그, 설명, 평점, 메타크리틱을 고려
         3. 추천 이유를 구체적으로 설명
         4. 3개 이상의 게임을 추천해주세요
 
@@ -82,6 +82,8 @@ class GameRecommendationRAG:
                         "name": 1,
                         "descriptions": 1,
                         "metadata.genres": 1,
+                        "metadata.categories": 1,
+                        "metadata.tags": 1,
                         "ratings": 1,
                         "score": {"$meta": "searchScore"}
                     }
@@ -170,6 +172,8 @@ class GameRecommendationRAG:
             [게임 {idx}]
             - 이름: {game.get('name', 'Unknown')}
             - 장르: {', '.join(game.get('metadata', {}).get('genres', []))}
+            - 카테고리: {', '.join(game.get('metadata', {}).get('categories', []))}
+            - 태그: {', '.join(game.get('metadata', {}).get('tags', {}).keys())}
             - 설명: {game.get('descriptions', {}).get('short', 'N/A')[:200]}
             - 평점: 긍정 {game.get('ratings', {}).get('positive', 0)}, 부정 {game.get('ratings', {}).get('negative', 0)}
             - 메타크리틱: {game.get('ratings', {}).get('metacritic_score', 'N/A')}
