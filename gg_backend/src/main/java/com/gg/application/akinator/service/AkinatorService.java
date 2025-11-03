@@ -1,5 +1,6 @@
 package com.gg.application.akinator.service;
 
+import com.gg.application.akinator.dto.UserPreferences;
 import com.gg.application.akinator.dto.response.AkinatorResultDto;
 import com.gg.application.akinator.dto.response.AnswerDto;
 import com.gg.application.akinator.dto.response.QuestionListDto;
@@ -22,7 +23,10 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Service
@@ -50,17 +54,17 @@ public class AkinatorService {
 
         //0. 사용자 단계를 조회
         Integer sequence = getCache(userId);
-        if (sequence == null) sequence = 0;
+        if (sequence == null) sequence = 1;
 
         //1. 만약 마지막 단계라면 결과를 보냄
-        if (sequence == 10) {
+        if (sequence == 7) {
             List<AkinatorResultDto> results = akinatorResult(userId);
             return QuestionListDto.builder()
                     .isLastStep(true)
                     .results(results)
                     .build();
         }
-        
+
         //2. 질문 조회
         Questions questions = questionsRepository.findById(sequence).orElseThrow(() -> new RuntimeException("존재하지 않는 질문번호 입니다."));
 
@@ -109,7 +113,8 @@ public class AkinatorService {
     /**
      * @param userId 유저 ID 값
      * @return 유저의 질문 진행도 (1~10)
-     * */
+     *
+     */
     private Integer getCache(Integer userId) {
         Cache cache = cacheManager.getCache("questions");
         String key = "akinator" + userId;
@@ -120,13 +125,13 @@ public class AkinatorService {
         if (wrapper != null) {
             sequence = (Integer) wrapper.get();
             log.debug(sequence.toString());
-            if (sequence < 10) {
+            if (sequence < 7) {
                 sequence = sequence + 1;
                 log.debug(sequence.toString());
                 cache.put(key, sequence);
             }
         } else {
-            sequence = 0;
+            sequence = 1;
             cache.put(key, sequence);
         }
 
@@ -142,16 +147,29 @@ public class AkinatorService {
      */
     private List<AkinatorResultDto> akinatorResult(Integer userId) {
         List<AkinatorResultDto> akinatorResultDto = new ArrayList<>();
-        //TODO : 추천로직
-        /**
-         * 1. 게임 장르, 카테고리별로 나눠서 10개정도의 게임을 보여주고 여러개 고를 수 있도록
-         * 2. 멀티플레이, 솔로플레잉 여부
-         * 3. 최근 출시작 or 스테디셀러를 더 선호하는지
-         * 4. 선호하는 게임 플랫폼 (PC, 콘솔, linux , mac)
-         * 5. 게임 난이도
-         * 6. 플레이타임 ( 10분 이하, 1~2시간, 이것보다 오래)
-         * 7. 게임 내 목표 선호(스토리, 경쟁, 건설/창조)
-         * **/
+//        List<UserAnswers> userAnswers = userAnswersRepository.findByUserId(userId);
+//        UserPreferences.UserPreferencesBuilder userPreferences = UserPreferences.builder();
+//        for (UserAnswers ua : userAnswers) {
+//            int answerId = ua.getAnswer().getId();
+//
+//            switch (answerId) {
+//                case 1:
+//                    break;
+//                case 2:
+//                    break;
+//                case 3:
+//                    break;
+//                case 4:
+//                    break;
+//                case 5:
+//                    break;
+//                case 6:
+//                    break;
+//                case 7:
+//                    break;
+//            }
+//        }
+//
         return akinatorResultDto;
     }
 }

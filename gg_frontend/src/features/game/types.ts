@@ -169,3 +169,26 @@ export interface ChatResponse {
   answer: string;
   source_games?: SourceGame[];
 }
+
+// Akinator types
+export interface AkinatorQuestion {
+  id: number;
+  content: string;
+}
+
+export interface AkinatorAnswer {
+  id: number;
+  content: string;
+}
+
+export interface AkinatorResult {
+  gameName: string;
+  headerImage: string;
+}
+
+export interface AkinatorQuestionResponse {
+  isLastStep: boolean;
+  questions: AkinatorQuestion | null;
+  answer: AkinatorAnswer[] | null;
+  results: AkinatorResult[] | null;
+}

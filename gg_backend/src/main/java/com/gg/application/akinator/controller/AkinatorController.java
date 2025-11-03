@@ -1,8 +1,5 @@
 package com.gg.application.akinator.controller;
 
-import com.gg.application.akinator.dto.response.QuestionListDto;
-import com.gg.application.akinator.entity.Questions;
-import com.gg.application.akinator.entity.UserAnswers;
 import com.gg.application.akinator.service.AkinatorService;
 import com.gg.config.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
@@ -11,10 +8,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
-
-@RestController("/api/akinator")
+@RestController
+@RequestMapping("/api/akinator")
 @RequiredArgsConstructor
 public class AkinatorController {
 

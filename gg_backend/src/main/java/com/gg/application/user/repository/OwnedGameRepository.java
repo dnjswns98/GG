@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameId> {
 
@@ -46,4 +47,6 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameI
            AND og.id.gameId = :#{#dto.gameId}
         """)
     int updateFromDto(@Param("dto") OwnedGameRequestDto dto);
+
+    Optional<OwnedGame> findByUser_UserIdAndGame_Id(Integer userId, Long gameId);
 }
