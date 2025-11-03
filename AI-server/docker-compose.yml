@@ -1,10 +1,27 @@
 services:
-  web:
-    image: ${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}
-    container_name: my-ai-app-container
+  ai-server:
+    build: .
+    container_name: game-recommendation-ai
     ports:
-      - "80:8000"
-    restart: always
-    
+      - "8001:8000"
     environment:
+      - MONGODB_URI=${MONGODB_URI}
+      - MONGODB_DB_NAME=${MONGODB_DB_NAME}
+      - MONGODB_COLLECTION_NAME=${MONGODB_COLLECTION_NAME}
+      - LANGCHAIN_TRACING_V2=${LANGCHAIN_TRACING_V2}
+      - LANGCHAIN_ENDPOINT=${LANGCHAIN_ENDPOINT}
+      - LANGCHAIN_API_KEY=${LANGCHAIN_API_KEY}
+      - LANGCHAIN_PROJECT=${LANGCHAIN_PROJECT}
       - LLM_ENDPOINT=${LLM_ENDPOINT}
+    env_file:
+      - .env
+    restart: unless-stopped
+    volumes:
+      - ./app:/app/app
+      - ./logs:/app/logs
+    networks:
+      - game-network
+
+networks:
+  game-network:
+    driver: bridge

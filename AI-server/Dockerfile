@@ -1,12 +1,16 @@
-FROM ghcr.io/astral-sh/uv:latest-python3.12-slim
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
-WORKDIR /code
+WORKDIR /app
 
-COPY ./requirements.txt /code/requirements.txt
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN uv pip install --system --no-cache -r /code/requirements.txt
+COPY ./requirements.txt /app/requirements.txt
 
-COPY . /code/
+RUN uv pip install --system --no-cache -r /app/requirements.txt
+
+COPY . /app/
 
 EXPOSE 8000
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
