@@ -19,10 +19,8 @@
     "baseUrl": "src",
     "paths": {
       "@/*": ["*"],
-      "@/components/*": ["components/*"],
-      "@/routes/*": ["routes/*"],
-      "@/lib/*": ["lib/*"],
-      "@/mocks/*": ["mocks/*"]
+      "@/features/*": ["features/*"],
+      "@/shared/*": ["shared/*"]
     }
   },
   "include": ["src/**/*"],

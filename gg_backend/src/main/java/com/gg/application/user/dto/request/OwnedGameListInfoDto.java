@@ -17,4 +17,5 @@ public class OwnedGameListInfoDto {
     private Integer likeCount;
     private Integer playtime2weeks;
     private Integer playtimeForever;
+    private String headerImage;
 }

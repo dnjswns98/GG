@@ -20,6 +20,12 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    networks:
+      - edge-net
 
 volumes:
   pgdata:
+networks:
+  edge-net:
+    external: true
+    name: edge-net

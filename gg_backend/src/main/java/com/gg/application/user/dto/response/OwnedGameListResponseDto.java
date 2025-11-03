@@ -17,6 +17,7 @@ public class OwnedGameListResponseDto {
     private Integer likeCount;
     private Integer playtime2weeks;
     private Integer playtimeForever;
+    private String headerImage;
 
     private List<String> genres;
 }
