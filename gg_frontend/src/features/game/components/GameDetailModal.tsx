@@ -6,6 +6,7 @@ import { gameApi } from '@/features/game/api/gameApi';
 import { getGames } from '@/shared/mocks/api';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
+import ReviewList from '@/features/profile/components/ReviewList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import ImageWithFallback from '@/shared/components/ImageWithFallback';
 import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -280,6 +281,10 @@ const GameDetailModal = () => {
                     ) : (
                       <p className="text-muted-foreground">등록된 스크린샷이 없습니다.</p>
                     )}
+                  </Section>
+
+                  <Section title="">
+                    <ReviewList gameId={game.game_id} />
                   </Section>
                 </div>
 
