@@ -51,3 +51,33 @@ export interface Review {
   is_helpful: number;
   user?: User;
 }
+
+// Review API types
+export interface ReviewListItem {
+  reviewId: number;
+  authorId: number;
+  authorName: string;
+  gameId: number;
+  content: string;
+  rating: number | null;
+  playtime: number | null;
+  helpfulCount: number;
+  myHelpful: boolean;
+  createdAt: string;
+}
+
+export interface ReviewRequest {
+  content: string;
+  rating?: number;
+}
+
+export interface MyReviewResponse {
+  reviewId: number;
+  authorName: string;
+  rating: number | null;
+  playtime: number | null;
+  content: string;
+  helpfulCount: number;
+  myHelpful: boolean;
+  createdAt: string;
+}
