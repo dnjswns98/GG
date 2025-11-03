@@ -14,4 +14,5 @@ public interface GameRepositoryCustom {
     Optional<GameDetailResponseDto> findGameBase(long gameId);
     List<Tuple> findAttributes(long gameId);
     Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable);
+    List<Long> findGameIdsByGenresAndTags(List<String> genres, List<String> tags);
 }
