@@ -6,6 +6,20 @@ from app.services.loader import ArtifactLoader
 from app.services.candidate_cf import cf_candidates_for_user
 from app.services.candidate_cb import user_profile_vector, cb_search
 from app.services.features import freshness
+from sqlalchemy import text
+from app.db.session import SessionLocal
+
+
+# ------------------------------
+# 사용자 보유 게임 ID 집합 조회 (owned_games 테이블 기준)
+# ------------------------------
+def _owned_game_ids(user_id: int) -> set[int]:
+    with SessionLocal() as db:
+        result = db.execute(
+            text("SELECT game_id FROM owned_games WHERE user_id = :uid"),
+            {"uid": user_id}
+        )
+        return {int(row[0]) for row in result.fetchall()}
 
 # ------------------------------
 # 헬퍼: 최근 상호작용(실서비스에선 DB 조회)
@@ -145,8 +159,16 @@ def recommend_for_user(user_id: int, topn: int | None = None, seed: int | None =
         random.Random(seed).shuffle(head)
         scored = head + scored[10:]
 
-    top_rows = [r for _, r in scored[:TOPN]]
-    top_ids  = [_row_to_game_cb(r) for r in top_rows]
+    # 보유 게임 제외
+    owned = _owned_game_ids(user_id)
+    top_ids = []
+    for _, r in scored:
+        gid = _row_to_game_cb(r)
+        if gid in owned:
+            continue
+        top_ids.append(gid)
+        if len(top_ids) >= TOPN:
+            break
 
     return {"user_id": user_id, "sections": [{"title": "하이브리드 추천", "items": top_ids}]}
 
