@@ -1,55 +1,164 @@
-import { useState } from 'react';
-import { Game } from '@/features/game/types';
-import { getUserWishlist } from '@/shared/mocks/api';
-import GameCard from '@/shared/components/GameCard';
-import { X } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { X, Send } from 'lucide-react';
+import { chatApi } from '@/features/game/api/chatApi';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import type { ChatMessage } from '@/features/game/types';
 
 interface ChatbotProps {
   onClose: () => void;
 }
 
 const Chatbot = ({ onClose }: ChatbotProps) => {
-  const [recommendations, setRecommendations] = useState<Game[]>([]);
+  const { user } = useAuth();
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      role: 'assistant',
+      content: '안녕하세요! 게임 추천 챗봇입니다. 어떤 게임을 찾고 계신가요?',
+      timestamp: new Date().toISOString(),
+    },
+  ]);
+  const [inputMessage, setInputMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const handleGetRecommendations = async () => {
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const handleSendMessage = async () => {
+    if (!inputMessage.trim() || loading) return;
+
+    const userMessage: ChatMessage = {
+      role: 'user',
+      content: inputMessage,
+      timestamp: new Date().toISOString(),
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    setInputMessage('');
     setLoading(true);
-    const recs = await getUserWishlist('mockUser', { limit: 5 });
-    setRecommendations(recs);
-    setLoading(false);
+
+    try {
+      // Get user ID (use steam_id if available, otherwise user_id, or 'guest')
+      const userId = user?.steam_id?.toString() || user?.user_id?.toString() || 'guest';
+
+      const response = await chatApi.sendMessage(userId, inputMessage);
+
+      const assistantMessage: ChatMessage = {
+        role: 'assistant',
+        content: response.answer,
+        timestamp: new Date().toISOString(),
+        sourceGames: response.source_games,
+      };
+
+      setMessages((prev) => [...prev, assistantMessage]);
+    } catch (error) {
+      console.error('Failed to send message:', error);
+
+      const errorMessage: ChatMessage = {
+        role: 'assistant',
+        content: '죄송합니다. 메시지를 처리하는 중 오류가 발생했습니다. 다시 시도해주세요.',
+        timestamp: new Date().toISOString(),
+      };
+
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setLoading(false);
+    }
+  };
+  console.log(messages)
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
   };
 
   return (
-    <div className="fixed bottom-4 right-4 w-96 bg-surface rounded-lg shadow-lg p-4">
-      <div className="flex justify-between items-center mb-4">
+    <div className="fixed bottom-4 right-4 w-96 bg-surface rounded-lg shadow-lg flex flex-col h-[600px]">
+      {/* Header */}
+      <div className="flex justify-between items-center p-4 border-b border-border">
         <h3 className="text-lg font-bold">게임 추천 챗봇</h3>
-        <button onClick={onClose} className="text-muted-foreground hover:text-primary">
+        <button
+          onClick={onClose}
+          className="text-muted-foreground hover:text-primary transition-colors"
+        >
           <X className="w-5 h-5" />
         </button>
       </div>
-      <div className="h-64 overflow-y-auto">
-        <div className="mb-4">
-          <p className="text-sm">안녕하세요! 어떤 게임을 추천해드릴까요?</p>
-        </div>
-        {loading && <p>추천 게임을 찾고 있습니다...</p>}
-        {recommendations.length > 0 && (
-          <div>
-            <h4 className="font-bold mb-2">추천 게임:</h4>
-            <div className="space-y-2">
-              {recommendations.map(game => (
-                <GameCard key={game.game_id} game={game} />
-              ))}
+
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {messages.map((message, index) => (
+          <div
+            key={index}
+            className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+          >
+            <div
+              className={`max-w-[80%] rounded-lg p-3 ${
+                message.role === 'user'
+                  ? 'bg-accent text-primary'
+                  : 'bg-muted text-foreground'
+              }`}
+            >
+              <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+
+              {/* Display game recommendations if available */}
+              {message.sourceGames && message.sourceGames.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  <p className="text-xs font-semibold mb-2">추천 게임 목록:</p>
+                  {message.sourceGames.map((game) => (
+                    <div key={game.game_id} className="bg-surface rounded p-2 text-xs">
+                      <p className="font-semibold">{game.name}</p>
+                      <p className="text-muted-foreground mt-1">
+                        {game.genres.join(', ')}
+                      </p>
+                      <p className="text-accent mt-1">
+                        추천 점수: {game.score.toFixed(2)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+
+        {loading && (
+          <div className="flex justify-start">
+            <div className="bg-muted text-foreground rounded-lg p-3">
+              <p className="text-sm">답변을 생성하고 있습니다...</p>
             </div>
           </div>
         )}
+
+        <div ref={messagesEndRef} />
       </div>
-      <div className="mt-4">
-        <button 
-          onClick={handleGetRecommendations}
-          className="w-full px-4 py-2 bg-accent text-primary rounded-md font-semibold hover:bg-accent-hover transition-colors"
-        >
-          추천 받기
-        </button>
+
+      {/* Input */}
+      <div className="p-4 border-t border-border">
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={inputMessage}
+            onChange={(e) => setInputMessage(e.target.value)}
+            onKeyPress={handleKeyPress}
+            placeholder="메시지를 입력하세요..."
+            disabled={loading}
+            className="flex-1 px-3 py-2 bg-muted rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
+          />
+          <button
+            onClick={handleSendMessage}
+            disabled={loading || !inputMessage.trim()}
+            className="px-4 py-2 bg-accent text-primary rounded-md font-semibold hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </div>
       </div>
     </div>
   );
