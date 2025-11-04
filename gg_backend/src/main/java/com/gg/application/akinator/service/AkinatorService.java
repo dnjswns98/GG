@@ -48,6 +48,7 @@ public class AkinatorService {
     private final UserAnswersRepository userAnswersRepository;
     private final GameRepository gameRepository;
 
+    private static final Integer BATCH_SIZE = 1000;
     /**
      * 사용자가 API 호출 시 질문, 선택지 리스트를 리턴
      *
@@ -566,11 +567,10 @@ public class AkinatorService {
     }
 
     public List<Game> findGamesInBatches(List<Long> candidateGameIds) {
-        final int batchSize = 1000;
         List<Game> results = new ArrayList<>();
 
-        for (int i = 0; i < candidateGameIds.size(); i += batchSize) {
-            int end = Math.min(i + batchSize, candidateGameIds.size());
+        for (int i = 0; i < candidateGameIds.size(); i += BATCH_SIZE) {
+            int end = Math.min(i + BATCH_SIZE, candidateGameIds.size());
             List<Long> batch = candidateGameIds.subList(i, end);
 
             List<Game> batchGames = gameRepository.findAllById(batch);
@@ -581,11 +581,10 @@ public class AkinatorService {
     }
 
     public Map<Long, List<String>> findAttributesInBatches(List<Long> gameIds, AttributeType type) {
-        final int batchSize = 1000;
         Map<Long, List<String>> results = new HashMap<>();
 
-        for (int i = 0; i < gameIds.size(); i += batchSize) {
-            int end = Math.min(i + batchSize, gameIds.size());
+        for (int i = 0; i < gameIds.size(); i += BATCH_SIZE) {
+            int end = Math.min(i + BATCH_SIZE, gameIds.size());
             List<Long> batch = gameIds.subList(i, end);
 
             List<GameIdNamePair> batchPairs = gameRepository.findAttributeNamebyGameIdAndType(batch, type);
