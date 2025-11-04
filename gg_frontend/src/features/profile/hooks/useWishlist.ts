@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { userApi } from '@/features/profile/api/userApi';
 import type { WishlistGameItem } from '@/features/profile/types';
+import { useAuth } from '@/shared/contexts/AuthContext';
 
 export const WISHLIST_QUERY_KEY = ['wishlist', 'me'] as const;
 
@@ -13,11 +14,13 @@ interface WishlistMutationPayload {
 
 export const useWishlist = () => {
   const queryClient = useQueryClient();
+  const { isLoggedIn } = useAuth();
 
   const wishlistQuery = useQuery({
     queryKey: WISHLIST_QUERY_KEY,
     queryFn: userApi.getWishlist,
     staleTime: 1000 * 60,
+    enabled: isLoggedIn,
   });
 
   const setWishlist = useCallback(

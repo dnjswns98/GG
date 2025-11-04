@@ -81,3 +81,26 @@ export interface MyReviewResponse {
   myHelpful: boolean;
   createdAt: string;
 }
+
+export interface MyReviewListItem {
+  reviewId: number;
+  gameId: number;
+  gameName: string;
+  rating: number | null;
+  playtime: number | null;
+  content: string;
+  helpfulCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MyLikedReviewItem {
+  reviewId: number;
+  gameId: number;
+  gameName: string;
+  authorName: string;
+  rating: number | null;
+  playtime: number | null;
+  content: string;
+  createdAt: string;
+}

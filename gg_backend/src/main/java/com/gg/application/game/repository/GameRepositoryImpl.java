@@ -4,6 +4,7 @@ import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
 import com.gg.application.game.entity.AttributeType;
+import com.gg.common.query.GameFilterPredicates;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Order;
@@ -11,7 +12,10 @@ import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.ComparableExpressionBase;
+import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.JPAExpressions;
+import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -27,6 +31,7 @@ import java.util.stream.Collectors;
 import static com.gg.application.game.entity.QGame.game;
 import static com.gg.application.game.entity.QGameAttribute.gameAttribute;
 import static com.gg.application.game.entity.QAttribute.attribute;
+import static com.gg.application.review.entity.QReview.review;
 
 
 @Repository
@@ -35,6 +40,37 @@ import static com.gg.application.game.entity.QAttribute.attribute;
 public class GameRepositoryImpl implements GameRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
+    private final GameFilterPredicates gameFilterPredicates;
+
+    @Override
+    public NumberExpression<Float> avgRating() {
+        var avg = JPAExpressions
+                .select(review.rating.avg())
+                .from(review)
+                .where(review.game.id.eq(game.id));
+
+        return Expressions.numberTemplate(
+                Float.class,
+                "cast(round(coalesce({0}, 0), 1) as float)",
+                avg
+        );
+    }
+
+    @Override
+    public Set<Long> findAllowedAppIdsExcludingThreeTags(Set<Long> appIds, boolean applyFilter) {
+        if (appIds == null || appIds.isEmpty()) return Set.of();
+
+        return queryFactory
+                .select(game.id)
+                .from(game)
+                .where(
+                        game.id.in(appIds)
+                                .and(gameFilterPredicates.excludeGamesHavingAllThreeTags(applyFilter)) // applyFilter=false면 null → 무시됨
+                )
+                .fetch()
+                .stream()
+                .collect(Collectors.toSet());
+    }
 
     @Override
     public Optional<GameDetailResponseDto> findGameBase(long gameId) {
@@ -55,7 +91,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                         game.averagePlaytime2weeks.as("averagePlaytime2weeks"),
                         game.averagePlaytimeForever.as("averagePlaytimeForever"),
                         game.peakCcu.as("peakCcu"),
-                        game.rating.as("rating"),
+                        avgRating().as("rating"),
                         game.likeCount.as("likeCount")
                 ))
                 .from(game)
@@ -76,9 +112,11 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     }
 
     @Override
-    public Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable) {
+    public Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter) {
 
         BooleanBuilder where = new BooleanBuilder();
+
+        where.and(gameFilterPredicates.excludeGamesHavingAllThreeTags(applyFilter));
 
         // 1) 기본 where 구성
         if (req.getQ() != null && !req.getQ().isBlank()) {
@@ -91,7 +129,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             where.and(game.gameFinalPrice.loe(req.getMaxPrice()));
         }
         if (req.getMinRating() != null) {
-            where.and(game.rating.goe(req.getMinRating()));
+            where.and(avgRating().goe(req.getMinRating()));
         }
         if (req.getDiscountFrom() != null) {
             where.and(game.gameDiscount.goe(req.getDiscountFrom()));
@@ -140,6 +178,8 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             return Page.empty(pageable);
         }
 
+        var avgRating = avgRating().as("computedRating");
+
         List<Tuple> rows = queryFactory
                 .select(
                         game.id,
@@ -147,7 +187,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                         game.gameInitialPrice,
                         game.gameDiscount,
                         game.gameFinalPrice,
-                        game.rating,
+                        avgRating,
                         game.headerImage,
                         attribute.name
                 )
@@ -182,7 +222,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                             .gameInitialPrice(base.get(game.gameInitialPrice))
                             .gameDiscount(base.get(game.gameDiscount))
                             .gameFinalPrice(base.get(game.gameFinalPrice))
-                            .rating(base.get(game.rating))
+                            .rating(Optional.ofNullable(base.get(avgRating)).orElse(0.0f))
                             .headerImage(base.get(game.headerImage))
                             .genres(genres)
                             .build();
@@ -194,15 +234,32 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
     }
 
-    private BooleanExpression existsAttributeIn(AttributeType type, List<String> names) {
+    private BooleanExpression existsAttributeIn(AttributeType type, List<Integer> attributeIds) {
+        if (attributeIds == null || attributeIds.isEmpty()) return null;
+
         return JPAExpressions
                 .selectOne()
                 .from(gameAttribute)
                 .join(gameAttribute.attribute, attribute)
                 .where(
                         gameAttribute.id.gameId.eq(game.id)
-                                .and(attribute.type.stringValue().eq(type.name())) // 문자열 비교
-                                .and(attribute.name.in(names))
+                                .and(attribute.type.eq(type))
+                                .and(attribute.id.in(attributeIds))
+                )
+                .exists();
+    }
+
+    private BooleanExpression existsAttributeIn(AttributeType type, List<String> attributeNames) {
+        if (attributeNames == null || attributeNames.isEmpty()) return null;
+
+        return JPAExpressions
+                .selectOne()
+                .from(gameAttribute)
+                .join(gameAttribute.attribute, attribute)
+                .where(
+                        gameAttribute.id.gameId.eq(game.id)
+                                .and(attribute.type.eq(type))
+                                .and(attribute.name.in(attributeNames))
                 )
                 .exists();
     }
@@ -216,12 +273,15 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
         return sort.stream()
                 .map(o -> {
-                    ComparableExpressionBase<?> expr = toExpr(o.getProperty());
+                    Order order = o.isAscending() ? Order.ASC : Order.DESC;
+                    String key = o.getProperty();
+                    // 🔽 rating 정렬은 리뷰 평균으로
+                    if ("rating".equalsIgnoreCase(key)) {
+                        return new OrderSpecifier<>(order, avgRating());
+                    }
+                    ComparableExpressionBase<?> expr = toExpr(key);
                     if (expr == null) return null;
-                    return new OrderSpecifier<>(
-                            o.isAscending() ? Order.ASC : Order.DESC,
-                            expr
-                    );
+                    return new OrderSpecifier<>(order, expr);
                 })
                 .filter(Objects::nonNull)
                 .toArray(OrderSpecifier[]::new);
@@ -230,7 +290,6 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     private ComparableExpressionBase<?> toExpr(String key) {
         if (key == null) return null;
         switch (key.toLowerCase()) {
-            case "rating": return game.rating;
             case "price":
             case "gamefinalprice": return game.gameFinalPrice.coalesce(0);
             case "releasedate": return game.releaseDate;

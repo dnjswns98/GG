@@ -22,7 +22,7 @@ public class ReviewListRequestDto {
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate start;
 
-    @Schema(description = "작성/수정일 기간 종료", type = "string", format = "date", example = "2025-11-07")
+    @Schema(description = "작성/수정일 기간 종료", type = "string", format = "date", example = "2025-11-21")
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate end;
 }

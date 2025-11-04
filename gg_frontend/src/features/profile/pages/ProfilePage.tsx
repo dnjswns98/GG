@@ -9,7 +9,11 @@ import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
 import { userApi } from '@/features/profile/api/userApi';
+import { reviewApi } from '@/features/profile/api/reviewApi';
 import { wishlistItemToGame, libraryItemToGame } from '@/features/profile/lib/userGameMappers';
+import MyReviewCard from '@/features/profile/components/MyReviewCard';
+import MyLikedReviewCard from '@/features/profile/components/MyLikedReviewCard';
+import type { MyReviewListItem, MyLikedReviewItem } from '@/features/profile/types';
 
 /**
  * 사용자 프로필 페이지 컴포넌트입니다.
@@ -21,6 +25,8 @@ const Profile = () => {
   const { isGameOwned } = useLibrary();
   const [wishlistGames, setWishlistGames] = useState<Game[]>([]);
   const [libraryGames, setLibraryGames] = useState<Game[]>([]);
+  const [myReviews, setMyReviews] = useState<MyReviewListItem[]>([]);
+  const [myLikedReviews, setMyLikedReviews] = useState<MyLikedReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSyncingLibrary, setIsSyncingLibrary] = useState(false);
@@ -61,13 +67,17 @@ const Profile = () => {
           return [];
         };
 
-        const [wishlistData, libraryData] = await Promise.all([
+        const [wishlistData, libraryData, reviewsData, likedReviewsData] = await Promise.all([
           userApi.getWishlist(),
           fetchLibraryWithRetry(),
+          reviewApi.getMyReviews(0, 5),
+          reviewApi.getMyHelpfulReviews(0, 5),
         ]);
 
         setWishlistGames(wishlistData.map(wishlistItemToGame));
         setLibraryGames(libraryData.map(libraryItemToGame));
+        setMyReviews(reviewsData.content || []);
+        setMyLikedReviews(likedReviewsData.content || []);
       } catch (err) {
         console.error(err);
         setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
@@ -195,6 +205,32 @@ const Profile = () => {
             `/profile/${profileUsername}/library`,
             undefined,
             true,
+          )}
+        </Section>
+        <Section title="내가 쓴 리뷰">
+          {loading ? (
+            <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
+          ) : myReviews.length === 0 ? (
+            <EmptyState message="아직 작성한 리뷰가 없습니다." />
+          ) : (
+            <div className="space-y-3">
+              {myReviews.map((review) => (
+                <MyReviewCard key={review.reviewId} review={review} />
+              ))}
+            </div>
+          )}
+        </Section>
+        <Section title="도움돼요 누른 리뷰">
+          {loading ? (
+            <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
+          ) : myLikedReviews.length === 0 ? (
+            <EmptyState message="아직 도움돼요를 누른 리뷰가 없습니다." />
+          ) : (
+            <div className="space-y-3">
+              {myLikedReviews.map((review) => (
+                <MyLikedReviewCard key={review.reviewId} review={review} />
+              ))}
+            </div>
           )}
         </Section>
       </div>

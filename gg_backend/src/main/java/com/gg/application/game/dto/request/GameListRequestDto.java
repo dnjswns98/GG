@@ -1,5 +1,10 @@
 package com.gg.application.game.dto.request;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.Explode;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.enums.ParameterStyle;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -36,12 +41,33 @@ public class GameListRequestDto {
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate releasedTo;
 
-    @Schema(description = "장르(OR 매칭)")
-    private List<String> genres;
+    @ArraySchema(schema = @Schema(type = "integer"))
+    @Parameter(
+            description = "장르 ID (여러 개는 반복 또는 콤마)",
+            in = ParameterIn.QUERY,
+            array = @ArraySchema(schema = @Schema(type = "integer")),
+            style = ParameterStyle.FORM,   // => ?categories=1&categories=2
+            explode = Explode.TRUE
+    )
+    private List<Integer> genres;
 
-    @Schema(description = "태그(OR 매칭)")
-    private List<String> tags;
+    @ArraySchema(schema = @Schema(type = "integer"))
+    @Parameter(
+            description = "태그 ID (여러 개는 반복 또는 콤마)",
+            in = ParameterIn.QUERY,
+            array = @ArraySchema(schema = @Schema(type = "integer")),
+            style = ParameterStyle.FORM,   // => ?categories=1&categories=2
+            explode = Explode.TRUE
+    )
+    private List<Integer> tags;
 
-    @Schema(description = "카테고리(OR 매칭)")
-    private List<String> categories;
+    @ArraySchema(schema = @Schema(type = "integer"))
+    @Parameter(
+            description = "카테고리 ID (여러 개는 반복 또는 콤마)",
+            in = ParameterIn.QUERY,
+            array = @ArraySchema(schema = @Schema(type = "integer")),
+            style = ParameterStyle.FORM,   // => ?categories=1&categories=2
+            explode = Explode.TRUE
+    )
+    private List<Integer> categories;
 }

@@ -19,7 +19,7 @@ public interface GameRepository extends JpaRepository<Game, Long>, GameRepositor
 
     @Query("select new com.gg.application.game.dto.response.GameIdNamePair(ga.id.gameId, a.name) " +
             "from GameAttribute ga " +
-            "join Attribute a on a.attributeId = ga.id.attributeId " +
+            "join Attribute a on a.id = ga.id.attributeId " +
             "where ga.id.gameId in :gameIds " +
             "and a.type = :type")
     List<GameIdNamePair> findAttributeNamebyGameIdAndType(@Param("gameIds") List<Long> gameIds, @Param("type") AttributeType type);

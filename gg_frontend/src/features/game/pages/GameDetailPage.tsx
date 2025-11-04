@@ -100,10 +100,15 @@ const GameDetail = () => {
           // 2. 각 ID에 대해 상세 정보와 미디어 정보를 병렬로 가져오기
           const similarGamesPromises = similarGameIds.map(async (simId) => {
             try {
+              // simId가 객체일 경우를 대비하여 숫자로 변환
+              const gameId = typeof simId === 'object' && simId !== null
+                ? (simId as any).game_id || (simId as any).gameId || Number(simId)
+                : Number(simId);
+
               // 메인 게임을 가져올 때와 동일한 로직 사용
               const [simGameData, simMediaData] = await Promise.all([
-                gameApi.getGameDetail(simId),
-                gameApi.getGameMedia(simId),
+                gameApi.getGameDetail(gameId),
+                gameApi.getGameMedia(gameId),
               ]);
 
               // 3. 데이터 변환 및 병합
@@ -114,7 +119,10 @@ const GameDetail = () => {
               return simConvertedGame;
 
             } catch (err) {
-              console.error(`Failed to fetch details for similar game ${simId}:`, err);
+              const gameId = typeof simId === 'object' && simId !== null
+                ? (simId as any).game_id || (simId as any).gameId || simId
+                : simId;
+              console.error(`Failed to fetch details for similar game ${gameId}:`, err);
               return null; // 하나가 실패해도 전체가 중단되지 않도록 null 반환
             }
           });
@@ -194,17 +202,19 @@ const GameDetail = () => {
            <h1 className="text-4xl md:text-5xl font-bold text-primary">{game.game_name}</h1>
            <p className="text-lg text-muted mt-2">{game.genres?.join(', ')}</p>
         </div>
-        <button
-          onClick={(e) => {
-            e.preventDefault();
-            toggleWishlist();
-          }}
-          disabled={wishlistButtonDisabled}
-          className="absolute top-4 right-4 p-2 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-60"
-          aria-label={wishlisted ? '위시리스트에서 제거' : '위시리스트에 추가'}
-        >
-          <Heart className="w-6 h-6" fill={wishlisted ? 'currentColor' : 'none'} />
-        </button>
+        {isLoggedIn && (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              toggleWishlist();
+            }}
+            disabled={wishlistButtonDisabled}
+            className="absolute top-4 right-4 p-2 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-60"
+            aria-label={wishlisted ? '위시리스트에서 제거' : '위시리스트에 추가'}
+          >
+            <Heart className="w-6 h-6" fill={wishlisted ? 'currentColor' : 'none'} />
+          </button>
+        )}
       </div>
       
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
