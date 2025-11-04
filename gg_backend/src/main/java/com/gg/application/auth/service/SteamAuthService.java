@@ -84,7 +84,7 @@ public class SteamAuthService {
         res.addHeader("Set-Cookie", rtCookie.toString());
 
         // URL에 아무 것도 싣지 않고 콜백 페이지로 이동
-        res.sendRedirect("http://localhost:5173/");
+        res.sendRedirect(realmUrl);
     }
 
     private static String first(Map<String,String[]> map, String key) {
