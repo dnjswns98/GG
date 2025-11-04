@@ -32,7 +32,7 @@ public class OwnedGameController {
         return ResponseEntity.ok().build();
     }
 
-    @GetMapping("/")
+    @GetMapping("/me")
     @Operation(summary = "보유 게임 목록 조회")
     public ResponseEntity<List<OwnedGameListResponseDto>> getOwnedGames(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
