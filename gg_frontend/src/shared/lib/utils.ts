@@ -23,10 +23,16 @@ export const getSafeList = <T>(data: unknown): T[] => {
     // 1. data가 [...] (배열)인 경우
     return data;
   }
-  if (data && typeof data === 'object' && Array.isArray((data as any).content)) {
-    // 2. data가 { content: [...] } (객체)인 경우
-    return (data as any).content;
+  if (data && typeof data === 'object') {
+    if (Array.isArray((data as any).items)) {
+      // 2. data가 { items: [...] } (객체)인 경우
+      return (data as any).items;
+    }
+    if (Array.isArray((data as any).content)) {
+      // 3. data가 { content: [...] } (객체)인 경우
+      return (data as any).content;
+    }
   }
-  // 3. data가 undefined, null이거나 배열을 포함하지 않는 경우
+  // 4. data가 undefined, null이거나 배열을 포함하지 않는 경우
   return [];
 };

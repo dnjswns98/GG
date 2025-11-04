@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Game, GameListItem } from '@/features/game/types';
+import { Game } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
 import { recommendationApi } from '@/features/game/api/recommendationApi';
 import Section from '@/shared/components/Section';
@@ -12,34 +12,7 @@ import { MessageSquare } from 'lucide-react';
 import Chatbot from '@/features/game/components/Chatbot';
 import { getSafeList } from '@/shared/lib/utils';
 import { useAuth } from '@/shared/contexts/AuthContext';
-
-/**
- * 백엔드 GameListItem을 프론트엔드 Game 타입으로 변환합니다.
- */
-const gameListItemToGame = (item: GameListItem): Game => ({
-  game_id: item.gameId,
-  game_name: item.gameName,
-  header_image: item.headerImage ?? '',
-  game_initial_price: item.gameInitialPrice,
-  game_discount: item.gameDiscount,
-  game_final_price: item.gameFinalPrice,
-  rating: item.rating,
-  genres: item.genres,
-  release_date: '',
-  game_description: '',
-  positive: 0,
-  negative: 0,
-  is_window: false,
-  is_mac: false,
-  is_linux: false,
-  average_playtime_2weeks: 0,
-  average_playtime_forever: 0,
-  peak_ccu: 0,
-  like_count: 0,
-  created_at: '',
-  updated_at: '',
-  is_deleted: false,
-});
+import { gameListItemToGame } from '@/features/game/lib/utils';
 
 /**
  * 홈페이지 컴포넌트입니다.
@@ -59,9 +32,8 @@ const Home = () => {
     isPending: isPopularPending,
     isFetching: isPopularFetching,
   } = useQuery({
-    queryKey: ['games', 'home', 'popular', searchParams.toString()],
-    queryFn: () => gameApi.getGames({ size: 8, sort: 'averagePlaytime2weeks', order: 'desc', ...filters }),
-    placeholderData: keepPreviousData,
+    queryKey: ['games', 'home', 'popular'],
+    queryFn: () => recommendationApi.getPopularGames(),
   });
 
   const {
@@ -79,14 +51,18 @@ const Home = () => {
     isPending: isRecommendedPending,
   } = useQuery({
     queryKey: ['games', 'home', 'recommended', user?.user_id],
-    queryFn: () => recommendationApi.getRecommendedGames(user!.user_id),
-    enabled: isLoggedIn && !!user?.user_id,
+    queryFn: () => {
+      if (isLoggedIn && user?.user_id) {
+        return recommendationApi.getRecommendedGames(user.user_id, { size: 8 });
+      }
+      return recommendationApi.getPopularGames();
+    },
   });
 
-
-  const popularGames = getSafeList<GameListItem>(popularData).map(gameListItemToGame);
-  const newGames = getSafeList<GameListItem>(newReleasesData).map(gameListItemToGame);
-  const recommendedGames = getSafeList<GameListItem>(recommendedData).map(gameListItemToGame);
+  
+  const popularGames = getSafeList(popularData).map(gameListItemToGame);
+  const newGames = getSafeList(newReleasesData).map(gameListItemToGame);
+  const recommendedGames = getSafeList(recommendedData).map(gameListItemToGame).slice(0, 8);
 
   const loadingPopular = !popularData && isPopularPending;
   const loadingNew = !newReleasesData && isNewPending;
@@ -114,11 +90,9 @@ const Home = () => {
       {isRefetching && (
         <div className="text-sm text-muted-foreground mb-2">캐시를 불러왔습니다. 최신 데이터를 확인 중입니다...</div>
       )}
-      {isLoggedIn && (
-        <Section title="추천 게임" seeMoreLink={`/recommend`}>
-          {renderGameGrid(recommendedGames, loadingRecommended)}
-        </Section>
-      )}
+      <Section title="추천 게임" seeMoreLink={`/recommend`}>
+        {renderGameGrid(recommendedGames, loadingRecommended)}
+      </Section>
       <Section title="인기 게임" seeMoreLink={`/search?sort=averagePlaytime2weeks`}>
         {renderGameGrid(popularGames, loadingPopular)}
       </Section>

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { GameListItem } from '@/features/game/types';
+import { GameListItem, PaginatedGames } from '@/features/game/types';
 
 const recommendationApiClient = axios.create({
   baseURL: 'https://goodgamefinder.xyz',
@@ -9,10 +9,10 @@ const recommendationApiClient = axios.create({
 export const recommendationApi = {
   /**
    * @param userId - 사용자 ID
-   * @returns 추천 게임 목록
+   * @returns 추천 게임 목록 (페이지네이션)
    */
-  getRecommendedGames: async (userId: number): Promise<GameListItem[]> => {
-    const response = await recommendationApiClient.get<GameListItem[]>(`/py/recommend/${userId}`);
+  getRecommendedGames: async (userId: number, params?: { page?: number, size?: number, seed?: number }): Promise<PaginatedGames> => {
+    const response = await recommendationApiClient.get<PaginatedGames>(`/py/recommend/${userId}`, { params });
     return response.data;
   },
 
