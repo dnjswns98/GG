@@ -4,6 +4,7 @@ import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
 import com.gg.application.game.entity.AttributeType;
+import com.gg.common.query.GameFilterPredicates;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Order;
@@ -38,7 +39,7 @@ import static com.gg.application.review.entity.QReview.review;
 public class GameRepositoryImpl implements GameRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
-
+    private final GameFilterPredicates gameFilterPredicates;
 
     @Override
     public NumberExpression<Float> avgRating() {
@@ -94,9 +95,11 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     }
 
     @Override
-    public Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable) {
+    public Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter) {
 
         BooleanBuilder where = new BooleanBuilder();
+
+        where.and(gameFilterPredicates.excludeGamesHavingAllThreeTags(applyFilter));
 
         // 1) 기본 where 구성
         if (req.getQ() != null && !req.getQ().isBlank()) {

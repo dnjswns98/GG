@@ -15,5 +15,5 @@ public interface GameRepositoryCustom {
     NumberExpression<Float> avgRating();
     Optional<GameDetailResponseDto> findGameBase(long gameId);
     List<Tuple> findAttributes(long gameId);
-    Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable);
+    Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter);
 }
