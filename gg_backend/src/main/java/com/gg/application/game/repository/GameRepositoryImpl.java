@@ -217,15 +217,17 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
     }
 
-    private BooleanExpression existsAttributeIn(AttributeType type, List<String> names) {
+    private BooleanExpression existsAttributeIn(AttributeType type, List<Integer> attributeIds) {
+        if (attributeIds == null || attributeIds.isEmpty()) return null;
+
         return JPAExpressions
                 .selectOne()
                 .from(gameAttribute)
                 .join(gameAttribute.attribute, attribute)
                 .where(
                         gameAttribute.id.gameId.eq(game.id)
-                                .and(attribute.type.stringValue().eq(type.name())) // 문자열 비교
-                                .and(attribute.name.in(names))
+                                .and(attribute.type.eq(type))
+                                .and(attribute.id.in(attributeIds))
                 )
                 .exists();
     }
