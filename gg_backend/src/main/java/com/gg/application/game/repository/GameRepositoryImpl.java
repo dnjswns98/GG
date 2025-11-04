@@ -245,28 +245,11 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
     @Override
     public List<Long> findGameIdsByGenresAndTags(List<String> genres, List<String> tags) {
-        BooleanBuilder where = new BooleanBuilder();
-
-        // 장르 필터
-        if (genres != null && !genres.isEmpty()) {
-            where.or(existsAttributeIn(AttributeType.genre, genres));
-        }
-
-        // 태그 필터
-        if (tags != null && !tags.isEmpty()) {
-            where.or(existsAttributeIn(AttributeType.tag, tags));
-        }
-
-        // 장르와 태그가 모두 없으면 빈 리스트 반환
-        if (!where.hasValue()) {
-            return List.of();
-        }
-
-        // 게임 id 리스트 조회
         return queryFactory
                 .select(game.id)
                 .from(game)
-                .where(where)
+                .where(existsAttributeIn(AttributeType.genre, genres))
+                .where((existsAttributeIn(AttributeType.tag, tags)))
                 .distinct()
                 .fetch();
     }

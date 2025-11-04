@@ -219,11 +219,10 @@ public class AkinatorService {
             for (UserAnswers ua : userAnswers) {
                 int answerId = ua.getAnswer().getId();
 
+                // 사용자가 선택한 게임의 장르와 태그를 담음
                 if (answerId >= 18 && answerId <= 27) {
-                    List<String> genres = answerGenreMap.get(answerId);
-                    List<String> tags = answerTagMap.get(answerId);
-                    if (genres != null) selectedGenres.addAll(genres);
-                    if (tags != null) selectedTags.addAll(tags);
+                    selectedGenres.addAll(answerGenreMap.get(answerId));
+                    selectedTags.addAll(answerTagMap.get(answerId));
                 }
 
                 Consumer<UserPreferences.UserPreferencesBuilder> setter = answerWeightMap.get(answerId);
@@ -252,10 +251,22 @@ public class AkinatorService {
             Map<Long, List<String>> gameTagsMap = findAttributesInBatches(candidateGameIds, AttributeType.tag);
 
             // 4) 점수 계산 및 상위 10개 선별
+            // 10개 보여줄지 한개만 보여줄지는 이후에 수정해야함
             Map<Game, Float> gameScoreMap = new HashMap<>();
             for (Game game : candidateGames) {
                 List<String> gameGenres = gameGenresMap.getOrDefault(game.getId(), List.of());
                 List<String> gameTags = gameTagsMap.getOrDefault(game.getId(), List.of());
+
+                // test
+                boolean containsGenre = gameGenres.stream()
+                        .anyMatch(g -> selectedGenres.stream().anyMatch(sg -> sg.equalsIgnoreCase(g)));
+                boolean containsTag = gameTags.stream()
+                        .anyMatch(t -> selectedTags.stream().anyMatch(st -> st.equalsIgnoreCase(t)));
+
+                if (!containsGenre && !containsTag) {
+                    log.debug("Game '{}' (id={}) does not contain any selected genre or tag",
+                            game.getGameName(), game.getId());
+                }
 
                 float score = calculateGameScore(
                         game,
@@ -272,10 +283,10 @@ public class AkinatorService {
                     .sorted(Map.Entry.<Game, Float>comparingByValue().reversed())
                     .map(Map.Entry::getKey)
                     .limit(10)
-                    .collect(Collectors.toList());
+                    .toList();
 
             if (!rankedGames.isEmpty()) {
-                Game topGame = rankedGames.get(0);
+                Game topGame = rankedGames.getFirst();
                 return akinatorResultDto
                         .gameName(topGame.getGameName())
                         .gamePrice(topGame.getGameInitialPrice())
@@ -286,8 +297,13 @@ public class AkinatorService {
         } finally {
             long endTime = System.currentTimeMillis();
             log.debug("timeDiff  : {}", endTime - start);
+            // 캐시 정리
+            if(getCache(userId) != null){
+                cacheManager.getCache("questions").evict("akinator" + userId);
+            }
+            // 유저 응답정보 db 정리
+            userAnswersRepository.deleteAllByUser_UserId(userId);
         }
-
     }
 
     /**
@@ -318,7 +334,7 @@ public class AkinatorService {
         // 3. 최근 출시작 여부 점수
         float recentReleaseScore = calculateRecentReleaseScore(game, userPreferences);
 
-        // 4. 난이도 점수 (태그 기반으로 판단)
+        // 4. 난이도 점수
         float difficultyScore = calculateDifficultyScore(gameTags, userPreferences);
 
         // 5. 플레이타임 점수
@@ -376,7 +392,7 @@ public class AkinatorService {
 
         if (isMultiplayer && prefs.getMultiplayer() > 0) {
             return prefs.getMultiplayer();
-        } else if (!isMultiplayer && (prefs.getMultiplayer() == null || prefs.getMultiplayer() == 0)) {
+        } else if (!isMultiplayer && prefs.getMultiplayer() == 0) {
             return 1.0f; // 싱글플레이어 선호시 싱글플레이어 게임에 보너스
         }
 
@@ -395,13 +411,12 @@ public class AkinatorService {
         LocalDate releaseDate = game.getReleaseDate();
 
         // 최근 출시작 기준: 최근 2년 이내 출시
-        long yearsSinceRelease = ChronoUnit.YEARS.between(releaseDate, now);
-        boolean isRecentRelease = yearsSinceRelease <= 2;
+        boolean isRecentRelease = ChronoUnit.YEARS.between(releaseDate, now) <= 2;
 
         if (isRecentRelease && prefs.getRecentRelease() > 0) {
             return prefs.getRecentRelease();
         } else if (!isRecentRelease && (prefs.getRecentRelease() == null || prefs.getRecentRelease() == 0)) {
-            return 1.0f;
+            return 0.0f;
         }
 
         return 0.0f;
@@ -418,9 +433,9 @@ public class AkinatorService {
 
         // 태그에서 난이도 관련 키워드 확인
         for (String tag : gameTags) {
-            String lowerTag = tag.toLowerCase();
-            if (lowerTag.contains("casual")) isEasy = true;
-            if (lowerTag.contains("Difficult") || lowerTag.contains("unforgiving") || lowerTag.contains("perma death"))
+//            log.debug("tag : {}", tag);
+            if (tag.equalsIgnoreCase("Casual")) isEasy = true;
+            if (tag.equalsIgnoreCase("Difficult") || tag.equalsIgnoreCase("Unforgiving") || tag.equalsIgnoreCase("Perma Death"))
                 isHard = true;
             else isMedium = true;
         }
@@ -476,25 +491,25 @@ public class AkinatorService {
      */
     private float calculateGoalScore(List<String> gameTags, UserPreferences prefs) {
         float score = 0.0f;
-
+        boolean hasStory = false;
+        boolean hasCompetition = false;
+        boolean hasBuilding = false;
         // 스토리 관련 태그
-        boolean hasStory = gameTags.stream()
-                .anyMatch(tag -> tag.toLowerCase().contains("story") ||
-                        tag.toLowerCase().contains("narrative") ||
-                        tag.toLowerCase().contains("campaign"));
+        for(String tag : gameTags) {
+            String lowerTag = tag.toLowerCase();
 
-        // 경쟁 관련 태그
-        boolean hasCompetition = gameTags.stream()
-                .anyMatch(tag -> tag.toLowerCase().contains("competitive") ||
-                        tag.toLowerCase().contains("pvp") ||
-                        tag.toLowerCase().contains("esports"));
+            if (!hasStory && (lowerTag.contains("story") || lowerTag.contains("narrative") || lowerTag.contains("campaign"))) {
+                hasStory = true;
+            }
 
-        // 건설/창조 관련 태그
-        boolean hasBuilding = gameTags.stream()
-                .anyMatch(tag -> tag.toLowerCase().contains("building") ||
-                        tag.toLowerCase().contains("crafting") ||
-                        tag.toLowerCase().contains("sandbox") ||
-                        tag.toLowerCase().contains("creative"));
+            if (!hasCompetition && (lowerTag.contains("competitive") || lowerTag.contains("pvp") || lowerTag.contains("sports"))) {
+                hasCompetition = true;
+            }
+
+            if (!hasBuilding && (lowerTag.contains("building") || lowerTag.contains("crafting") || lowerTag.contains("sandbox"))) {
+                hasBuilding = true;
+            }
+        }
 
         if (hasStory && prefs.getGoalStory() != null && prefs.getGoalStory() > 0) {
             score += prefs.getGoalStory();
