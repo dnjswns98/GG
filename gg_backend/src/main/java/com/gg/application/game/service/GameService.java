@@ -8,8 +8,11 @@ import com.gg.application.game.dto.response.PageResponse;
 import com.gg.application.game.entity.AttributeType;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.game.repository.MediaRepository;
+import com.gg.application.user.repository.UserRepository;
 import com.gg.common.exception.NotFoundException;
+import com.gg.config.security.CustomUserDetails;
 import com.querydsl.core.Tuple;
+import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -32,7 +35,19 @@ public class GameService {
 
     private final GameRepository gameRepository;
     private final MediaRepository mediaRepository;
+    private final UserRepository userRepository;
     private final SortResolver sortResolver = new SortResolver();
+
+    // 비로그인(guest) ⇒ 필터 적용(true)
+    // 로그인 ⇒ users.tag_filter_enabled == true ⇒ 필터 적용(true)
+    private boolean shouldApplyTagFilter(@Nullable CustomUserDetails user) {
+        if (user == null) return true; // 비로그인
+
+        // 로그인 → DB에서 tag_filter_enabled 조회
+        Boolean enabled = userRepository.findTagFilterEnabledByUserId(user.getUserId()).orElse(true);
+        // DB 값이 true이면 필터 적용, null 또는 false면 미적용
+        return enabled;
+    }
 
     public GameDetailResponseDto getGameDetail(long gameId) {
         GameDetailResponseDto dto = gameRepository.findGameBase(gameId)
@@ -58,14 +73,16 @@ public class GameService {
         );
     }
 
-    public PageResponse<GameListResponseDto> getGames(GameListRequestDto req, int page, int size, String sort, String order) {
+    public PageResponse<GameListResponseDto> getGames(GameListRequestDto req, int page, int size, String sort, String order, @Nullable CustomUserDetails user) {
         int p = page < 0 ? 0 : page;
         int s = size < 1 ? 20 : Math.min(size, 100);
 
         Sort resolvedSort = sortResolver.resolve(sort, order);
         Pageable pageable = PageRequest.of(p, s, resolvedSort);
 
-        Page<GameListResponseDto> result = gameRepository.searchGame(req, pageable);
+        boolean apply = shouldApplyTagFilter(user);
+
+        Page<GameListResponseDto> result = gameRepository.searchGame(req, pageable, apply);
         String sortKey = sortResolver.normalizeKey(sort);
         String sortOrder = sortResolver.normalizeOrder(order);
 
