@@ -54,4 +54,11 @@ public interface ReviewHelpfulRepository extends JpaRepository<ReviewHelpful, Re
     }
 
     Page<ReviewHelpful> findByUser_UserId(Integer userId, Pageable pageable);
+
+    @Query("""
+        select count(rh)
+        from ReviewHelpful rh
+        where rh.review.user.userId = :userId
+    """)
+    long countAllHelpfulReceivedByUser(@Param("userId") Integer userId);
 }
