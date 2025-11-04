@@ -1,0 +1,26 @@
+import type { Game, GameListItem } from "@/features/game/types";
+
+export const gameListItemToGame = (item: GameListItem): Game => ({
+  game_id: item.gameId,
+  game_name: item.gameName,
+  game_initial_price: item.gameInitialPrice,
+  game_discount: item.gameDiscount,
+  game_final_price: item.gameFinalPrice,
+  rating: item.rating,
+  genres: item.genres,
+  header_image: item.headerImage || '',
+  release_date: '',
+  game_description: '',
+  positive: 0,
+  negative: 0,
+  is_window: false,
+  is_mac: false,
+  is_linux: false,
+  average_playtime_2weeks: 0,
+  average_playtime_forever: 0,
+  peak_ccu: 0,
+  like_count: 0,
+  created_at: '',
+  updated_at: '',
+  is_deleted: false,
+});
