@@ -34,6 +34,10 @@ public class GameDetailResponseDto {
     private List<String> categories;
     private List<String> languages;
 
+    private String headerImage;
+    private List<String> screenshots;
+    private List<String> movies;
+
     public GameDetailResponseDto(
             Long gameId, String gameName, LocalDate releaseDate,
             int gameInitialPrice, int gameDiscount, int gameFinalPrice,
@@ -42,7 +46,8 @@ public class GameDetailResponseDto {
             int averagePlaytime2weeks, int averagePlaytimeForever,
             int peakCcu, float rating, int likeCount,
             List<String> developers, List<String> publishers, List<String> genres,
-            List<String> tags, List<String> categories, List<String> languages
+            List<String> tags, List<String> categories, List<String> languages,
+            String headerImage, List<String> screenshots, List<String> movies
     ) {
         this.gameId = gameId;
         this.gameName = gameName;
@@ -67,5 +72,8 @@ public class GameDetailResponseDto {
         this.tags = tags;
         this.categories = categories;
         this.languages = languages;
+        this.headerImage = headerImage;
+        this.screenshots = screenshots;
+        this.movies = movies;
     }
 }

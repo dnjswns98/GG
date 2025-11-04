@@ -91,7 +91,8 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                         game.averagePlaytimeForever.as("averagePlaytimeForever"),
                         game.peakCcu.as("peakCcu"),
                         avgRating().as("rating"),
-                        game.likeCount.as("likeCount")
+                        game.likeCount.as("likeCount"),
+                        game.headerImage.as("headerImage")
                 ))
                 .from(game)
                 .where(game.id.eq(gameId))
