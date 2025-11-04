@@ -3,9 +3,11 @@ package com.gg.application.user.service;
 import com.gg.application.review.repository.ReviewHelpfulRepository;
 import com.gg.application.review.repository.ReviewRepository;
 import com.gg.application.user.dto.response.UserSummaryResponseDto;
+import com.gg.application.user.dto.response.UserTagFilterResponseDto;
 import com.gg.application.user.entity.User;
 import com.gg.application.user.repository.OwnedGameRepository;
 import com.gg.application.user.repository.UserRepository;
+import com.gg.config.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
@@ -149,5 +151,19 @@ public class UserService {
                 .totalHelpfulCount(totalHelpful)
                 .ownedGenreRatio(ratios)
                 .build();
+    }
+
+    @Transactional(readOnly = true)
+    public UserTagFilterResponseDto getUserTagFilter(CustomUserDetails user) {
+        if (user == null) {
+            return new UserTagFilterResponseDto(true);
+        }
+        Boolean enabled = userRepository.findTagFilterEnabledByUserId(user.getUserId()).orElse(true);
+        return UserTagFilterResponseDto.builder().enabled(enabled).build();
+    }
+
+    public UserTagFilterResponseDto updateUserTagFilter(CustomUserDetails user, boolean enabled) {
+        userRepository.updateTagFilterEnabledByUserId(user.getUserId(), enabled);
+        return UserTagFilterResponseDto.builder().enabled(enabled).build();
     }
 }

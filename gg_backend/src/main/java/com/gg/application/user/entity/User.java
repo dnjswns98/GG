@@ -45,6 +45,9 @@ public class User {
     @Column(name = "is_deleted", nullable = false, columnDefinition = "boolean default false")
     private boolean isDeleted;
 
+    @Column(name = "tag_filter_enabled", nullable = false, columnDefinition = "boolean default true")
+    private boolean tagFilterEnabled;
+
     @Builder
     public User(Long steamId, String userName) {
         this.steamId = steamId;

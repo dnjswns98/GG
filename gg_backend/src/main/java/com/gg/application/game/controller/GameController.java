@@ -6,11 +6,13 @@ import com.gg.application.game.dto.response.GameListResponseDto;
 import com.gg.application.game.dto.response.GameMediaResponseDto;
 import com.gg.application.game.dto.response.PageResponse;
 import com.gg.application.game.service.GameService;
+import com.gg.config.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -29,15 +31,16 @@ public class GameController {
     @GetMapping
     @Operation(summary = "게임 목록", description = "게임 목록 조회(필터, 정렬, 검색)")
     public ResponseEntity<PageResponse<GameListResponseDto>> getGames(
-            @ModelAttribute GameListRequestDto req,
+            @ParameterObject  GameListRequestDto req,
             @Parameter(description = "페이지(0-base)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") int size,
             @Parameter(description = "정렬 키(rating|price|releaseDate|discount|like|averagePlaytime2weeks|averagePlaytimeForever)")
             @RequestParam(defaultValue = "averagePlaytime2weeks") String sort,
             @Parameter(description = "정렬 방향(asc|desc)")
-            @RequestParam(defaultValue = "desc") String order
+            @RequestParam(defaultValue = "desc") String order,
+            @AuthenticationPrincipal CustomUserDetails user
     ) {
-        PageResponse<GameListResponseDto> body = gameService.getGames(req, page, size, sort, order);
+        PageResponse<GameListResponseDto> body = gameService.getGames(req, page, size, sort, order, user);
         return ResponseEntity.ok(body);
     }
 
