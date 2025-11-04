@@ -8,6 +8,7 @@ import com.gg.application.game.dto.response.PageResponse;
 import com.gg.application.game.entity.AttributeType;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.game.repository.MediaRepository;
+import com.gg.application.user.repository.UserRepository;
 import com.gg.common.exception.NotFoundException;
 import com.gg.config.security.CustomUserDetails;
 import com.querydsl.core.Tuple;
@@ -34,13 +35,18 @@ public class GameService {
 
     private final GameRepository gameRepository;
     private final MediaRepository mediaRepository;
+    private final UserRepository userRepository;
     private final SortResolver sortResolver = new SortResolver();
 
     // 비로그인(guest) ⇒ 필터 적용(true)
     // 로그인 ⇒ users.tag_filter_enabled == true ⇒ 필터 적용(true)
     private boolean shouldApplyTagFilter(@Nullable CustomUserDetails user) {
         if (user == null) return true; // 비로그인
-        return Boolean.TRUE.equals(user.isTagFilterEnabled());
+
+        // 로그인 → DB에서 tag_filter_enabled 조회
+        Boolean enabled = userRepository.findTagFilterEnabledByUserId(user.getUserId());
+        // DB 값이 true이면 필터 적용, null 또는 false면 미적용
+        return Boolean.TRUE.equals(enabled);
     }
 
     public GameDetailResponseDto getGameDetail(long gameId) {

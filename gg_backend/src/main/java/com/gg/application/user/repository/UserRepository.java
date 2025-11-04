@@ -9,4 +9,6 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findBySteamId(Long steamId);
 
     Optional<User> findBySteamIdAndIsDeletedFalse(Long steamId);
+
+    Boolean findTagFilterEnabledByUserId(Integer userId);
 }
