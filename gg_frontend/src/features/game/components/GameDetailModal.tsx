@@ -251,22 +251,24 @@ const GameDetailModal = () => {
                     {game.genres?.join(", ")}
                   </p>
                 </div>
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    toggleWishlist();
-                  }}
-                  disabled={wishlistButtonDisabled}
-                  className="absolute top-4 right-4 p-2 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-60"
-                  aria-label={
-                    wishlisted ? "위시리스트에서 제거" : "위시리스트에 추가"
-                  }
-                >
-                  <Heart
-                    className="w-6 h-6"
-                    fill={wishlisted ? "currentColor" : "none"}
-                  />
-                </button>
+                {isLoggedIn && (
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      toggleWishlist();
+                    }}
+                    disabled={wishlistButtonDisabled}
+                    className="absolute top-4 right-4 p-2 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-60"
+                    aria-label={
+                      wishlisted ? "위시리스트에서 제거" : "위시리스트에 추가"
+                    }
+                  >
+                    <Heart
+                      className="w-6 h-6"
+                      fill={wishlisted ? "currentColor" : "none"}
+                    />
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

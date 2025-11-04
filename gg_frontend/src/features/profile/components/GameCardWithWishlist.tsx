@@ -50,12 +50,15 @@ const GameCardWithWishlist = ({ game, initialWishlisted, onWishlistChange, isOwn
   );
 
   const wishlistConfig = useMemo(
-    () => ({
-      isWishlisted: wishlisted,
-      onToggle: handleToggle,
-      loading,
-    }),
-    [wishlisted, handleToggle, loading],
+    () =>
+      isLoggedIn
+        ? {
+            isWishlisted: wishlisted,
+            onToggle: handleToggle,
+            loading,
+          }
+        : undefined,
+    [isLoggedIn, wishlisted, handleToggle, loading],
   );
 
   return <GameCard game={game} wishlist={wishlistConfig} isOwned={isOwned} showOwnedInsteadOfPrice={showOwnedInsteadOfPrice} openInModal={openInModal} />;

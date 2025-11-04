@@ -59,7 +59,7 @@ const Search = () => {
     placeholderData: keepPreviousData,
   });
 
-  const games = getSafeList(data).map(gameListItemToGame);
+  const games = getSafeList<GameListItem>(data).map(gameListItemToGame);
   const totalPages = data?.totalPages ?? 0;
   const currentPage = data?.page ?? page;
   const hasNext = data?.hasNext ?? false;

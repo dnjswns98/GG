@@ -16,4 +16,6 @@ public interface ReviewRepository extends JpaRepository<Review, Integer>, Review
     Optional<Review> findByUser_UserIdAndGame_Id(Integer userId, Long gameId);
 
     Page<Review> findByUser_UserId(Integer userId, Pageable pageable);
+
+    Long countByUser_UserId(Integer userId);
 }

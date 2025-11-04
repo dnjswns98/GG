@@ -1,7 +1,10 @@
 package com.gg.application.user.service;
 
-import com.gg.application.auth.repository.AuthRepository;
+import com.gg.application.review.repository.ReviewHelpfulRepository;
+import com.gg.application.review.repository.ReviewRepository;
+import com.gg.application.user.dto.response.UserSummaryResponseDto;
 import com.gg.application.user.entity.User;
+import com.gg.application.user.repository.OwnedGameRepository;
 import com.gg.application.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.json.simple.JSONArray;
@@ -17,6 +20,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -25,7 +29,9 @@ import java.util.Optional;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final AuthRepository authRepository;
+    private final ReviewRepository reviewRepository;
+    private final ReviewHelpfulRepository reviewHelpfulRepository;
+    private final OwnedGameRepository ownedGameRepository;
 
     @Value("${steam.api.key}")
     private String steamApiKey;
@@ -111,5 +117,37 @@ public class UserService {
         }
 
         user.softDelete();
+    }
+
+    @Transactional(readOnly = true)
+    public UserSummaryResponseDto getSummary(Integer userId) {
+        long reviewCount = reviewRepository.countByUser_UserId(userId);
+        long totalHelpful = reviewHelpfulRepository.countAllHelpfulReceivedByUser(userId);
+        System.out.println(reviewCount);
+        System.out.println(totalHelpful);
+
+        // 보유 장르 비율
+        List<Object[]> genreRows = ownedGameRepository.findOwnedGenreCounts(userId);
+        long total = genreRows.stream()
+                .mapToLong(r -> ((Number) r[1]).longValue())
+                .sum();
+
+        List<UserSummaryResponseDto.GenreRatio> ratios = genreRows.stream()
+                .map(r -> {
+                    String genre = (String) r[0];
+                    long cnt = ((Number) r[1]).longValue();
+                    double ratio = (total == 0) ? 0.0 : Math.round((cnt * 1000.0 / total)) / 10.0;
+                    return UserSummaryResponseDto.GenreRatio.builder()
+                            .genre(genre)
+                            .ratio(ratio)
+                            .build();
+                })
+                .toList();
+
+        return UserSummaryResponseDto.builder()
+                .reviewCount(reviewCount)
+                .totalHelpfulCount(totalHelpful)
+                .ownedGenreRatio(ratios)
+                .build();
     }
 }
