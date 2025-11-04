@@ -145,6 +145,14 @@ export interface GameListItem {
 
 export type GameListResponse = PageResponse<GameListItem>;
 
+export interface PaginatedGames {
+  title: string;
+  page: number;
+  size: number;
+  total: number;
+  items: GameListItem[];
+}
+
 // Chatbot types
 export interface SourceGame {
   game_id: string;
