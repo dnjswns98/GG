@@ -56,6 +56,9 @@ public class GameService {
         List<Tuple> attrs = gameRepository.findAttributes(gameId);
         Map<String, List<String>> byType = groupByType(attrs);
 
+        List<String> screenshots = mediaRepository.findScreenshotsById(gameId).orElse(null);
+        List<String> movies = mediaRepository.findMoviesById(gameId).orElse(null);
+
         // DTO 새로 생성 (모든 필드 + attributes 채워서)
         return new GameDetailResponseDto(
                 dto.getGameId(), dto.getGameName(), dto.getReleaseDate(),
@@ -69,7 +72,9 @@ public class GameService {
                 byType.getOrDefault("genre", List.of()),
                 byType.getOrDefault("tag", List.of()),
                 byType.getOrDefault("category", List.of()),
-                byType.getOrDefault("language", List.of())
+                byType.getOrDefault("language", List.of()),
+                dto.getHeaderImage(),
+                screenshots, movies
         );
     }
 
