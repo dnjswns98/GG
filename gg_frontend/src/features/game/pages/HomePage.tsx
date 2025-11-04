@@ -32,9 +32,8 @@ const Home = () => {
     isPending: isPopularPending,
     isFetching: isPopularFetching,
   } = useQuery({
-    queryKey: ['games', 'home', 'popular', searchParams.toString()],
-    queryFn: () => gameApi.getGames({ size: 8, sort: 'averagePlaytime2weeks', order: 'desc', ...filters }),
-    placeholderData: keepPreviousData,
+    queryKey: ['games', 'home', 'popular'],
+    queryFn: () => recommendationApi.getPopularGames(),
   });
 
   const {
