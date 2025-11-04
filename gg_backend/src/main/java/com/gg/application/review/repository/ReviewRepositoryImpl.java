@@ -24,8 +24,7 @@ import java.util.List;
 @Repository
 @RequiredArgsConstructor
 public class ReviewRepositoryImpl implements ReviewRepositoryCustom {
-
-    // JPAQueryFactory는 QueryDSL에서 JPQL을 타입 세이프하게 작성하기 위한 핵심 컴포넌트
+    
     private final JPAQueryFactory queryFactory;
 
     @Override
