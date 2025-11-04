@@ -1,5 +1,6 @@
 import { api } from '@/shared/api/client';
-import type { ReviewListItem, ReviewRequest, MyReviewResponse } from '@/features/profile/types';
+import type { ReviewListItem, ReviewRequest, MyReviewResponse, MyReviewListItem, MyLikedReviewItem } from '@/features/profile/types';
+import type { PageResponse } from '@/shared/types';
 
 export interface GetReviewsParams {
   page?: number;
@@ -49,5 +50,19 @@ export const reviewApi = {
 
   removeHelpful: async (reviewId: number): Promise<void> => {
     await api.delete(`/api/review/help/${reviewId}`);
+  },
+
+  getMyReviews: async (page: number = 0, size: number = 20): Promise<PageResponse<MyReviewListItem>> => {
+    const response = await api.get<PageResponse<MyReviewListItem>>('/api/review/me', {
+      params: { page, size }
+    });
+    return response.data;
+  },
+
+  getMyHelpfulReviews: async (page: number = 0, size: number = 20): Promise<PageResponse<MyLikedReviewItem>> => {
+    const response = await api.get<PageResponse<MyLikedReviewItem>>('/api/review/help/me', {
+      params: { page, size }
+    });
+    return response.data;
   },
 };

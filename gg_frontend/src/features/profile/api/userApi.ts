@@ -3,7 +3,7 @@ import type { WishlistGameItem, LibraryGameItem } from '@/features/profile/types
 
 export const userApi = {
   getWishlist: async (): Promise<WishlistGameItem[]> => {
-    const response = await api.get<WishlistGameItem[]>('/wishlist/me');
+    const response = await api.get<WishlistGameItem[]>('/api/wishlist/me');
     return response.data;
   },
   getLibrary: async (): Promise<LibraryGameItem[]> => {
@@ -14,10 +14,10 @@ export const userApi = {
     await api.post('/api/library/me');
   },
   addToWishlist: async (gameId: number): Promise<void> => {
-    await api.post('/wishlist/me', null, { params: { gameId } });
+    await api.post('/api/wishlist/me', null, { params: { gameId } });
   },
   removeFromWishlist: async (gameId: number): Promise<void> => {
-    await api.delete(`/wishlist/me/${gameId}`);
+    await api.delete(`/api/wishlist/me/${gameId}`);
   },
   deleteAccount: async (): Promise<void> => {
     await api.delete('/api/user/');
