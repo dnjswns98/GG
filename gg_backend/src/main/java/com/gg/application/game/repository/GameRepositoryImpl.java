@@ -250,7 +250,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 .exists();
     }
 
-    private BooleanExpression existsAttributeIn(AttributeType type, List<String> attributeNames) {
+    private BooleanExpression existsAttributeNamesIn(AttributeType type, List<String> attributeNames) {
         if (attributeNames == null || attributeNames.isEmpty()) return null;
 
         return JPAExpressions
@@ -308,8 +308,8 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         return queryFactory
                 .select(game.id)
                 .from(game)
-                .where(existsAttributeIn(AttributeType.genre, genres))
-                .where((existsAttributeIn(AttributeType.tag, tags)))
+                .where(existsAttributeNamesIn(AttributeType.genre, genres))
+                .where((existsAttributeNamesIn(AttributeType.tag, tags)))
                 .distinct()
                 .fetch();
     }
