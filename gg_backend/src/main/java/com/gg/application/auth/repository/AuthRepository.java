@@ -35,6 +35,7 @@ public interface AuthRepository extends JpaRepository<User, Integer> {
         Integer getUserId();
         Long getSteamId();
         String getUserName();
+        boolean getTagFilterEnabled();
     }
 
     interface ReissueProjection {

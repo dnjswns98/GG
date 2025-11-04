@@ -14,19 +14,21 @@ public class CustomUserDetails implements UserDetails {
     private final Integer userId;
     private final Long steamId;
     private final String userName;
+    private final boolean tagFilterEnabled;
 
-    public CustomUserDetails(Integer userId, Long steamId, String userName) {
+    public CustomUserDetails(Integer userId, Long steamId, String userName, boolean tagFilterEnabled) {
         this.userId = userId;
         this.steamId = steamId;
         this.userName = userName;
+        this.tagFilterEnabled = tagFilterEnabled;
     }
 
     public static CustomUserDetails fromLoginProjection(LoginProjection p) {
-        return new CustomUserDetails(p.getUserId(), p.getSteamId(), p.getUserName());
+        return new CustomUserDetails(p.getUserId(), p.getSteamId(), p.getUserName(), Boolean.TRUE.equals(p.getTagFilterEnabled()));
     }
 
-    public static CustomUserDetails fromJwtClaims(Integer userId, Long steamId, String userName) {
-        return new CustomUserDetails(userId, steamId, userName);
+    public static CustomUserDetails fromJwtClaims(Integer userId, Long steamId, String userName, Boolean tagFilterEnabled) {
+        return new CustomUserDetails(userId, steamId, userName, Boolean.TRUE.equals(tagFilterEnabled));
     }
 
     @Override
