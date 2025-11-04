@@ -45,11 +45,8 @@ public class ReviewRepositoryImpl implements ReviewRepositoryCustom {
             if (req.getMinPlaytime() != null) where.and(r.playtime.goe(req.getMinPlaytime()));
         }
 
-        // 2) 기준 날짜: updatedAt 있으면 updatedAt, 없으면 createdAt
-        DateTimeExpression<LocalDateTime> effectiveCreatedAt =
-                new CaseBuilder()
-                        .when(r.updatedAt.isNotNull()).then(r.updatedAt)
-                        .otherwise(r.createdAt);
+        // 2) 기준 날짜: updatedAt
+        DateTimeExpression<LocalDateTime> effectiveCreatedAt = r.updatedAt;
 
         // 기간 필터
         if (req != null) {
@@ -76,7 +73,7 @@ public class ReviewRepositoryImpl implements ReviewRepositoryCustom {
         OrderSpecifier<?> primary = switch (sortKey) {
             case "rating"    -> asc ? r.rating.asc()           : r.rating.desc();
             case "playtime"  -> asc ? r.playtime.asc()         : r.playtime.desc();
-            case "createdAt" -> asc ? effectiveCreatedAt.asc() : effectiveCreatedAt.desc();
+            case "updatedAt" -> asc ? effectiveCreatedAt.asc() : effectiveCreatedAt.desc();
             default          -> asc ? helpfulCountExpr.asc()   : helpfulCountExpr.desc();
         };
 
