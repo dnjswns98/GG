@@ -19,7 +19,7 @@ import { useAuth } from '@/shared/contexts/AuthContext';
 const gameListItemToGame = (item: GameListItem): Game => ({
   game_id: item.gameId,
   game_name: item.gameName,
-  header_image: item.headerImage,
+  header_image: item.headerImage ?? '',
   game_initial_price: item.gameInitialPrice,
   game_discount: item.gameDiscount,
   game_final_price: item.gameFinalPrice,
@@ -83,10 +83,10 @@ const Home = () => {
     enabled: isLoggedIn && !!user?.user_id,
   });
 
-  
-  const popularGames = getSafeList(popularData).map(gameListItemToGame);
-  const newGames = getSafeList(newReleasesData).map(gameListItemToGame);
-  const recommendedGames = getSafeList(recommendedData).map(gameListItemToGame);
+
+  const popularGames = getSafeList<GameListItem>(popularData).map(gameListItemToGame);
+  const newGames = getSafeList<GameListItem>(newReleasesData).map(gameListItemToGame);
+  const recommendedGames = getSafeList<GameListItem>(recommendedData).map(gameListItemToGame);
 
   const loadingPopular = !popularData && isPopularPending;
   const loadingNew = !newReleasesData && isNewPending;
