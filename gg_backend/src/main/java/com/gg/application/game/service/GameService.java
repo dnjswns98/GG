@@ -44,9 +44,9 @@ public class GameService {
         if (user == null) return true; // 비로그인
 
         // 로그인 → DB에서 tag_filter_enabled 조회
-        Boolean enabled = userRepository.findTagFilterEnabledByUserId(user.getUserId());
+        Boolean enabled = userRepository.findTagFilterEnabledByUserId(user.getUserId()).orElse(true);
         // DB 값이 true이면 필터 적용, null 또는 false면 미적용
-        return Boolean.TRUE.equals(enabled);
+        return enabled;
     }
 
     public GameDetailResponseDto getGameDetail(long gameId) {

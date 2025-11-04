@@ -10,10 +10,12 @@ import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface GameRepositoryCustom {
     NumberExpression<Float> avgRating();
     Optional<GameDetailResponseDto> findGameBase(long gameId);
     List<Tuple> findAttributes(long gameId);
     Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter);
+    Set<Long> findAllowedAppIdsExcludingThreeTags(Set<Long> appIds, boolean applyFilter);
 }

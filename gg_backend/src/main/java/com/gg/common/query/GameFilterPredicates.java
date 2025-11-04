@@ -24,7 +24,7 @@ public class GameFilterPredicates {
                                 .and(gameAttribute.attribute.id.in(128661, 128634, 128708))
                 )
                 .groupBy(gameAttribute.game.id) // ★ 게임 단위로 그룹핑
-                .having(gameAttribute.attribute.id.countDistinct().eq(3L)) // ★ Long 비교
+                .having(gameAttribute.attribute.id.countDistinct().eq(2L)) // ★ Long 비교
                 .notExists(); // 세 태그 모두 가진 경우가 존재하지 않아야 함 → 제외
     }
 }

@@ -56,6 +56,22 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     }
 
     @Override
+    public Set<Long> findAllowedAppIdsExcludingThreeTags(Set<Long> appIds, boolean applyFilter) {
+        if (appIds == null || appIds.isEmpty()) return Set.of();
+
+        return queryFactory
+                .select(game.id)
+                .from(game)
+                .where(
+                        game.id.in(appIds)
+                                .and(gameFilterPredicates.excludeGamesHavingAllThreeTags(applyFilter)) // applyFilter=false면 null → 무시됨
+                )
+                .fetch()
+                .stream()
+                .collect(Collectors.toSet());
+    }
+
+    @Override
     public Optional<GameDetailResponseDto> findGameBase(long gameId) {
         GameDetailResponseDto dto = queryFactory
                 .select(Projections.fields(GameDetailResponseDto.class,
