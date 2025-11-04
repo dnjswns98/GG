@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     # 로컬 LLM 서버 설정
     llm_endpoint: AnyHttpUrl = Field(..., env="LLM_ENDPOINT")
-    llm_model_name: str = Field(default="Qwen3-8B-Q4_K_M.gguf", env="LLM_MODEL_NAME")
+    llm_model_name: str = Field(default="gemma3-4b-it.gguf", env="LLM_MODEL_NAME")
     llm_temperature: float = Field(default=0.7, env="LLM_TEMPERATURE")
 
     # 로컬 임베딩 모델 설정
@@ -23,7 +23,8 @@ class Settings(BaseSettings):
 
     # RAG 설정
     retriever_k: int = Field(..., env="RETRIEVER_K")
-    hybrid_search_alpha: float = Field(..., env="HYBRID_SEARCH_ALPHA")
+    rrf_k: int = Field(default=60, ge=1, description="RRF parameter k")
+
 
     # LangSmith 설정 (선택사항)
     langchain_tracing_v2: bool = Field(..., env="LANGCHAIN_TRACING_V2")

@@ -106,62 +106,50 @@ class GameRecommendationRAG:
             logger.error(f"Vector search failed: {e}")
             return []
 
+
     def hybrid_search(self, query: str, limit: int = 5) -> List[Dict[str, Any]]:
-        """Hybrid Search (BM25 + Vector Search)"""
-        alpha = settings.hybrid_search_alpha
+        """RRF를 사용한 Hybrid Search"""
+        k = settings.rrf_k
 
         # BM25 검색
         bm25_results = self.search_bm25(query, limit=limit * 2)
-        bm25_scores = {
-            r.get("game_id"): r.get("score", 0) * alpha 
-            for r in bm25_results
-        }
 
         # Vector 검색
         vector_docs = self.search_vector(query, limit=limit * 2)
-        vector_scores = {}
-        vector_data = {}
 
-        for idx, doc in enumerate(vector_docs):
+        # RRF 점수 계산
+        rrf_scores = {}
+
+        # BM25 결과의 순위 점수
+        for rank, result in enumerate(bm25_results, 1):
+            game_id = result.get("game_id")
+            if game_id:
+                rrf_scores[game_id] = rrf_scores.get(game_id, 0) + 1 / (k + rank)
+
+        # Vector 결과의 순위 점수
+        for rank, doc in enumerate(vector_docs, 1):
             game_id = doc.metadata.get("game_id")
             if game_id:
-                # Vector search score (normalized by rank)
-                score = (1.0 - (idx / len(vector_docs))) * (1 - alpha)
-                vector_scores[game_id] = score
-                vector_data[game_id] = doc
+                rrf_scores[game_id] = rrf_scores.get(game_id, 0) + 1 / (k + rank)
 
-        # 스코어 결합
-        all_game_ids = set(bm25_scores.keys()) | set(vector_scores.keys())
-        combined_scores = {}
-
-        for game_id in all_game_ids:
-            combined_scores[game_id] = (
-                bm25_scores.get(game_id, 0) + 
-                vector_scores.get(game_id, 0)
-            )
-
-        # 정렬 및 상위 결과 반환
-        sorted_game_ids = sorted(
-            combined_scores.items(), 
-            key=lambda x: x[1], 
-            reverse=True
-        )[:limit]
+        # 정렬 및 반환
+        sorted_game_ids = sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True)[:limit]
 
         # 상세 정보 조회
         game_ids = [g[0] for g in sorted_game_ids]
         results = list(self.collection.find({"game_id": {"$in": game_ids}}))
 
-        # 스코어 순서대로 정렬
+        # 순서 정렬
         results_sorted = []
         for game_id in game_ids:
             for result in results:
                 if result.get("game_id") == game_id:
-                    result["search_score"] = combined_scores[game_id]
+                    result["search_score"] = rrf_scores[game_id]
                     results_sorted.append(result)
                     break
 
-        logger.info(f"Hybrid search found {len(results_sorted)} results")
         return results_sorted
+
 
     def format_context(self, games: List[Dict[str, Any]]) -> str:
         """검색 결과를 컨텍스트 텍스트로 변환"""
