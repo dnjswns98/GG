@@ -202,7 +202,7 @@ export interface AkinatorQuestionResponse {
   isLastStep: boolean;
   questions: AkinatorQuestion | null;
   answer: AkinatorAnswer[] | null;
-  results: AkinatorResult[] | null;
+  result: AkinatorResult | null;
 }
 
 
