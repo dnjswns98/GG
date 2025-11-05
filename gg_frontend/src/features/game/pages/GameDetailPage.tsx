@@ -78,17 +78,13 @@ const GameDetail = () => {
       try {
         const numericId = parseInt(id, 10);
 
-        // 게임 상세 정보와 미디어 정보를 동시에 호출
-        const [gameData, mediaData] = await Promise.all([
-          gameApi.getGameDetail(numericId),
-          gameApi.getGameMedia(numericId),
-        ]);
+        // 게임 상세 정보 호출
+        const gameData = await gameApi.getGameDetail(numericId);
 
-        // 두 응답을 병합하여 Game 객체 생성
+        // Game 객체 생성
         const convertedGame = convertToGameType(gameData);
-        // mediaData가 null일 수 있음 (401 에러 등)
-        convertedGame.header_image = mediaData?.headerImage || '';
-        convertedGame.screenshots = mediaData?.screenshots || [];
+        convertedGame.header_image = gameData.headerImage || '';
+        convertedGame.screenshots = gameData.screenshots || [];
         setGame(convertedGame);
         setActiveScreenshot(0);
 
@@ -97,7 +93,7 @@ const GameDetail = () => {
         const similarGameIds = similarResponse.items;
 
         if (similarGameIds && similarGameIds.length > 0) {
-          // 2. 각 ID에 대해 상세 정보와 미디어 정보를 병렬로 가져오기
+          // 2. 각 ID에 대해 상세 정보를 병렬로 가져오기
           const similarGamesPromises = similarGameIds.map(async (simId) => {
             try {
               // simId가 객체일 경우를 대비하여 숫자로 변환
@@ -106,15 +102,12 @@ const GameDetail = () => {
                 : Number(simId);
 
               // 메인 게임을 가져올 때와 동일한 로직 사용
-              const [simGameData, simMediaData] = await Promise.all([
-                gameApi.getGameDetail(gameId),
-                gameApi.getGameMedia(gameId),
-              ]);
+              const simGameData = await gameApi.getGameDetail(gameId);
 
               // 3. 데이터 변환 및 병합
               const simConvertedGame = convertToGameType(simGameData);
-              simConvertedGame.header_image = simMediaData?.headerImage || '';
-              
+              simConvertedGame.header_image = simGameData.headerImage || '';
+
               // GameCardWithWishlist는 header_image만 필요합니다.
               return simConvertedGame;
 

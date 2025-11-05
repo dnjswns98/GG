@@ -54,6 +54,9 @@ export interface GameDetailResponse {
   tags: string[];
   categories: string[];
   languages: string[];
+  headerImage: string;
+  screenshots: string[];
+  movies: string[];
 }
 
 export interface GameMediaResponse {
@@ -199,7 +202,7 @@ export interface AkinatorQuestionResponse {
   isLastStep: boolean;
   questions: AkinatorQuestion | null;
   answer: AkinatorAnswer[] | null;
-  results: AkinatorResult[] | null;
+  result: AkinatorResult | null;
 }
 
 

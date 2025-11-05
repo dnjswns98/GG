@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
 from typing import List
-from app.services.ranker import recommend_for_user, similar_items
+from app.services.ranker import recommend_for_user, similar_items, _generate_explanation
 from app.models.response import RecommendResponse, SimilarResponse, PopularResponse
 from app.services.popular import popular_items
 from app.services.game_detail import fetch_game_details
@@ -40,6 +40,17 @@ def recommend(
 
         paged_ids, total = _paginate(ids, page, size)
         items = fetch_game_details(paged_ids)
+        
+        # 추천 이유 설명 추가
+        score_details = data.get("score_details", {})
+        recent_games = data.get("recent_games", [])
+        for item in items:
+            if item.gameId in score_details:
+                item.explanation = _generate_explanation(
+                    score_details[item.gameId], 
+                    recent_games
+                )
+        
         return {
             "title": title,
             "page": page,

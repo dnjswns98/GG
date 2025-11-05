@@ -19,6 +19,8 @@ public class UserSummaryResponseDto {
     @Builder
     public static class GenreRatio {
         private String genre;
-        private double ratio;
+        private double ratio;           // 보유 장르 비율
+        private Float totalPlaytime;    // 장르별 총 플레이타임(시간)
+        private Float recentPlaytime;
     }
 }

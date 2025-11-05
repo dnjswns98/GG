@@ -10,6 +10,7 @@ class GameDto(BaseModel):
     rating: Optional[float] = None
     headerImage: Optional[str] = None
     genres: List[str] = []
+    explanation: Optional[str] = None  # 추천 이유 설명
 
 class GameListResponse(BaseModel):
     title: str
