@@ -70,7 +70,7 @@ const Home = () => {
     queryKey: ['games', 'home', 'py-popular', searchParams.toString()],
 
     // queryFn 변경 (새로 만든 함수 사용)
-    queryFn: () => gameApi.getPopularGames(popularQueryParams),
+    queryFn: () => recommendationApi.getPopularGames(popularQueryParams),
 
     placeholderData: keepPreviousData,
   });
