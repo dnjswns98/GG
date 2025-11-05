@@ -123,9 +123,6 @@ const Home = () => {
 
   return (
     <div className="flex-1 min-w-0">
-      {isRefetching && (
-        <div className="text-sm text-muted-foreground mb-2">캐시를 불러왔습니다. 최신 데이터를 확인 중입니다...</div>
-      )}
       {isLoggedIn && (
         <Section title="추천 게임" seeMoreLink={`/recommend`}>
           {renderGameGrid(recommendedGames, loadingRecommended)}
