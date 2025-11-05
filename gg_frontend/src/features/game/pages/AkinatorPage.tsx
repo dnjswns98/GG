@@ -93,27 +93,22 @@ const Akinator = () => {
         <div className="bg-surface p-8 rounded-xl shadow-strong w-full max-w-2xl text-center">
           <h2 className="text-2xl font-semibold mb-6 text-primary">추천 결과</h2>
 
-          {questionData.results && questionData.results.length > 0 ? (
+          {questionData.result && questionData.result.gameName ? (
             <div>
-              <p className="text-lg mb-6">당신에게 이 게임들을 추천합니다!</p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                {questionData.results.map((result, index) => (
-                  <div
-                    key={index}
-                    className="bg-muted p-4 rounded-lg hover:bg-accent transition-colors"
-                  >
-                    {result.headerImage && (
-                      <img
-                        src={result.headerImage}
-                        alt={result.gameName}
-                        className="w-full h-40 object-cover rounded mb-3"
-                      />
-                    )}
-                    <h3 className="font-semibold text-lg text-primary">
-                      {result.gameName}
-                    </h3>
-                  </div>
-                ))}
+              <p className="text-lg mb-6">당신에게 이 게임을 추천합니다!</p>
+              <div className="flex justify-center mb-6">
+                <div className="bg-muted p-6 rounded-lg hover:bg-accent transition-colors max-w-md w-full">
+                  {questionData.result.headerImage && (
+                    <img
+                      src={questionData.result.headerImage}
+                      alt={questionData.result.gameName}
+                      className="w-full h-48 object-cover rounded mb-4"
+                    />
+                  )}
+                  <h3 className="font-semibold text-xl text-primary text-center">
+                    {questionData.result.gameName}
+                  </h3>
+                </div>
               </div>
             </div>
           ) : (

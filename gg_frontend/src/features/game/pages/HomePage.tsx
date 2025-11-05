@@ -54,15 +54,27 @@ const Home = () => {
     [searchParams],
   );
 
+// ▼▼▼ 1. '인기 게임' useQuery 수정 ▼▼▼
+  const popularQueryParams = {
+    page: 1,
+    size: 8,
+    ...filters,
+  };
+
   const {
     data: popularData,
     isPending: isPopularPending,
     isFetching: isPopularFetching,
   } = useQuery({
-    queryKey: ['games', 'home', 'popular', searchParams.toString()],
-    queryFn: () => gameApi.getGames({ size: 8, sort: 'averagePlaytime2weeks', order: 'desc', ...filters }),
+    // queryKey 변경 (고유하게)
+    queryKey: ['games', 'home', 'py-popular', searchParams.toString()],
+
+    // queryFn 변경 (새로 만든 함수 사용)
+    queryFn: () => recommendationApi.getPopularGames(popularQueryParams),
+
     placeholderData: keepPreviousData,
   });
+  // ▲▲▲ '인기 게임' 수정 완료 ▲▲▲
 
   const {
     data: newReleasesData,
@@ -111,9 +123,6 @@ const Home = () => {
 
   return (
     <div className="flex-1 min-w-0">
-      {isRefetching && (
-        <div className="text-sm text-muted-foreground mb-2">캐시를 불러왔습니다. 최신 데이터를 확인 중입니다...</div>
-      )}
       {isLoggedIn && (
         <Section title="추천 게임" seeMoreLink={`/recommend`}>
           {renderGameGrid(recommendedGames, loadingRecommended)}
