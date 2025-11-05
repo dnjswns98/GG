@@ -33,6 +33,7 @@ import static com.gg.application.game.entity.QGameAttribute.gameAttribute;
 import static com.gg.application.game.entity.QAttribute.attribute;
 import static com.gg.application.review.entity.QReview.review;
 
+
 @Repository
 @Transactional(readOnly=true)
 @RequiredArgsConstructor
@@ -249,6 +250,21 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 .exists();
     }
 
+    private BooleanExpression existsAttributeNamesIn(AttributeType type, List<String> attributeNames) {
+        if (attributeNames == null || attributeNames.isEmpty()) return null;
+
+        return JPAExpressions
+                .selectOne()
+                .from(gameAttribute)
+                .join(gameAttribute.attribute, attribute)
+                .where(
+                        gameAttribute.id.gameId.eq(game.id)
+                                .and(attribute.type.eq(type))
+                                .and(attribute.name.in(attributeNames))
+                )
+                .exists();
+    }
+
     private OrderSpecifier<?>[] resolveOrder(Sort sort) {
         if (sort == null || sort.isUnsorted()) {
             return new OrderSpecifier[] {
@@ -285,5 +301,16 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             case "averageplaytimeforever": return game.averagePlaytimeForever;
             default: return null;
         }
+    }
+
+    @Override
+    public List<Long> findGameIdsByGenresAndTags(List<String> genres, List<String> tags) {
+        return queryFactory
+                .select(game.id)
+                .from(game)
+                .where(existsAttributeNamesIn(AttributeType.genre, genres))
+                .where((existsAttributeNamesIn(AttributeType.tag, tags)))
+                .distinct()
+                .fetch();
     }
 }
