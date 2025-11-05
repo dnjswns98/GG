@@ -124,10 +124,11 @@ public class ReviewService {
         // 1) Impl 쿼리 호출 (myHelpful=false 상태로 들어옴)
         Page<ReviewListResponseDto> p = reviewRepository.searchGameReviews(gameId, req, sort, order, pageable);
 
+        String normalizedSort  = (sort  == null || sort.isBlank())  ? "helpful" : sort;
+        String normalizedOrder = (order == null || order.isBlank()) ? "desc" : order;
+
         // 2) 로그인 시에만 ‘내 도움’ 병합
         if (userId == null || p.isEmpty()) {
-            String normalizedSort  = (sort  == null || sort.isBlank())  ? "helpful" : sort;
-            String normalizedOrder = (order == null || order.isBlank()) ? "desc"    : order;
             return PageResponse.of(p, normalizedSort, normalizedOrder);
         }
 
@@ -155,15 +156,20 @@ public class ReviewService {
                 .toList();
 
         Page<ReviewListResponseDto> merged = new PageImpl<>(updated, pageable, p.getTotalElements());
-        String normalizedSort  = (sort  == null || sort.isBlank())  ? "helpful" : sort;
-        String normalizedOrder = (order == null || order.isBlank()) ? "desc"    : order;
 
         return PageResponse.of(merged, normalizedSort, normalizedOrder);
     }
 
     @Transactional(readOnly = true)
     public MyReviewResponseDto getMyReview(Long gameId, Integer userId) {
-        return reviewRepository.findByUser_UserIdAndGame_Id(userId, gameId)
+
+        boolean enabled = true;
+        if (userId == null) enabled = true;
+        else {
+            enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+        }
+
+        return reviewRepository.findMyReviewFiltered(userId, gameId, enabled)
                 .map(r -> {
                     Long helpfulCount = reviewHelpfulRepository.countByReview_Id(r.getId());
                     Boolean myHelpful = reviewHelpfulRepository.existsByReview_IdAndUser_UserId(r.getId(), userId);
@@ -185,8 +191,14 @@ public class ReviewService {
     public PageResponse<MyReviewListItemDto> getMyReviewList(Integer userId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
 
+        boolean enabled = true;
+        if (userId == null) enabled = true;
+        else {
+            enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+        }
+
         // 내 리뷰 목록
-        Page<Review> p = reviewRepository.findByUser_UserId(userId, pageable);
+        Page<Review> p = reviewRepository.findMyReviewsFiltered(userId, pageable,  enabled);
         List<Review> reviews = p.getContent();
 
         // helpfulCount 일괄 조회

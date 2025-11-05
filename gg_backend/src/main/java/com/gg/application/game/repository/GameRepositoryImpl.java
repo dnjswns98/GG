@@ -4,6 +4,7 @@ import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
 import com.gg.application.game.entity.AttributeType;
+import com.gg.common.query.GameFilterPredicates;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Order;
@@ -38,7 +39,7 @@ import static com.gg.application.review.entity.QReview.review;
 public class GameRepositoryImpl implements GameRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
-
+    private final GameFilterPredicates gameFilterPredicates;
 
     @Override
     public NumberExpression<Float> avgRating() {
@@ -52,6 +53,22 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 "cast(round(coalesce({0}, 0), 1) as float)",
                 avg
         );
+    }
+
+    @Override
+    public Set<Long> findAllowedAppIdsExcludingThreeTags(Set<Long> appIds, boolean applyFilter) {
+        if (appIds == null || appIds.isEmpty()) return Set.of();
+
+        return queryFactory
+                .select(game.id)
+                .from(game)
+                .where(
+                        game.id.in(appIds)
+                                .and(gameFilterPredicates.excludeGamesHavingAllThreeTags(applyFilter)) // applyFilter=false면 null → 무시됨
+                )
+                .fetch()
+                .stream()
+                .collect(Collectors.toSet());
     }
 
     @Override
@@ -74,7 +91,8 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                         game.averagePlaytimeForever.as("averagePlaytimeForever"),
                         game.peakCcu.as("peakCcu"),
                         avgRating().as("rating"),
-                        game.likeCount.as("likeCount")
+                        game.likeCount.as("likeCount"),
+                        game.headerImage.as("headerImage")
                 ))
                 .from(game)
                 .where(game.id.eq(gameId))
@@ -94,9 +112,11 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     }
 
     @Override
-    public Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable) {
+    public Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter) {
 
         BooleanBuilder where = new BooleanBuilder();
+
+        where.and(gameFilterPredicates.excludeGamesHavingAllThreeTags(applyFilter));
 
         // 1) 기본 where 구성
         if (req.getQ() != null && !req.getQ().isBlank()) {
@@ -119,6 +139,28 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         }
         if (req.getReleasedTo() != null) {
             where.and(game.releaseDate.loe(req.getReleasedTo()));
+        }
+
+        // os 필터 추가
+        if (req.getPlatforms() != null) {
+            BooleanBuilder os = new BooleanBuilder();
+            for (String p : req.getPlatforms()) {
+                if (p == null) continue;
+                switch (p.toLowerCase()) {
+                    case "windows" -> os.or(game.isWindow.isTrue());
+                    case "mac"     -> os.or(game.isMac.isTrue());
+                    case "linux"   -> os.or(game.isLinux.isTrue());
+                }
+            }
+            if (os.hasValue()) {
+                where.and(os);
+            }
+        }
+
+        // 언어 필터 추가
+        if (req.getLanguages() != null) {
+            List<String> normalized = normalizeLanguages(req.getLanguages());
+            where.and(existsLanguageIn(normalized));
         }
 
         // 2) 속성 필터(OR 매칭) — 서로 다른 축(genres/tags/categories)은 AND 결합
@@ -214,15 +256,32 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
     }
 
-    private BooleanExpression existsAttributeIn(AttributeType type, List<String> names) {
+    private BooleanExpression existsAttributeIn(AttributeType type, List<Integer> attributeIds) {
+        if (attributeIds == null || attributeIds.isEmpty()) return null;
+
         return JPAExpressions
                 .selectOne()
                 .from(gameAttribute)
                 .join(gameAttribute.attribute, attribute)
                 .where(
                         gameAttribute.id.gameId.eq(game.id)
-                                .and(attribute.type.stringValue().eq(type.name())) // 문자열 비교
-                                .and(attribute.name.in(names))
+                                .and(attribute.type.eq(type))
+                                .and(attribute.id.in(attributeIds))
+                )
+                .exists();
+    }
+
+    private BooleanExpression existsAttributeNamesIn(AttributeType type, List<String> attributeNames) {
+        if (attributeNames == null || attributeNames.isEmpty()) return null;
+
+        return JPAExpressions
+                .selectOne()
+                .from(gameAttribute)
+                .join(gameAttribute.attribute, attribute)
+                .where(
+                        gameAttribute.id.gameId.eq(game.id)
+                                .and(attribute.type.eq(type))
+                                .and(attribute.name.in(attributeNames))
                 )
                 .exists();
     }
@@ -264,4 +323,49 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             default: return null;
         }
     }
+
+    @Override
+    public List<Long> findGameIdsByGenresAndTags(List<String> genres, List<String> tags) {
+        return queryFactory
+                .select(game.id)
+                .from(game)
+                .where(existsAttributeNamesIn(AttributeType.genre, genres))
+                .where((existsAttributeNamesIn(AttributeType.tag, tags)))
+                .distinct()
+                .fetch();
+    }
+
+    private BooleanExpression existsLanguageIn(List<String> languageNames) {
+        if (languageNames == null || languageNames.isEmpty()) return null;
+
+        return JPAExpressions
+                .selectOne()
+                .from(gameAttribute)
+                .join(gameAttribute.attribute, attribute)
+                .where(
+                        gameAttribute.id.gameId.eq(game.id)
+                                .and(attribute.type.eq(AttributeType.language))
+                                .and(attribute.name.in(languageNames))
+                )
+                .exists();
+    }
+
+    private List<String> normalizeLanguages(List<String> langs) {
+        List<String> result = new ArrayList<>();
+        for (String lang : langs) {
+            if (lang == null) continue;
+            String lower = lang.toLowerCase();
+
+            switch (lower) {
+                case "en", "영어" -> result.add("영어");
+                case "ko", "한국어" -> result.add("한국어");
+                case "ja", "일본어" -> result.add("일본어");
+                case "zh-cn", "중국어 간체" -> result.add("중국어 간체");
+                case "zh-tw", "중국어 번체" -> result.add("중국어 번체");
+                default -> result.add(lang);
+            }
+        }
+        return result;
+    }
+
 }

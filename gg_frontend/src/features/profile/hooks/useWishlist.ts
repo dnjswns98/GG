@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { userApi } from '@/features/profile/api/userApi';
 import type { WishlistGameItem } from '@/features/profile/types';
+import { useAuth } from '@/shared/contexts/AuthContext';
 
 export const WISHLIST_QUERY_KEY = ['wishlist', 'me'] as const;
 
@@ -13,16 +14,21 @@ interface WishlistMutationPayload {
 
 export const useWishlist = () => {
   const queryClient = useQueryClient();
+  const { isLoggedIn } = useAuth();
 
   const wishlistQuery = useQuery({
     queryKey: WISHLIST_QUERY_KEY,
     queryFn: userApi.getWishlist,
     staleTime: 1000 * 60,
+    enabled: isLoggedIn,
   });
 
   const setWishlist = useCallback(
     (updater: (prev: WishlistGameItem[]) => WishlistGameItem[]) => {
-      queryClient.setQueryData<WishlistGameItem[]>(WISHLIST_QUERY_KEY, (old = []) => updater(old));
+      queryClient.setQueryData<WishlistGameItem[]>(WISHLIST_QUERY_KEY, (old) => {
+        const safeOld = Array.isArray(old) ? old : [];
+        return updater(safeOld);
+      });
     },
     [queryClient],
   );
@@ -32,18 +38,19 @@ export const useWishlist = () => {
     onMutate: async (payload: WishlistMutationPayload) => {
       await queryClient.cancelQueries({ queryKey: WISHLIST_QUERY_KEY });
       const previous = queryClient.getQueryData<WishlistGameItem[]>(WISHLIST_QUERY_KEY);
-      setWishlist((old) =>
-        old.some((item) => item.gameId === payload.gameId)
-          ? old
+      setWishlist((old) => {
+        const safeOld = Array.isArray(old) ? old : [];
+        return safeOld.some((item) => item.gameId === payload.gameId)
+          ? safeOld
           : [
-              ...old,
+              ...safeOld,
               {
                 gameId: payload.gameId,
                 gameName: payload.gameName ?? '',
                 headerImage: payload.headerImage ?? '',
               },
-            ],
-      );
+            ];
+      });
       return { previous };
     },
     onError: (_err, _payload, context) => {
@@ -61,7 +68,10 @@ export const useWishlist = () => {
     onMutate: async (payload: WishlistMutationPayload) => {
       await queryClient.cancelQueries({ queryKey: WISHLIST_QUERY_KEY });
       const previous = queryClient.getQueryData<WishlistGameItem[]>(WISHLIST_QUERY_KEY);
-      setWishlist((old) => old.filter((item) => item.gameId !== payload.gameId));
+      setWishlist((old) => {
+        const safeOld = Array.isArray(old) ? old : [];
+        return safeOld.filter((item) => item.gameId !== payload.gameId);
+      });
       return { previous };
     },
     onError: (_err, _payload, context) => {
@@ -86,8 +96,10 @@ export const useWishlist = () => {
   );
 
   const isWishlisted = useCallback(
-    (gameId: number) =>
-      Boolean(queryClient.getQueryData<WishlistGameItem[]>(WISHLIST_QUERY_KEY)?.some((item) => item.gameId === gameId)),
+    (gameId: number) => {
+      const data = queryClient.getQueryData<WishlistGameItem[]>(WISHLIST_QUERY_KEY);
+      return Array.isArray(data) ? Boolean(data.some((item) => item.gameId === gameId)) : false;
+    },
     [queryClient],
   );
 

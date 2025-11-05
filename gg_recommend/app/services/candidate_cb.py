@@ -52,7 +52,7 @@ def cb_search(profile_vec, topM: int = 200):
     else:
         # numpy array인 경우 그대로 사용
         sims = np.asarray(sims_result).ravel()
-
+    
     top_idx = np.argpartition(-sims, topM_eff)[:topM_eff]
     top_scores = sims[top_idx]
     return dict(zip(top_idx.tolist(), top_scores.tolist()))

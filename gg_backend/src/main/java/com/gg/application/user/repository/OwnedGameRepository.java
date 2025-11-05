@@ -58,4 +58,16 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameI
     int updateFromDto(@Param("dto") OwnedGameRequestDto dto);
 
     Optional<OwnedGame> findByUser_UserIdAndGame_Id(Integer userId, Long gameId);
+
+    @Query(value = """
+        select a.name as genre, count(*) as cnt
+        from owned_games og
+        join game_attributes ga on ga.game_id = og.game_id
+        join attributes a on a.attribute_id = ga.attribute_id
+        where og.user_id = :userId
+          and a.type = 'genre'
+        group by a.name
+    """, nativeQuery = true)
+    List<Object[]> findOwnedGenreCounts(@Param("userId") Integer userId);
+
 }

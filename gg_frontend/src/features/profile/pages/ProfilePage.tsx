@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { Game } from '@/features/game/types';
 import ProfileHeader from '@/features/profile/components/ProfileHeader';
 import Section from '@/shared/components/Section';
@@ -9,7 +10,14 @@ import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
 import { userApi } from '@/features/profile/api/userApi';
+import { reviewApi } from '@/features/profile/api/reviewApi';
 import { wishlistItemToGame, libraryItemToGame } from '@/features/profile/lib/userGameMappers';
+import MyReviewCard from '@/features/profile/components/MyReviewCard';
+import MyLikedReviewCard from '@/features/profile/components/MyLikedReviewCard';
+import type { MyReviewListItem, MyLikedReviewItem, UserSummary } from '@/features/profile/types';
+
+// 파이 차트 색상 배열
+const CHART_COLORS = ['#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#6366f1', '#14b8a6', '#f97316'];
 
 /**
  * 사용자 프로필 페이지 컴포넌트입니다.
@@ -21,6 +29,9 @@ const Profile = () => {
   const { isGameOwned } = useLibrary();
   const [wishlistGames, setWishlistGames] = useState<Game[]>([]);
   const [libraryGames, setLibraryGames] = useState<Game[]>([]);
+  const [myReviews, setMyReviews] = useState<MyReviewListItem[]>([]);
+  const [myLikedReviews, setMyLikedReviews] = useState<MyLikedReviewItem[]>([]);
+  const [userSummary, setUserSummary] = useState<UserSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSyncingLibrary, setIsSyncingLibrary] = useState(false);
@@ -61,13 +72,19 @@ const Profile = () => {
           return [];
         };
 
-        const [wishlistData, libraryData] = await Promise.all([
+        const [wishlistData, libraryData, reviewsData, likedReviewsData, summaryData] = await Promise.all([
           userApi.getWishlist(),
           fetchLibraryWithRetry(),
+          reviewApi.getMyReviews(0, 5),
+          reviewApi.getMyHelpfulReviews(0, 5),
+          userApi.getUserSummary(),
         ]);
 
         setWishlistGames(wishlistData.map(wishlistItemToGame));
         setLibraryGames(libraryData.map(libraryItemToGame));
+        setMyReviews(reviewsData.content || []);
+        setMyLikedReviews(likedReviewsData.content || []);
+        setUserSummary(summaryData);
       } catch (err) {
         console.error(err);
         setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
@@ -165,6 +182,7 @@ const Profile = () => {
         user={authUser}
         wishlistCount={wishlistGames.length}
         libraryCount={libraryGames.length}
+        userSummary={userSummary || undefined}
       />
       {isSyncingLibrary && (
         <p className="mt-4 text-sm text-muted-foreground">
@@ -172,6 +190,52 @@ const Profile = () => {
         </p>
       )}
       <div className="mt-12">
+        {userSummary && (
+          <Section title="활동 통계">
+            <div className="grid grid-cols-1 gap-6">
+              <div className="bg-surface p-6 rounded-lg border border-lines">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 rounded-lg bg-accent/10">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-semibold text-muted-foreground">선호 장르</h3>
+                </div>
+                {userSummary.ownedGenreRatio.length > 0 ? (
+                  <div className="mt-4">
+                    <ResponsiveContainer width="100%" height={300}>
+                      <PieChart>
+                        <Pie
+                          data={userSummary.ownedGenreRatio.slice(0, 8).map((item) => ({
+                            name: item.genre,
+                            value: item.ratio,
+                          }))}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          outerRadius={90}
+                          label={({ name, value }) => `${name} ${value}%`}
+                          labelLine={false}
+                        >
+                          {userSummary.ownedGenreRatio.slice(0, 8).map((_, index) => (
+                            <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(value) => `${value}%`} />
+                        <Legend />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm mt-2">장르 정보가 없습니다</p>
+                )}
+              </div>
+            </div>
+          </Section>
+        )}
+      <div className="mt-8">
         <Section title="위시리스트" seeMoreLink={wishlistGames.length > 10 ? undefined : `/profile/${profileUsername}/wishlist`}>
           {renderGameGrid(
             wishlistGames,
@@ -197,6 +261,33 @@ const Profile = () => {
             true,
           )}
         </Section>
+        <Section title="내가 쓴 리뷰">
+          {loading ? (
+            <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
+          ) : myReviews.length === 0 ? (
+            <EmptyState message="아직 작성한 리뷰가 없습니다." />
+          ) : (
+            <div className="space-y-3">
+              {myReviews.map((review) => (
+                <MyReviewCard key={review.reviewId} review={review} />
+              ))}
+            </div>
+          )}
+        </Section>
+        <Section title="도움돼요 누른 리뷰">
+          {loading ? (
+            <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
+          ) : myLikedReviews.length === 0 ? (
+            <EmptyState message="아직 도움돼요를 누른 리뷰가 없습니다." />
+          ) : (
+            <div className="space-y-3">
+              {myLikedReviews.map((review) => (
+                <MyLikedReviewCard key={review.reviewId} review={review} />
+              ))}
+            </div>
+          )}
+        </Section>
+      </div>
       </div>
     </div>
   );

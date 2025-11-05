@@ -2,6 +2,8 @@ package com.gg.application.review.repository;
 
 import com.gg.application.review.entity.ReviewHelpful;
 import com.gg.application.review.entity.ReviewHelpfulId;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -11,7 +13,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
-public interface ReviewHelpfulRepository extends JpaRepository<ReviewHelpful, ReviewHelpfulId> {
+public interface ReviewHelpfulRepository extends JpaRepository<ReviewHelpful, ReviewHelpfulId>, ReviewHelpfulRepositoryCustom {
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = """
@@ -50,4 +52,13 @@ public interface ReviewHelpfulRepository extends JpaRepository<ReviewHelpful, Re
         Integer getReviewId();
         long getCnt();
     }
+
+    Page<ReviewHelpful> findByUser_UserId(Integer userId, Pageable pageable);
+
+    @Query("""
+        select count(rh)
+        from ReviewHelpful rh
+        where rh.review.user.userId = :userId
+    """)
+    long countAllHelpfulReceivedByUser(@Param("userId") Integer userId);
 }

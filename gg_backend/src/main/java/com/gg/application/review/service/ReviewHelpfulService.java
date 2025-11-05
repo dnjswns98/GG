@@ -1,13 +1,21 @@
 package com.gg.application.review.service;
 
+import com.gg.application.game.dto.response.PageResponse;
+import com.gg.application.review.dto.response.MyLikedReviewResponseDto;
+import com.gg.application.review.entity.Review;
+import com.gg.application.review.entity.ReviewHelpful;
 import com.gg.application.review.entity.ReviewHelpfulId;
 import com.gg.application.review.repository.ReviewHelpfulRepository;
 import com.gg.application.review.repository.ReviewRepository;
+import com.gg.application.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -15,6 +23,7 @@ public class ReviewHelpfulService {
 
     private final ReviewHelpfulRepository reviewHelpfulRepository;
     private final ReviewRepository reviewRepository;
+    private final UserRepository userRepository;
 
     @Transactional
     public void addHelpful(Integer reviewId, Integer userId) {
@@ -38,5 +47,37 @@ public class ReviewHelpfulService {
         }
 
         reviewHelpfulRepository.deleteById(id);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<MyLikedReviewResponseDto> getMyHelpfulReviews(Integer userId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+
+        boolean enabled = true; // 기본 적용
+        if (userId != null) {
+            // users.tag_filter_enabled: true면 "필터 적용"
+            enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+        }
+
+        Page<ReviewHelpful> p = reviewHelpfulRepository.findMyHelpfulReviewsFiltered(userId, pageable, enabled);
+
+        List<MyLikedReviewResponseDto> content = p.getContent().stream()
+                .map(rh -> {
+                    Review review = rh.getReview();
+                    return MyLikedReviewResponseDto.builder()
+                            .reviewId(review.getId())
+                            .gameId(review.getGame().getId())
+                            .gameName(review.getGame().getGameName())
+                            .authorName(review.getUser().getUserName())
+                            .rating(review.getRating())
+                            .playtime(review.getPlaytime())
+                            .content(review.getContent())
+                            .createdAt(review.getCreatedAt())
+                            .build();
+                })
+                .toList();
+
+        Page<MyLikedReviewResponseDto> mapped = new PageImpl<>(content, pageable, p.getTotalElements());
+        return PageResponse.of(mapped, "id", "desc");
     }
 }

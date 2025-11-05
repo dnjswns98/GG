@@ -58,6 +58,12 @@ api.interceptors.response.use(
 
 // Chatbot API client (uses Vite proxy in development)
 export const chatApiClient = axios.create({
-    baseURL: 'http://3.38.180.144:8001',
+    baseURL: '',  // Empty string to use Vite proxy
     timeout: 30000, // 30 seconds for AI responses
 })
+
+// Sub API client for separate backend (e.g., popular games)
+export const recommendationApiClient = axios.create({
+  baseURL: import.meta.env.VITE_RECOMMEND_API_BASE_URL,
+  timeout: 15000,
+});

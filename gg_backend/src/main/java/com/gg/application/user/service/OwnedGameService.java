@@ -111,12 +111,17 @@ public class OwnedGameService {
                     .map(OwnedGameRequestDto::getGameId)
                     .collect(Collectors.toSet());
 
-            Map<Long, Game> gameMap = gameRepository.findAllById(appIds).stream()
+            Boolean enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+
+            Set<Long> allowedAppIds = gameRepository.findAllowedAppIdsExcludingThreeTags(appIds, enabled);
+            if (allowedAppIds.isEmpty()) return;
+
+            Map<Long, Game> gameMap = gameRepository.findAllById(allowedAppIds).stream()
                     .collect(Collectors.toMap(Game::getId, g -> g));
 
             // 3) 기존 owned_games 미리 조회 (존재 여부만)
             Set<Long> existingIds = ownedGameRepository
-                    .findByIdUserIdAndIdGameIdIn(userId, appIds).stream()
+                    .findByIdUserIdAndIdGameIdIn(userId, allowedAppIds).stream()
                     .map(og -> og.getId().getGameId())
                     .collect(Collectors.toSet());
 
@@ -143,11 +148,17 @@ public class OwnedGameService {
 
         // games 존재하는 appId만 허용
         var appIds = list.stream().map(OwnedGameRequestDto::getGameId).collect(Collectors.toSet());
-        var gameMap = gameRepository.findAllById(appIds).stream()
+
+        boolean enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+
+        Set<Long> allowedAppIds = gameRepository.findAllowedAppIdsExcludingThreeTags(appIds, enabled);
+        if (allowedAppIds.isEmpty()) return;
+
+        var gameMap = gameRepository.findAllById(allowedAppIds).stream()
                 .collect(Collectors.toMap(Game::getId, g -> g));
 
         // 기존 owned_games 미리 조회
-        var existingMap = ownedGameRepository.findByIdUserIdAndIdGameIdIn(userId, appIds).stream()
+        var existingMap = ownedGameRepository.findByIdUserIdAndIdGameIdIn(userId, allowedAppIds).stream()
                 .collect(Collectors.toMap(og -> og.getId().getGameId(), og -> Boolean.TRUE));
 
         // 개별 처리: 엔티티 생성/세터 금지 → 레포지토리 쿼리만 호출

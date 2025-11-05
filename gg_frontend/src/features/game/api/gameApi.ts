@@ -2,7 +2,7 @@ import { api } from '@/shared/api/client'
 import { GameDetailResponse, GameListParams, GameListResponse, GameMediaResponse } from '@/features/game/types'
 
 export const gameApi = {
-  /**
+  /*
    * @param gameId - 게임 ID
    * @returns - 게임 상세 정보 
    */

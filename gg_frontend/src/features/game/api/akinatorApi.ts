@@ -3,7 +3,11 @@ import type { AkinatorQuestionResponse } from '@/features/game/types';
 
 export const akinatorApi = {
   getQuestion: async (): Promise<AkinatorQuestionResponse> => {
-    const response = await api.post<AkinatorQuestionResponse>('/api/akinator/question');
+    const response = await api.post<AkinatorQuestionResponse>(
+      '/api/akinator/question',
+      {},
+      { timeout: 30000 } // 30 seconds for AI processing
+    );
     return response.data;
   },
 

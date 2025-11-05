@@ -23,6 +23,7 @@ def cf_candidates_for_user(user_recent_item_ids: list[int], top_k_each: int = 20
         gid_str = str(gid)
         if gid_str not in cf_item_to_row:
             continue
+        
         cf_row = cf_item_to_row[gid_str]
         # 해당 아이템의 Top-K 이웃과 유사도 조회
         neigh_rows = neigh.getrow(cf_row).toarray().ravel()
