@@ -309,6 +309,7 @@ const Sidebar = ({
         className={`fixed left-0 top-0 md:top-16 z-50 md:z-20 bg-surface shadow-strong transition-all duration-300 h-full md:h-[calc(100vh-4rem)] overflow-y-auto border-r border-white/15
           ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0
           ${isCollapsed ? 'md:w-16 w-16' : 'md:w-72 w-72'}
+          scrollbar-thin scrollbar-thumb-zinc-600 scrollbar-track-transparent hover:scrollbar-thumb-zinc-500
         `}
         style={{ color: 'var(--color-primary)' }}
       >
