@@ -201,3 +201,34 @@ export interface AkinatorQuestionResponse {
   answer: AkinatorAnswer[] | null;
   results: AkinatorResult[] | null;
 }
+
+
+// GetPopularGamesParams 타입 정의
+export interface GetPopularGamesParams {
+  page?: number;
+  size?: number;
+  gamma?: number;
+  delta?: number;
+  beta?: number;
+}
+
+// PopularGameItem 타입 정의 (API 응답의 'items' 배열 안의 객체)
+export interface PopularGameItem {
+  gameId: number;
+  gameName: string;
+  gameInitialPrice: number;
+  gameDiscount: number;
+  gameFinalPrice: number;
+  rating: number | null; // API 명세에 따르면 0으로 되어 있으나, null이 올 수도 있으므로
+  headerImage: string;
+  genres: string[]; // genres는 배열로 되어 있습니다.
+}
+
+// PopularApiResponse 타입 정의 (GET /py/popular 전체 응답)
+export interface PopularApiResponse {
+  title: string;
+  page: number;
+  size: number;
+  total: number;
+  items: PopularGameItem[]; // 'popular_items' 대신 'items' 필드를 사용합니다.
+}

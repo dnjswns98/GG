@@ -1,5 +1,4 @@
-import axios from 'axios';
-import { api } from '@/shared/api/client'
+import { api, subApiClient } from '@/shared/api/client'
 import { GameDetailResponse, GameListParams, GameListResponse, GameMediaResponse, GetPopularGamesParams, PopularApiResponse } from '@/features/game/types'
 
 export const gameApi = {
@@ -21,20 +20,12 @@ export const gameApi = {
     return response.data
   },
 
-  // ▼▼▼ 'getPopularGames' 함수 신규 추가 ▼▼▼
-  /**
-   * @param params - { page, size, gamma, delta, beta }
-   * @returns - 인기 게임 목록 (페이징 포함)
-   */
+  // ✅ 별도 서버 호출: 환경변수 + subApiClient 사용
   getPopularGames: async (params?: GetPopularGamesParams): Promise<PopularApiResponse> => {
-    // axios.get으로 '별도 주소'를 직접 호출
-    const response = await axios.get<PopularApiResponse>(
-      'https://goodgamefinder.xyz/py/popular', 
-      { params }
-    )
-    return response.data
+    const { data } = await subApiClient.get<PopularApiResponse>('/popular', { params })
+    return data
   },
-  // ▲▲▲ 'getPopularGames' 추가 완료 ▲▲▲
+
 
   /**
    * @param gameId - 게임 ID

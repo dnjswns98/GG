@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Game, GameListItem, PopularGameItem } from '@/features/game/types';
+import { Game, GameListItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
 import { recommendationApi } from '@/features/game/api/recommendationApi';
 import Section from '@/shared/components/Section';
