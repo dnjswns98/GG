@@ -1,106 +1,230 @@
-import { ChevronLeft, Filter, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { GameFilters } from '@/features/game/types';
+import { Button } from '@/shared/components/ui/button';
+import { useState } from 'react';
 
 interface SidebarProps {
-  /** 현재 적용된 게임 필터 */
   filters: GameFilters;
-  /** 필터 변경 시 호출되는 함수 */
   onFilterChange: (newFilters: GameFilters) => void;
-  /** 사이드바 축소 여부 */
   isCollapsed: boolean;
-  /** 사이드바 축소/확대 토글 함수 */
   onToggleCollapse: () => void;
-  /** 모바일에서 사이드바가 열려있는지 여부 */
   isMobileOpen: boolean;
-  /** 모바일에서 사이드바를 닫는 함수 */
   onMobileClose: () => void;
 }
 
-/**
- * 게임 목록을 필터링하기 위한 사이드바 컴포넌트입니다.
- * 데스크톱에서는 축소/확대가 가능하고, 모바일에서는 오버레이로 표시됩니다.
- */
-const Sidebar = ({ 
-  filters: _filters, onFilterChange, 
+const Sidebar = ({
+  filters, onFilterChange,
   isCollapsed, onToggleCollapse,
-  isMobileOpen, onMobileClose 
+  isMobileOpen, onMobileClose,
 }: SidebarProps) => {
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 100000]);
+  const [minRating, setMinRating] = useState<number>(0);
 
-  /**
-   * 모든 필터를 초기화하는 핸들러입니다.
-   */
   const handleClear = () => {
+    setPriceRange([0, 100000]);
+    setMinRating(0);
     onFilterChange({});
   };
+  const toggleGenre = (genre: string) => {
+    const cur = filters.genres || [];
+    onFilterChange({ ...filters, genres: cur.includes(genre) ? cur.filter(g => g !== genre) : [...cur, genre] });
+  };
+  const togglePlatform = (p: 'windows' | 'mac' | 'linux') => onFilterChange({ ...filters, [p]: !filters[p] });
+  const toggleOnSale = () => onFilterChange({ ...filters, onSale: !filters.onSale });
+  const handlePriceChange = (i: number, v: number) => {
+    const next: [number, number] = [...priceRange] as [number, number];
+    next[i] = v;
+    if (next[0] <= next[1]) {
+      setPriceRange(next);
+      onFilterChange({ ...filters, priceRange: next });
+    }
+  };
+  const handleRatingChange = (v: number) => { setMinRating(v); onFilterChange({ ...filters, minRating: v }); };
 
   const sidebarContent = (
     <>
-      <div className="flex justify-between items-center mb-6">
-        {!isCollapsed && <h2 className="text-lg font-semibold">필터</h2>}
-        <button onClick={onToggleCollapse} aria-label={isCollapsed ? "사이드바 확장" : "사이드바 축소"} className="hidden md:block p-1 rounded-md focus-ring">
-          {isCollapsed ? <Filter className="w-6 h-6" /> : <ChevronLeft className="w-6 h-6" />}
-        </button>
-         <button onClick={onMobileClose} aria-label="필터 닫기" className="md:hidden p-1 rounded-md focus-ring">
-          <X className="w-6 h-6" />
+      {/* 헤더 (제목 + 접기 버튼) */}
+      <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/15">
+        {!isCollapsed ? (
+          <h2 className="text-lg font-semibold text-white">필터</h2>
+        ) : (
+          <span className="text-white text-sm font-semibold">필터</span>
+        )}
+
+        <button
+          onClick={onToggleCollapse}
+          aria-label={isCollapsed ? '사이드바 펼치기' : '사이드바 접기'}
+          className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 transition-colors"
+        >
+          {isCollapsed ? <ChevronRight className="w-4 h-4 text-white" /> : <ChevronLeft className="w-4 h-4 text-white" />}
         </button>
       </div>
-      <div className={`${isCollapsed ? 'hidden' : 'block'}`}>
-        <div className="space-y-6 text-primary">
-          <div>
-            <h3 className="font-semibold mb-2">카테고리</h3>
-            <div className="space-y-1">
-              <label className="flex items-center gap-2"><input type="checkbox" className="accent-accent focus-ring" /> 액션</label>
-              <label className="flex items-center gap-2"><input type="checkbox" className="accent-accent focus-ring" /> RPG</label>
-              <label className="flex items-center gap-2"><input type="checkbox" className="accent-accent focus-ring" /> 전략</label>
+
+      <div className={`${isCollapsed ? 'hidden' : 'block'} space-y-6`}>
+        {/* 장르 */}
+        <div>
+          <h3 className="font-semibold mb-3 text-sm text-white">카테고리</h3>
+          <div className="flex flex-wrap gap-2">
+            {['액션', 'RPG', '전략', '어드벤처', '인디', '시뮬레이션', '퍼즐', '스포츠'].map((g) => {
+              const active = !!filters.genres?.includes(g);
+              return (
+                <Button
+                  key={g}
+                  variant={active ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => toggleGenre(g)}
+                  className={`rounded-full text-xs px-3 py-1 h-auto border ${
+                    active
+                      ? 'bg-white text-black hover:bg-white/90 border-white'
+                      : 'bg-transparent border-white/25 text-white hover:bg-white/10'
+                  }`}
+                >
+                  {g}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 가격 */}
+        <div>
+          <h3 className="font-semibold mb-3 text-sm text-white">가격</h3>
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-white/70">₩{priceRange[0].toLocaleString()}</span>
+              <span className="text-white/70">-</span>
+              <span className="text-white/70">₩{priceRange[1].toLocaleString()}</span>
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs text-white/70">최소 가격</label>
+              <input
+                type="range"
+                min="0" max="100000" step="1000"
+                value={priceRange[0]}
+                onChange={(e) => handlePriceChange(0, parseInt(e.target.value))}
+                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs text-white/70">최대 가격</label>
+              <input
+                type="range"
+                min="0" max="100000" step="1000"
+                value={priceRange[1]}
+                onChange={(e) => handlePriceChange(1, parseInt(e.target.value))}
+                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+              />
             </div>
           </div>
-          <div>
-            <h3 className="font-semibold mb-2">가격</h3>
-            <div className="space-y-1">
-              <label className="flex items-center gap-2"><input type="radio" name="price" className="accent-accent focus-ring" /> 무료</label>
-              <label className="flex items-center gap-2"><input type="radio" name="price" className="accent-accent focus-ring" /> 유료</label>
+        </div>
+
+        {/* 할인 */}
+        <div>
+          <h3 className="font-semibold mb-3 text-sm text-white">특별 할인</h3>
+          <Button
+            variant={filters.onSale ? 'default' : 'outline'}
+            size="sm"
+            onClick={toggleOnSale}
+            className={`rounded-full text-xs px-3 py-1 h-auto border ${
+              filters.onSale
+                ? 'bg-white text-black hover:bg-white/90 border-white'
+                : 'bg-transparent border-white/25 text-white hover:bg-white/10'
+            }`}
+          >
+            할인 중
+          </Button>
+        </div>
+
+        {/* 평점 */}
+        <div>
+          <h3 className="font-semibold mb-3 text-sm text-white">평점</h3>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-white/90">{minRating.toFixed(1)}점 이상</span>
+              <span className="text-xs text-white/70">최대 5.0점</span>
+            </div>
+            <input
+              type="range"
+              min="0" max="5" step="0.1"
+              value={minRating}
+              onChange={(e) => handleRatingChange(parseFloat(e.target.value))}
+              className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+            />
+            <div className="flex justify-between text-xs text-white/70">
+              <span>0.0</span><span>1.0</span><span>2.0</span>
+              <span>3.0</span><span>4.0</span><span>5.0</span>
             </div>
           </div>
-          <div>
-            <h3 className="font-semibold mb-2">평점</h3>
-            <select className="w-full p-2 bg-surface border border-lines rounded-md text-foreground focus-ring focus:border-accent focus:ring-2 focus:ring-accent/30">
-              <option className="bg-surface text-foreground">모두</option>
-              <option className="bg-surface text-foreground">&ge; 4.0</option>
-              <option className="bg-surface text-foreground">&ge; 3.5</option>
-            </select>
+        </div>
+
+        {/* 플랫폼 */}
+        <div>
+          <h3 className="font-semibold mb-3 text-sm text-white">플랫폼</h3>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { label: 'Windows', value: 'windows' as const },
+              { label: 'Mac', value: 'mac' as const },
+              { label: 'Linux', value: 'linux' as const },
+            ].map((p) => {
+              const active = !!filters[p.value];
+              return (
+                <Button
+                  key={p.value}
+                  variant={active ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => togglePlatform(p.value)}
+                  className={`rounded-full text-xs px-3 py-1 h-auto border ${
+                    active
+                      ? 'bg-white text-black hover:bg-white/90 border-white'
+                      : 'bg-transparent border-white/25 text-white hover:bg-white/10'
+                  }`}
+                >
+                  {p.label}
+                </Button>
+              );
+            })}
           </div>
-          <div className="flex gap-2 pt-4">
-            <button onClick={handleClear} className="flex-1 p-2 border border-lines rounded-md hover:bg-background transition-colors focus-ring">초기화</button>
-          </div>
+        </div>
+
+        {/* 초기화 */}
+        <div className="pt-4 space-y-2 border-t border-white/15">
+          <Button
+            onClick={handleClear}
+            variant="outline"
+            className="w-full rounded-lg border border-white/20 bg-transparent text-white hover:bg-white/10 transition-colors"
+          >
+            <RotateCcw className="w-4 h-4 mr-2" />
+            초기화
+          </Button>
         </div>
       </div>
     </>
   );
 
-
-return (
-  <>
-    {/* 모바일 오버레이 */}
-    <div
-      className={`fixed inset-0 z-40 bg-black/50 transition-opacity md:hidden ${
-        isMobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
-      }`}
-      onClick={onMobileClose}
-      aria-hidden="true"
-    />
-    {/* 사이드바 */}
-    <aside
-      className={`fixed md:absolute top-0 md:top-auto md:h-auto z-50 md:z-20 bg-surface p-6 shadow-strong md:shadow-soft md:rounded-lg transition-all duration-300 h-full w-64 ${
-        isMobileOpen ? 'left-0' : '-left-64'
-      } md:left-auto md:translate-x-0 ${
-        isCollapsed ? 'md:w-20' : 'md:w-64'
-      }`}
-      style={{ color: 'var(--color-primary)' }}
-    >
-      {sidebarContent}
-    </aside>
-  </>
-);
+  return (
+    <>
+      {/* 모바일 오버레이 */}
+      <div
+        className={`fixed inset-0 z-40 bg-black/50 transition-opacity md:hidden ${
+          isMobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={onMobileClose}
+        aria-hidden="true"
+      />
+      {/* 사이드바 */}
+      <aside
+        className={`fixed left-0 top-0 z-50 md:z-20 bg-surface shadow-strong transition-all duration-300 h-full overflow-y-auto border-r border-white/15
+          ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0
+          ${isCollapsed ? 'md:w-16 w-16' : 'md:w-72 w-72'}
+        `}
+        style={{ color: 'var(--color-primary)' }}
+      >
+        <div className="p-6 text-white">
+          {sidebarContent}
+        </div>
+      </aside>
+    </>
+  );
 };
 
 export default Sidebar;
