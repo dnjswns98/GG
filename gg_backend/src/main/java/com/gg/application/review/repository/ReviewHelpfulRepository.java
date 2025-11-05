@@ -13,7 +13,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
-public interface ReviewHelpfulRepository extends JpaRepository<ReviewHelpful, ReviewHelpfulId> {
+public interface ReviewHelpfulRepository extends JpaRepository<ReviewHelpful, ReviewHelpfulId>, ReviewHelpfulRepositoryCustom {
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = """
@@ -54,4 +54,11 @@ public interface ReviewHelpfulRepository extends JpaRepository<ReviewHelpful, Re
     }
 
     Page<ReviewHelpful> findByUser_UserId(Integer userId, Pageable pageable);
+
+    @Query("""
+        select count(rh)
+        from ReviewHelpful rh
+        where rh.review.user.userId = :userId
+    """)
+    long countAllHelpfulReceivedByUser(@Param("userId") Integer userId);
 }

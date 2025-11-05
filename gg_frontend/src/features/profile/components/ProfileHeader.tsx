@@ -1,6 +1,6 @@
-import { User } from '@/features/profile/types';
+import { User, UserSummary } from '@/features/profile/types';
 import ImageWithFallback from '@/shared/components/ImageWithFallback';
-import { Heart, Star, LogOut } from 'lucide-react';
+import { Heart, Star, LogOut, MessageSquare, ThumbsUp } from 'lucide-react';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -9,13 +9,14 @@ interface ProfileHeaderProps {
   user: User;
   wishlistCount: number;
   libraryCount: number;
+  userSummary?: UserSummary;
 }
 
 /**
  * 사용자 프로필 페이지의 헤더 컴포넌트입니다.
  * 사용자 아바타, 이름, '위시리스트' 수를 표시합니다.
  */
-const ProfileHeader = ({ user, wishlistCount, libraryCount }: ProfileHeaderProps) => {
+const ProfileHeader = ({ user, wishlistCount, libraryCount, userSummary }: ProfileHeaderProps) => {
   const { logout } = useAuth();
   const navigate = useNavigate();
 
@@ -44,6 +45,18 @@ const ProfileHeader = ({ user, wishlistCount, libraryCount }: ProfileHeaderProps
                 <Star className="w-5 h-5" />
                 <span><strong>{libraryCount}</strong> 보유 게임 </span>
               </div>
+              {userSummary && (
+                <>
+                  <div className="flex items-center gap-2">
+                    <MessageSquare className="w-5 h-5" />
+                    <span><strong>{userSummary.reviewCount}</strong> 리뷰</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <ThumbsUp className="w-5 h-5" />
+                    <span><strong>{userSummary.totalHelpfulCount}</strong> 도움돼요</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
           <div className="mt-2 md:mt-0 flex gap-2">

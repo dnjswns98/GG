@@ -1,5 +1,5 @@
 import { api } from '@/shared/api/client';
-import type { WishlistGameItem, LibraryGameItem } from '@/features/profile/types';
+import type { WishlistGameItem, LibraryGameItem, UserSummary } from '@/features/profile/types';
 
 export const userApi = {
   getWishlist: async (): Promise<WishlistGameItem[]> => {
@@ -7,7 +7,7 @@ export const userApi = {
     return response.data;
   },
   getLibrary: async (): Promise<LibraryGameItem[]> => {
-    const response = await api.get<LibraryGameItem[]>('/api/library/');
+    const response = await api.get<LibraryGameItem[]>('/api/library/me');
     return response.data;
   },
   syncLibrary: async (): Promise<void> => {
@@ -21,5 +21,9 @@ export const userApi = {
   },
   deleteAccount: async (): Promise<void> => {
     await api.delete('/api/user/');
+  },
+  getUserSummary: async (): Promise<UserSummary> => {
+    const response = await api.get<UserSummary>('/api/user/summary');
+    return response.data;
   },
 };

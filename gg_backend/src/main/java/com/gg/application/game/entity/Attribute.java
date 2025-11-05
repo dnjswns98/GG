@@ -14,7 +14,7 @@ public class Attribute {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "attribute_id")
-    private int attributeId;
+    private int id;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false)
