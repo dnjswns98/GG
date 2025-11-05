@@ -62,16 +62,168 @@ class GameRecommendationRAG:
         - 간결하고 읽기 쉽게 작성
         - 각 게임마다 1-2줄의 추천 이유 제공"""
 
+
+    def _extract_genre_keywords(self, query: str) -> List[str]:
+        """쿼리에서 장르 키워드 추출"""
+        # 장르 매핑 (한글/영문/약어 모두 지원)
+        genre_map = {
+            # FPS 관련
+            "fps": ["FPS", "First-Person Shooter", "Shooter"],
+            "슈팅": ["FPS", "Shooter", "Shoot 'Em Up"],
+            "총": ["FPS", "Shooter"],
+
+            # RPG 관련
+            "rpg": ["RPG", "Role-Playing"],
+            "롤플레잉": ["RPG", "Role-Playing"],
+
+            # 액션 관련
+            "액션": ["Action"],
+            "action": ["Action"],
+
+            # 전략 관련
+            "전략": ["Strategy"],
+            "strategy": ["Strategy"],
+            "rts": ["Strategy", "RTS"],
+
+            # 시뮬레이션 관련
+            "시뮬레이션": ["Simulation"],
+            "simulation": ["Simulation"],
+            "sim": ["Simulation"],
+
+            # 어드벤처 관련
+            "어드벤처": ["Adventure"],
+            "adventure": ["Adventure"],
+            "탐험": ["Adventure"],
+
+            # 퍼즐 관련
+            "퍼즐": ["Puzzle"],
+            "puzzle": ["Puzzle"],
+
+            # 레이싱 관련
+            "레이싱": ["Racing"],
+            "racing": ["Racing"],
+            "드라이빙": ["Racing", "Driving"],
+
+            # 스포츠 관련
+            "스포츠": ["Sports"],
+            "sports": ["Sports"],
+
+            # 인디 관련
+            "인디": ["Indie"],
+            "indie": ["Indie"],
+
+            # 공포 관련
+            "공포": ["Horror"],
+            "호러": ["Horror"],
+            "horror": ["Horror"],
+
+            # 멀티플레이어 관련
+            "멀티": ["Multiplayer", "Co-op"],
+            "협동": ["Co-op", "Multiplayer"],
+            "coop": ["Co-op"],
+            "multiplayer": ["Multiplayer"],
+        }
+
+        query_lower = query.lower()
+        extracted = []
+
+        # 장르 키워드 찾기
+        for keyword, genres in genre_map.items():
+            if keyword in query_lower:
+                extracted.extend(genres)
+
+        # 중복 제거
+        return list(set(extracted))
+
+
+    def _clean_query(self, query: str, genre_keywords: List[str]) -> str:
+        """불필요한 단어 제거 (추천해줘, 알려줘 등)"""
+        # 제거할 불필요한 단어들
+        stopwords = [
+            "추천해줘", "추천해", "추천", "알려줘", "알려", 
+            "찾아줘", "찾아", "보여줘", "보여",
+            "최고의", "좋은", "재미있는", "인기있는",
+            "게임", "game"
+        ]
+
+        cleaned = query.lower()
+
+        # 불필요한 단어 제거
+        for word in stopwords:
+            cleaned = cleaned.replace(word, " ")
+
+        # 이미 추출된 장르 키워드 제거 (중복 방지)
+        for genre in genre_keywords:
+            cleaned = cleaned.replace(genre.lower(), " ")
+
+        # 공백 정리
+        cleaned = " ".join(cleaned.split()).strip()
+
+        return cleaned if cleaned else query  # 빈 문자열이면 원본 반환
+
     def search_bm25(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
-        """BM25 기반 Full-Text Search"""
+        """개선된 BM25 검색 - 장르 키워드 추출 및 가중치 적용"""
         try:
+            # 1. 장르 키워드 추출
+            genre_keywords = self._extract_genre_keywords(query)
+
+            # 2. 불필요한 단어 제거
+            cleaned_query = self._clean_query(query, genre_keywords)
+
+            logger.info(f"Original query: {query}")
+            logger.info(f"Extracted genres: {genre_keywords}")
+            logger.info(f"Cleaned query: {cleaned_query}")
+
+            # 3. Compound 쿼리 구성
+            should_clauses = []
+
+            # 3-1. 장르 정확 매칭 (가장 높은 가중치)
+            if genre_keywords:
+                should_clauses.append({
+                    "text": {
+                        "query": " ".join(genre_keywords),
+                        "path": "metadata.genres",
+                        "score": {"boost": {"value": 10.0}}  # 장르 매칭에 10배 가중치
+                    }
+                })
+
+                # 태그에서도 장르 검색 (보조)
+                should_clauses.append({
+                    "text": {
+                        "query": " ".join(genre_keywords),
+                        "path": "text_content",
+                        "score": {"boost": {"value": 3.0}}  # 태그 매칭에 3배 가중치
+                    }
+                })
+
+            # 3-2. 정제된 쿼리로 text_content 검색 (중간 가중치)
+            if cleaned_query:
+                should_clauses.append({
+                    "text": {
+                        "query": cleaned_query,
+                        "path": "text_content",
+                        "score": {"boost": {"value": 2.0}}
+                    }
+                })
+
+            # 3-3. 게임 이름 검색 (낮은 가중치)
+            # 이름에 "최고의" 같은 단어가 있어도 낮은 점수
+            should_clauses.append({
+                "text": {
+                    "query": query,
+                    "path": "name",
+                    "score": {"boost": {"value": 1.0}}  # 기본 가중치
+                }
+            })
+
+            # 4. 검색 실행
             pipeline = [
                 {
                     "$search": {
                         "index": settings.text_search_index,
-                        "text": {
-                            "query": query,
-                            "path": ["name", "text_content"]
+                        "compound": {
+                            "should": should_clauses,
+                            "minimumShouldMatch": 1  # 최소 1개 조건 매칭
                         }
                     }
                 },
@@ -89,9 +241,16 @@ class GameRecommendationRAG:
                     }
                 }
             ]
+
             results = list(self.collection.aggregate(pipeline))
-            logger.info(f"BM25 search found {len(results)} results for: {query}")
+            logger.info(f"BM25 search found {len(results)} results")
+
+            # 결과 로깅 (디버깅용)
+            for idx, r in enumerate(results[:5], 1):
+                logger.debug(f"  {idx}. {r.get('name')} - Score: {r.get('score'):.2f}, Genres: {r.get('metadata', {}).get('genres', [])}")
+
             return results
+
         except Exception as e:
             logger.error(f"BM25 search failed: {e}")
             return []
@@ -112,10 +271,10 @@ class GameRecommendationRAG:
         k = settings.rrf_k
 
         # BM25 검색
-        bm25_results = self.search_bm25(query, limit=limit * 2)
+        bm25_results = self.search_bm25(query, limit=limit * 4)
 
         # Vector 검색
-        vector_docs = self.search_vector(query, limit=limit * 2)
+        vector_docs = self.search_vector(query, limit=limit * 4)
 
         # RRF 점수 계산
         rrf_scores = {}
