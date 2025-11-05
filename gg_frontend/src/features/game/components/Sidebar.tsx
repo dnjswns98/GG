@@ -3,24 +3,6 @@ import { GameFilters } from '@/features/game/types';
 import { Button } from '@/shared/components/ui/button';
 import { useState } from 'react';
 
-// GameFilters 타입 업데이트
-// API 문서에 따라 languages는 string 배열이므로 GameFilters 타입에 languages: string[]; 추가
-export interface GameFilters {
-  q?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  minRating?: number;
-  discountFrom?: number;
-  releasedFrom?: string;
-  releasedTo?: string;
-  genres?: string[]; // API에서는 integer 배열이지만, 예시 코드에서는 string으로 사용되고 있어 일관성을 위해 string으로 유지
-  tags?: number[];
-  categories?: number[];
-  platforms?: ('windows' | 'mac' | 'linux')[]; // API 문서에는 string 배열로 되어 있으나, 예시 코드에 따라 union type으로 유지
-  languages?: ('ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw')[]; // API 문서 기반 추가
-  onSale?: boolean; // 추가된 로직에 따라 타입 정의
-}
-
 interface SidebarProps {
   filters: GameFilters;
   onFilterChange: (newFilters: GameFilters) => void;

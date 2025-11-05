@@ -111,6 +111,9 @@ export interface GameFilters {
   discountFrom?: number;
   releasedFrom?: string;
   releasedTo?: string;
+  platforms?: ('windows' | 'mac' | 'linux')[];
+  languages?: ('ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw')[];
+  onSale?: boolean;
 }
 
 export interface GetGamesParams extends GameFilters {
