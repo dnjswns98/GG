@@ -133,6 +133,83 @@ def _meta(row_idx: int) -> dict:
     return ArtifactLoader.get("item_meta")[row_idx]
 
 # ------------------------------
+# 자연어 설명 생성
+# ------------------------------
+def _generate_explanation(score_info: dict, recent_games: list[int] = None) -> str:
+    """
+    점수 구성 요소를 분석하여 자연어 설명 생성
+    
+    Args:
+        score_info: 점수 정보 딕셔너리
+        recent_games: 사용자의 최근 상호작용 게임 리스트 (선택적)
+    
+    Returns:
+        자연어 설명 문자열
+    """
+    if not score_info:
+        return "인기 게임으로 추천되었습니다."
+    
+    explanations = []
+    
+    # CF 점수 기여도 확인 (가장 강한 신호 우선)
+    cf_zscore = score_info.get("cf_zscore", 0.0)
+    cb_zscore = score_info.get("cb_zscore", 0.0)
+    
+    # CF와 CB 중 더 강한 신호를 우선적으로 설명
+    if cf_zscore > 0.5 and cb_zscore > 0.5:
+        if cf_zscore > cb_zscore:
+            explanations.append("비슷한 취향의 사용자들이 좋아하는 게임이며")
+            explanations.append("플레이하신 게임과 유사한 콘텐츠를 가지고 있습니다")
+        else:
+            explanations.append("플레이하신 게임과 유사한 콘텐츠이며")
+            explanations.append("비슷한 취향의 사용자들도 좋아하는 게임입니다")
+    elif cf_zscore > 0.5:
+        explanations.append("비슷한 취향의 사용자들이 좋아하는 게임")
+    elif cb_zscore > 0.5:
+        explanations.append("플레이하신 게임과 유사한 콘텐츠를 가진 게임")
+    elif cf_zscore > 0:
+        explanations.append("다른 사용자들의 평가와 유사한 게임")
+    elif cb_zscore > 0:
+        explanations.append("선호하시는 게임과 비슷한 특징을 가진 게임")
+    
+    # 인기도 확인
+    popularity = score_info.get("popularity", 0.0)
+    if popularity > 1.0:
+        explanations.append("현재 매우 인기 있는 게임")
+    elif popularity > 0.5:
+        explanations.append("인기 있는 게임")
+    
+    # 참여도 확인
+    engagement = score_info.get("engagement", 0.0)
+    if engagement > 1.0:
+        explanations.append("많은 사용자들이 즐기고 있는 게임")
+    elif engagement > 0.5:
+        explanations.append("활발히 플레이되는 게임")
+    
+    # 신선도 확인
+    fresh = score_info.get("freshness", 0.0)
+    if fresh > 0.5:
+        days = score_info.get("days_since_release", None)
+        if days is not None and days < 90:
+            explanations.append("최근 출시된 신작")
+        elif days is not None and days < 180:
+            explanations.append("최근 출시된 게임")
+    
+    # 최종 설명 조합
+    if explanations:
+        if len(explanations) == 1:
+            return f"{explanations[0]}입니다."
+        elif len(explanations) == 2:
+            return f"{explanations[0]}이고, {explanations[1]}입니다."
+        else:
+            # 첫 번째는 주 이유, 나머지는 부가 설명
+            main = explanations[0]
+            others = ", ".join(explanations[1:])
+            return f"{main}이며, {others}입니다."
+    else:
+        return "개인화된 추천 게임입니다."
+
+# ------------------------------
 # 추천 메인
 # ------------------------------
 def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[int] = None) -> dict:
@@ -186,9 +263,25 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         # 완전 콜드: 전역 인기 폴백
         meta = ArtifactLoader.get("item_meta")
         popular = sorted(meta, key=lambda x: (x["pop_z"] + 0.5*x["engage_z"]), reverse=True)[:TOPN]
+        popular_details = {}
+        for m in popular:
+            gid = int(m["game_id"])
+            popular_details[gid] = {
+                "cf_score": 0.0,
+                "cb_score": 0.0,
+                "cf_zscore": 0.0,
+                "cb_zscore": 0.0,
+                "freshness": freshness(m.get("days_since_release")),
+                "popularity": m.get("pop_z", 0.0),
+                "engagement": m.get("engage_z", 0.0),
+                "final_score": 0.0,
+                "days_since_release": m.get("days_since_release")
+            }
         return {
             "user_id": user_id,
-            "sections": [{"title": "지금 인기 급상승", "items": [int(m["game_id"]) for m in popular]}]
+            "sections": [{"title": "지금 인기 급상승", "items": [int(m["game_id"]) for m in popular]}],
+            "score_details": popular_details,
+            "recent_games": []  # 콜드 스타트
         }
 
     # -------- 하이브리드 재랭킹 (CB row 공간) --------
@@ -206,6 +299,8 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
 
     union_rows = set(cf_raw_cbspace.keys()) | set(cb_raw.keys())
     scored = []
+    score_details = {}  # 게임별 점수 구성 요소 저장
+    
     for r in union_rows:
         cfz = (cf_raw_cbspace.get(r, 0.0) - cf_mu) / cf_sd
         cbz = (cb_raw.get(r, 0.0) - cb_mu) / cb_sd
@@ -218,6 +313,20 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
 
         final = alpha*cfz + (1-alpha)*cbz + beta*fresh + gamma*pop + delta*eng - kappa*dislike_pen
         scored.append((final, r))
+        
+        # 점수 구성 요소 저장 (자연어 설명용)
+        gid = _row_to_game_cb(r)
+        score_details[gid] = {
+            "cf_score": cf_raw_cbspace.get(r, 0.0),
+            "cb_score": cb_raw.get(r, 0.0),
+            "cf_zscore": cfz,
+            "cb_zscore": cbz,
+            "freshness": fresh,
+            "popularity": pop,
+            "engagement": eng,
+            "final_score": final,
+            "days_since_release": m.get("days_since_release")  # 신선도 설명용
+        }
 
     scored.sort(key=lambda x: -x[0])
 
@@ -230,15 +339,24 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
     # 보유 게임 제외
     owned = _owned_game_ids(user_id)
     top_ids = []
+    top_details = {}  # 최종 추천 게임의 점수 정보
+    
     for _, r in scored:
         gid = _row_to_game_cb(r)
         if gid in owned:
             continue
         top_ids.append(gid)
+        if gid in score_details:
+            top_details[gid] = score_details[gid]
         if len(top_ids) >= TOPN:
             break
 
-    return {"user_id": user_id, "sections": [{"title": "하이브리드 추천", "items": top_ids}]}
+    return {
+        "user_id": user_id, 
+        "sections": [{"title": "하이브리드 추천", "items": top_ids}],
+        "score_details": top_details,  # 점수 정보 포함
+        "recent_games": recent  # 설명 생성용
+    }
 
 # ------------------------------
 # 유사 게임 (콘텐츠 기반, 상호작용 불필요)
