@@ -2,7 +2,6 @@
 import random
 from typing import Optional
 import numpy as np
-from typing import Optional
 from app.core.config import settings
 from app.services.loader import ArtifactLoader
 from app.services.candidate_cf import cf_candidates_for_user
@@ -25,7 +24,6 @@ def _owned_game_ids(user_id: int) -> set[int]:
         return {int(row[0]) for row in result.fetchall()}
 
 # ------------------------------
-# 헬퍼: 최근 상호작용
 # 헬퍼: 최근 상호작용
 # ------------------------------
 def _user_recent_items(user_id: int, limit: int = 20) -> list[int]:
@@ -97,15 +95,9 @@ def _user_recent_items(user_id: int, limit: int = 20) -> list[int]:
 def _game_to_cb_row(game_id: int) -> Optional[int]:
     """게임 ID를 CB 행 인덱스로 변환 (전체 게임 매핑)"""
     m = ArtifactLoader.get("item_to_row")
-def _game_to_cb_row(game_id: int) -> Optional[int]:
-    """게임 ID를 CB 행 인덱스로 변환 (전체 게임 매핑)"""
-    m = ArtifactLoader.get("item_to_row")
     v = m.get(str(game_id))
     return int(v) if v is not None else None
 
-def _game_to_cf_row(game_id: int) -> Optional[int]:
-    """게임 ID를 CF 행 인덱스로 변환 (신호 게임만 매핑)"""
-    m = ArtifactLoader.get("cf_item_to_row")
 def _game_to_cf_row(game_id: int) -> Optional[int]:
     """게임 ID를 CF 행 인덱스로 변환 (신호 게임만 매핑)"""
     m = ArtifactLoader.get("cf_item_to_row")
@@ -113,7 +105,6 @@ def _game_to_cf_row(game_id: int) -> Optional[int]:
     return int(v) if v is not None else None
 
 def _row_to_game_cb(row_idx: int) -> int:
-    """CB 행 인덱스를 게임 ID로 변환"""
     """CB 행 인덱스를 게임 ID로 변환"""
     # item_meta는 CB 행 순서(전체 게임)로 정렬되어 있음
     meta = ArtifactLoader.get("item_meta")
@@ -124,20 +115,13 @@ _cf_row_to_game_cache: Optional[dict[int, int]] = None
 
 def _cf_row_to_game(cf_row: int) -> Optional[int]:
     """CF 행 인덱스를 게임 ID로 변환 (캐시 사용)"""
-_cf_row_to_game_cache: Optional[dict[int, int]] = None
-
-def _cf_row_to_game(cf_row: int) -> Optional[int]:
-    """CF 행 인덱스를 게임 ID로 변환 (캐시 사용)"""
     global _cf_row_to_game_cache
     if _cf_row_to_game_cache is None:
         cf_map = ArtifactLoader.get("cf_item_to_row")  # {game_id: cf_row}
         # 역맵 만들기: cf_row -> game_id
         _cf_row_to_game_cache = {int(r): int(gid_str) for gid_str, r in cf_map.items()}
-        _cf_row_to_game_cache = {int(r): int(gid_str) for gid_str, r in cf_map.items()}
     return _cf_row_to_game_cache.get(int(cf_row))
 
-def _cf_row_to_cb_row(cf_row: int) -> Optional[int]:
-    """CF 행 인덱스를 CB 행 인덱스로 변환"""
 def _cf_row_to_cb_row(cf_row: int) -> Optional[int]:
     """CF 행 인덱스를 CB 행 인덱스로 변환"""
     gid = _cf_row_to_game(cf_row)
@@ -146,7 +130,6 @@ def _cf_row_to_cb_row(cf_row: int) -> Optional[int]:
     return _game_to_cb_row(gid)
 
 def _meta(row_idx: int) -> dict:
-    """CB 행 인덱스에 해당하는 게임 메타데이터 반환"""
     """CB 행 인덱스에 해당하는 게임 메타데이터 반환"""
     return ArtifactLoader.get("item_meta")[row_idx]
 
@@ -231,7 +214,6 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None) -> s
 # 추천 메인
 # ------------------------------
 def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[int] = None) -> dict:
-def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[int] = None) -> dict:
     alpha = settings.ALPHA; beta = settings.BETA
     gamma = settings.GAMMA; delta = settings.DELTA; kappa = settings.KAPPA
     TOPN = topn or settings.FINAL_TOPN
@@ -308,14 +290,7 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         """딕셔너리 값들의 평균과 표준편차 계산 (Z-score 정규화용)"""
         if not d:
             return (0.0, 1.0)
-    def zvals(d: dict[int, float]) -> tuple[float, float]:
-        """딕셔너리 값들의 평균과 표준편차 계산 (Z-score 정규화용)"""
-        if not d:
-            return (0.0, 1.0)
         v = np.array(list(d.values()))
-        mean_val = float(v.mean())
-        std_val = float(v.std()) if v.std() > 0 else 1.0
-        return (mean_val, std_val)
         mean_val = float(v.mean())
         std_val = float(v.std()) if v.std() > 0 else 1.0
         return (mean_val, std_val)
