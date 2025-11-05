@@ -70,7 +70,7 @@ const Home = () => {
     queryKey: ['games', 'home', 'py-popular', searchParams.toString()],
 
     // queryFn 변경 (새로 만든 함수 사용)
-    queryFn: () => gameApi.getPopularGames(popularQueryParams),
+    queryFn: () => recommendationApi.getPopularGames(popularQueryParams),
 
     placeholderData: keepPreviousData,
   });
@@ -123,9 +123,6 @@ const Home = () => {
 
   return (
     <div className="flex-1 min-w-0">
-      {isRefetching && (
-        <div className="text-sm text-muted-foreground mb-2">캐시를 불러왔습니다. 최신 데이터를 확인 중입니다...</div>
-      )}
       {isLoggedIn && (
         <Section title="추천 게임" seeMoreLink={`/recommend`}>
           {renderGameGrid(recommendedGames, loadingRecommended)}

@@ -7,6 +7,7 @@ import com.gg.application.review.entity.ReviewHelpful;
 import com.gg.application.review.entity.ReviewHelpfulId;
 import com.gg.application.review.repository.ReviewHelpfulRepository;
 import com.gg.application.review.repository.ReviewRepository;
+import com.gg.application.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
@@ -22,6 +23,7 @@ public class ReviewHelpfulService {
 
     private final ReviewHelpfulRepository reviewHelpfulRepository;
     private final ReviewRepository reviewRepository;
+    private final UserRepository userRepository;
 
     @Transactional
     public void addHelpful(Integer reviewId, Integer userId) {
@@ -51,7 +53,13 @@ public class ReviewHelpfulService {
     public PageResponse<MyLikedReviewResponseDto> getMyHelpfulReviews(Integer userId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
 
-        Page<ReviewHelpful> p = reviewHelpfulRepository.findByUser_UserId(userId, pageable);
+        boolean enabled = true; // 기본 적용
+        if (userId != null) {
+            // users.tag_filter_enabled: true면 "필터 적용"
+            enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+        }
+
+        Page<ReviewHelpful> p = reviewHelpfulRepository.findMyHelpfulReviewsFiltered(userId, pageable, enabled);
 
         List<MyLikedReviewResponseDto> content = p.getContent().stream()
                 .map(rh -> {

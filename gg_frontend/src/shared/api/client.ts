@@ -63,7 +63,7 @@ export const chatApiClient = axios.create({
 })
 
 // Sub API client for separate backend (e.g., popular games)
-export const subApiClient = axios.create({
+export const recommendationApiClient = axios.create({
   baseURL: import.meta.env.VITE_RECOMMEND_API_BASE_URL,
   timeout: 15000,
 });

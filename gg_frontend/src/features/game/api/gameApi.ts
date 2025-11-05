@@ -1,8 +1,8 @@
-import { api, subApiClient } from '@/shared/api/client'
-import { GameDetailResponse, GameListParams, GameListResponse, GameMediaResponse, GetPopularGamesParams, PopularApiResponse } from '@/features/game/types'
+import { api } from '@/shared/api/client'
+import { GameDetailResponse, GameListParams, GameListResponse, GameMediaResponse } from '@/features/game/types'
 
 export const gameApi = {
-  /**
+  /*
    * @param gameId - 게임 ID
    * @returns - 게임 상세 정보 
    */
@@ -19,13 +19,6 @@ export const gameApi = {
     const response = await api.get<GameListResponse>('/api/games', { params })
     return response.data
   },
-
-  // ✅ 별도 서버 호출: 환경변수 + subApiClient 사용
-  getPopularGames: async (params?: GetPopularGamesParams): Promise<PopularApiResponse> => {
-    const { data } = await subApiClient.get<PopularApiResponse>('/popular', { params })
-    return data
-  },
-
 
   /**
    * @param gameId - 게임 ID
