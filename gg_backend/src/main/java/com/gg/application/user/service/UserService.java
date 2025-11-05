@@ -125,8 +125,6 @@ public class UserService {
     public UserSummaryResponseDto getSummary(Integer userId) {
         long reviewCount = reviewRepository.countByUser_UserId(userId);
         long totalHelpful = reviewHelpfulRepository.countAllHelpfulReceivedByUser(userId);
-        System.out.println(reviewCount);
-        System.out.println(totalHelpful);
 
         // 보유 장르 비율
         List<Object[]> genreRows = ownedGameRepository.findOwnedGenreCounts(userId);
@@ -137,11 +135,22 @@ public class UserService {
         List<UserSummaryResponseDto.GenreRatio> ratios = genreRows.stream()
                 .map(r -> {
                     String genre = (String) r[0];
-                    long cnt = ((Number) r[1]).longValue();
+                    long cnt = ((Number) r[1]).longValue(); // 장르에 해당하는 게임 수
+
+                    // 장르별 총 플레이타임
+                    long totalPlaytimeInMinutes = ((Number) r[2]).longValue();
+                    Float totalPlaytime = Math.round((totalPlaytimeInMinutes / 60.0f) * 10.0f) / 10.0f;
+
+                    // 최근 2주간 플레이한 장르별 플레이타임
+                    long recentPlaytimeInMinutes = ((Number) r[3]).longValue();
+                    Float recentPlaytime = Math.round((recentPlaytimeInMinutes / 60.0f) * 10.0f) / 10.0f;
+
                     double ratio = (total == 0) ? 0.0 : Math.round((cnt * 1000.0 / total)) / 10.0;
                     return UserSummaryResponseDto.GenreRatio.builder()
                             .genre(genre)
                             .ratio(ratio)
+                            .totalPlaytime(totalPlaytime)
+                            .recentPlaytime(recentPlaytime)
                             .build();
                 })
                 .toList();

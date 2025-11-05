@@ -60,7 +60,7 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameI
     Optional<OwnedGame> findByUser_UserIdAndGame_Id(Integer userId, Long gameId);
 
     @Query(value = """
-        select a.name as genre, count(*) as cnt
+        select a.name as genre, count(*) as cnt, sum(og.playtime_forever) as totalPlaytime, sum(og.playtime_2weeks) as recentPlaytime
         from owned_games og
         join game_attributes ga on ga.game_id = og.game_id
         join attributes a on a.attribute_id = ga.attribute_id
