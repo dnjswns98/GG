@@ -140,7 +140,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         if (req.getReleasedTo() != null) {
             where.and(game.releaseDate.loe(req.getReleasedTo()));
         }
-        
+
         // os 필터 추가
         if (req.getPlatforms() != null) {
             BooleanBuilder os = new BooleanBuilder();
@@ -271,6 +271,21 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 .exists();
     }
 
+    private BooleanExpression existsAttributeNamesIn(AttributeType type, List<String> attributeNames) {
+        if (attributeNames == null || attributeNames.isEmpty()) return null;
+
+        return JPAExpressions
+                .selectOne()
+                .from(gameAttribute)
+                .join(gameAttribute.attribute, attribute)
+                .where(
+                        gameAttribute.id.gameId.eq(game.id)
+                                .and(attribute.type.eq(type))
+                                .and(attribute.name.in(attributeNames))
+                )
+                .exists();
+    }
+
     private OrderSpecifier<?>[] resolveOrder(Sort sort) {
         if (sort == null || sort.isUnsorted()) {
             return new OrderSpecifier[] {
@@ -307,6 +322,17 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             case "averageplaytimeforever": return game.averagePlaytimeForever;
             default: return null;
         }
+    }
+
+    @Override
+    public List<Long> findGameIdsByGenresAndTags(List<String> genres, List<String> tags) {
+        return queryFactory
+                .select(game.id)
+                .from(game)
+                .where(existsAttributeNamesIn(AttributeType.genre, genres))
+                .where((existsAttributeNamesIn(AttributeType.tag, tags)))
+                .distinct()
+                .fetch();
     }
 
     private BooleanExpression existsLanguageIn(List<String> languageNames) {
