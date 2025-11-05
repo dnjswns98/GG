@@ -12,12 +12,12 @@ interface LibraryContextType {
 const LibraryContext = createContext<LibraryContextType | undefined>(undefined);
 
 export const LibraryProvider = ({ children }: { children: ReactNode }) => {
-  const { user } = useAuth();
+  const { isLoggedIn } = useAuth();
   const [ownedGameIds, setOwnedGameIds] = useState<Set<number>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
 
   const refreshLibrary = async () => {
-    if (!user) {
+    if (!isLoggedIn) {
       setOwnedGameIds(new Set());
       return;
     }
@@ -37,7 +37,7 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     refreshLibrary();
-  }, [user]);
+  }, [isLoggedIn]);
 
   const isGameOwned = (gameId: number): boolean => {
     return ownedGameIds.has(gameId);
