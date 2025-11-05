@@ -104,3 +104,14 @@ export interface MyLikedReviewItem {
   content: string;
   createdAt: string;
 }
+
+export interface GenreRatio {
+  genre: string;
+  ratio: number;
+}
+
+export interface UserSummary {
+  reviewCount: number;
+  totalHelpfulCount: number;
+  ownedGenreRatio: GenreRatio[];
+}
