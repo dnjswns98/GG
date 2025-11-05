@@ -8,6 +8,7 @@ import com.gg.application.game.dto.response.PageResponse;
 import com.gg.application.game.entity.AttributeType;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.game.repository.MediaRepository;
+import com.gg.application.game.repository.MediaTypeUrlProjection;
 import com.gg.application.user.repository.UserRepository;
 import com.gg.common.exception.NotFoundException;
 import com.gg.config.security.CustomUserDetails;
@@ -56,8 +57,20 @@ public class GameService {
         List<Tuple> attrs = gameRepository.findAttributes(gameId);
         Map<String, List<String>> byType = groupByType(attrs);
 
-        List<String> screenshots = mediaRepository.findScreenshotsById(gameId).orElse(null);
-        List<String> movies = mediaRepository.findMoviesById(gameId).orElse(null);
+        List<MediaTypeUrlProjection> mediaRows = mediaRepository.findMediaUrlsByGameId(gameId);
+        List<String> screenshots = new ArrayList<>();
+        List<String> movies = new ArrayList<>();
+        for (MediaTypeUrlProjection row : mediaRows) {
+            String type = row.getType();
+            if (type == null) continue;
+            if ("screenshot".equalsIgnoreCase(type)) {
+                screenshots.add(row.getUrl());
+            } else if ("movie".equalsIgnoreCase(type)) {
+                movies.add(row.getUrl());
+            }
+        }
+        if (screenshots.isEmpty()) screenshots = null;
+        if (movies.isEmpty()) movies = null;
 
         // DTO 새로 생성 (모든 필드 + attributes 채워서)
         return new GameDetailResponseDto(
