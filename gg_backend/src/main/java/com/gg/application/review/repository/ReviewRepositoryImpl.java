@@ -4,6 +4,8 @@ import com.gg.application.review.dto.request.ReviewListRequestDto;
 import com.gg.application.review.dto.response.ReviewListResponseDto;
 import com.gg.application.review.entity.QReview;
 import com.gg.application.review.entity.QReviewHelpful;
+import com.gg.application.review.entity.Review;
+import com.gg.common.query.GameFilterPredicates;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.OrderSpecifier;
@@ -23,6 +25,7 @@ public class ReviewRepositoryImpl implements ReviewRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
     private final ReviewHelpfulRepository reviewHelpfulRepository;
+    private final GameFilterPredicates gameFilterPredicates;
 
     @Override
     public Page<ReviewListResponseDto> searchGameReviews(
@@ -231,7 +234,8 @@ public class ReviewRepositoryImpl implements ReviewRepositoryCustom {
     }
 
     private BooleanBuilder buildWhere(QReview r, Long gameId, ReviewListRequestDto req) {
-        BooleanBuilder where = new BooleanBuilder().and(r.game.id.eq(gameId));
+        BooleanBuilder where = new BooleanBuilder()
+                .and(r.game.id.eq(gameId));
         if (req == null) return where;
 
         if (req.getMinRating() != null) {
@@ -251,5 +255,40 @@ public class ReviewRepositoryImpl implements ReviewRepositoryCustom {
         }
 
         return where;
+    }
+
+    @Override
+    public Page<Review> findMyReviewsFiltered(Integer userId, Pageable pageable, boolean applyFilter) {
+        QReview r = QReview.review;
+
+        var where = new BooleanBuilder()
+                .and(r.user.userId.eq(userId))
+                .and(gameFilterPredicates.excludeGamesHavingAllThreeTagsOn(r.game.id, applyFilter));
+
+        List<Review> rows = queryFactory
+                .selectFrom(r)
+                .where(where)
+                .orderBy(r.createdAt.desc(), r.id.desc())
+                .offset(pageable.getOffset())
+                .limit(pageable.getPageSize())
+                .fetch();
+
+        Long total = queryFactory.select(r.id.count()).from(r).where(where).fetchOne();
+        return new PageImpl<>(rows, pageable, total == null ? 0L : total);
+    }
+
+    @Override
+    public Optional<Review> findMyReviewFiltered(Integer userId, Long gameId, boolean applyFilter) {
+        QReview r = QReview.review;
+
+        Review row = queryFactory
+                .selectFrom(r)
+                .where(
+                        r.user.userId.eq(userId),
+                        r.game.id.eq(gameId),
+                        gameFilterPredicates.excludeGamesHavingAllThreeTagsOn(r.game.id, applyFilter)
+                )
+                .fetchOne();
+        return Optional.ofNullable(row);
     }
 }
