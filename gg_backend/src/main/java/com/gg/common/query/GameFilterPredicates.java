@@ -42,7 +42,7 @@ public class GameFilterPredicates {
                                 .and(gameAttribute.attribute.id.in(128661L, 128634L, 128708L))
                 )
                 .groupBy(gameAttribute.game.id)
-                .having(gameAttribute.attribute.id.countDistinct().eq(3L)) // ★ 3L
+                .having(gameAttribute.attribute.id.countDistinct().eq(2L))
                 .notExists();
     }
 }
