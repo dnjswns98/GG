@@ -81,14 +81,11 @@ const GameDetailModal = () => {
       setError(null);
 
       try {
-        const [gameData, mediaData] = await Promise.all([
-          gameApi.getGameDetail(openGameId),
-          gameApi.getGameMedia(openGameId),
-        ]);
+        const gameData = await gameApi.getGameDetail(openGameId);
 
         const convertedGame = convertToGameType(gameData);
-        convertedGame.header_image = mediaData?.headerImage || "";
-        convertedGame.screenshots = mediaData?.screenshots || [];
+        convertedGame.header_image = gameData.headerImage || "";
+        convertedGame.screenshots = gameData.screenshots || [];
         setGame(convertedGame);
         setActiveScreenshot(0);
 
@@ -102,17 +99,14 @@ const GameDetailModal = () => {
         const similarGameIds = similarResponse.items;
 
         if (similarGameIds && similarGameIds.length > 0) {
-          // 2. 각 ID에 대해 상세 정보와 미디어 정보를 병렬로 가져오기
+          // 2. 각 ID에 대해 상세 정보를 병렬로 가져오기
           const similarGamesPromises = similarGameIds.map(async (simId) => {
             try {
-              const [simGameData, simMediaData] = await Promise.all([
-                gameApi.getGameDetail(simId),
-                gameApi.getGameMedia(simId),
-              ]);
+              const simGameData = await gameApi.getGameDetail(simId);
 
               // 3. 데이터 변환 및 병합
               const simConvertedGame = convertToGameType(simGameData);
-              simConvertedGame.header_image = simMediaData?.headerImage || "";
+              simConvertedGame.header_image = simGameData.headerImage || "";
               return simConvertedGame;
             } catch (err) {
               console.error(
