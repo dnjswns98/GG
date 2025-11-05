@@ -7,7 +7,7 @@ export const userApi = {
     return response.data;
   },
   getLibrary: async (): Promise<LibraryGameItem[]> => {
-    const response = await api.get<LibraryGameItem[]>('/api/library/');
+    const response = await api.get<LibraryGameItem[]>('/api/library/me');
     return response.data;
   },
   syncLibrary: async (): Promise<void> => {

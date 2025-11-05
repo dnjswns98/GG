@@ -36,6 +36,9 @@ public class SteamAuthService {
     @Value("${steam.callback}")
     private String callbackUrl;
 
+    @Value("${steam.redirect}")
+    private String redirectUrl;
+
     public String buildLoginUrl() {
         return UriComponentsBuilder.fromHttpUrl(STEAM_OPENID_URL)
                 .queryParam("openid.ns", "http://specs.openid.net/auth/2.0")
@@ -84,7 +87,7 @@ public class SteamAuthService {
         res.addHeader("Set-Cookie", rtCookie.toString());
 
         // URL에 아무 것도 싣지 않고 콜백 페이지로 이동
-        res.sendRedirect("http://localhost:5173/");
+        res.sendRedirect(redirectUrl);
     }
 
     private static String first(Map<String,String[]> map, String key) {

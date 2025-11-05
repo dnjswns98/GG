@@ -13,6 +13,6 @@ public class QuestionListDto {
     private Boolean isLastStep;
     private Questions questions;
     private List<AnswerDto> answer;
-    private List<AkinatorResultDto> results;
+    private AkinatorResultDto result;
 }
 
