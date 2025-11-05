@@ -13,7 +13,7 @@ import { reviewApi } from '@/features/profile/api/reviewApi';
 import { wishlistItemToGame, libraryItemToGame } from '@/features/profile/lib/userGameMappers';
 import MyReviewCard from '@/features/profile/components/MyReviewCard';
 import MyLikedReviewCard from '@/features/profile/components/MyLikedReviewCard';
-import type { MyReviewListItem, MyLikedReviewItem } from '@/features/profile/types';
+import type { MyReviewListItem, MyLikedReviewItem, UserSummary } from '@/features/profile/types';
 
 /**
  * 사용자 프로필 페이지 컴포넌트입니다.
@@ -27,6 +27,7 @@ const Profile = () => {
   const [libraryGames, setLibraryGames] = useState<Game[]>([]);
   const [myReviews, setMyReviews] = useState<MyReviewListItem[]>([]);
   const [myLikedReviews, setMyLikedReviews] = useState<MyLikedReviewItem[]>([]);
+  const [userSummary, setUserSummary] = useState<UserSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSyncingLibrary, setIsSyncingLibrary] = useState(false);
@@ -67,17 +68,19 @@ const Profile = () => {
           return [];
         };
 
-        const [wishlistData, libraryData, reviewsData, likedReviewsData] = await Promise.all([
+        const [wishlistData, libraryData, reviewsData, likedReviewsData, summaryData] = await Promise.all([
           userApi.getWishlist(),
           fetchLibraryWithRetry(),
           reviewApi.getMyReviews(0, 5),
           reviewApi.getMyHelpfulReviews(0, 5),
+          userApi.getUserSummary(),
         ]);
 
         setWishlistGames(wishlistData.map(wishlistItemToGame));
         setLibraryGames(libraryData.map(libraryItemToGame));
         setMyReviews(reviewsData.content || []);
         setMyLikedReviews(likedReviewsData.content || []);
+        setUserSummary(summaryData);
       } catch (err) {
         console.error(err);
         setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
@@ -175,6 +178,7 @@ const Profile = () => {
         user={authUser}
         wishlistCount={wishlistGames.length}
         libraryCount={libraryGames.length}
+        userSummary={userSummary || undefined}
       />
       {isSyncingLibrary && (
         <p className="mt-4 text-sm text-muted-foreground">
@@ -182,6 +186,65 @@ const Profile = () => {
         </p>
       )}
       <div className="mt-12">
+        {userSummary && (
+          <Section title="활동 통계">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="bg-surface p-6 rounded-lg border border-lines">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 rounded-lg bg-accent/10">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-semibold text-muted-foreground">작성한 리뷰</h3>
+                </div>
+                <p className="text-3xl font-bold text-primary">{userSummary.reviewCount}</p>
+              </div>
+              <div className="bg-surface p-6 rounded-lg border border-lines">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 rounded-lg bg-accent/10">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.017c-.163 0-.326-.02-.485-.06L7 20m7-10V5a2 2 0 00-2-2h-.095c-.5 0-.905.405-.905.905 0 .714-.211 1.412-.608 2.006L7 11v9m7-10h-2M7 20H5a2 2 0 01-2-2v-6a2 2 0 012-2h2.5" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-semibold text-muted-foreground">받은 도움돼요</h3>
+                </div>
+                <p className="text-3xl font-bold text-primary">{userSummary.totalHelpfulCount}</p>
+              </div>
+              <div className="bg-surface p-6 rounded-lg border border-lines">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 rounded-lg bg-accent/10">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-semibold text-muted-foreground">선호 장르</h3>
+                </div>
+                {userSummary.ownedGenreRatio.length > 0 ? (
+                  <div className="mt-3 space-y-2">
+                    {userSummary.ownedGenreRatio.slice(0, 5).map((genreRatio) => (
+                      <div key={genreRatio.genre} className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">{genreRatio.genre}</span>
+                        <div className="flex items-center gap-2">
+                          <div className="w-20 h-2 bg-background rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-accent"
+                              style={{ width: `${genreRatio.ratio}%` }}
+                            />
+                          </div>
+                          <span className="text-primary font-medium w-12 text-right">{genreRatio.ratio}%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm mt-2">장르 정보가 없습니다</p>
+                )}
+              </div>
+            </div>
+          </Section>
+        )}
+      <div className="mt-8">
         <Section title="위시리스트" seeMoreLink={wishlistGames.length > 10 ? undefined : `/profile/${profileUsername}/wishlist`}>
           {renderGameGrid(
             wishlistGames,
