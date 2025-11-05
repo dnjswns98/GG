@@ -6,6 +6,7 @@ import lombok.Data;
 @Data
 @Builder
 public class AkinatorResultDto{
+    private Long gameId;
     private String gameName;
     private String headerImage;
     private Integer gamePrice;

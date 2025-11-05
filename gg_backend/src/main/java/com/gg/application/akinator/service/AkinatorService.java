@@ -289,6 +289,7 @@ public class AkinatorService {
             if (!rankedGames.isEmpty()) {
                 Game topGame = rankedGames.getFirst();
                 return akinatorResultDto
+                        .gameId(topGame.getId())
                         .gameName(topGame.getGameName())
                         .gamePrice(topGame.getGameInitialPrice())
                         .headerImage(topGame.getHeaderImage())
