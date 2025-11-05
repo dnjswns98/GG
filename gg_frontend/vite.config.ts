@@ -14,7 +14,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api/v1/chat': {
-        target: 'http://3.38.180.144:8001',
+        target: 'https://3.38.180.144:8443',
         changeOrigin: true,
         secure: false,
       },

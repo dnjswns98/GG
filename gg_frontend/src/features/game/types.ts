@@ -54,6 +54,9 @@ export interface GameDetailResponse {
   tags: string[];
   categories: string[];
   languages: string[];
+  headerImage: string;
+  screenshots: string[];
+  movies: string[];
 }
 
 export interface GameMediaResponse {
