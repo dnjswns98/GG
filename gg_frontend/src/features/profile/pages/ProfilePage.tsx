@@ -297,6 +297,7 @@ const Profile = () => {
           )}
         </Section>
       </div>
+      </div>
     </div>
   );
 };
