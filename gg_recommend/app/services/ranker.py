@@ -2,6 +2,7 @@
 import random
 from typing import Optional
 import numpy as np
+from typing import Optional
 from app.core.config import settings
 from app.services.loader import ArtifactLoader
 from app.services.candidate_cf import cf_candidates_for_user
@@ -25,13 +26,15 @@ def _owned_game_ids(user_id: int) -> set[int]:
 
 # ------------------------------
 # 헬퍼: 최근 상호작용
+# 헬퍼: 최근 상호작용
 # ------------------------------
 def _user_recent_items(user_id: int, limit: int = 20) -> list[int]:
     """
     사용자의 최근 상호작용 게임 ID 리스트 반환.
     
     우선순위: owned_games > like_games > reviews (rating >= 4)
-    각 소스에서 최대 limit개씩 조회 후 중복 제거하여 최대 limit개 반환.
+    - owned_games: playtime_2weeks DESC, playtime_forever DESC 순으로 정렬
+    - 각 소스에서 최대 limit개씩 조회 후 중복 제거하여 최대 limit개 반환.
     
     Args:
         user_id: 사용자 ID
@@ -41,54 +44,42 @@ def _user_recent_items(user_id: int, limit: int = 20) -> list[int]:
         최근 상호작용 게임 ID 리스트 (우선순위순)
     """
     with SessionLocal() as db:
-        # 단일 쿼리로 모든 소스에서 데이터 조회 (UNION으로 통합)
-        query = text("""
-            WITH ranked_items AS (
-                SELECT game_id, 1 as priority, created_at
-                FROM owned_games
-                WHERE user_id = :uid
-                
-                UNION ALL
-                
-                SELECT game_id, 2 as priority, created_at
-                FROM like_games
-                WHERE user_id = :uid
-                
-                UNION ALL
-                
-                SELECT game_id, 3 as priority, created_at
-                FROM reviews
-                WHERE user_id = :uid AND rating >= 4
-            )
-            SELECT DISTINCT ON (game_id) game_id, priority, created_at
-            FROM ranked_items
-            ORDER BY game_id, priority ASC, created_at DESC NULLS LAST
+        # 1) 보유한 게임 (playtime_2weeks, playtime_forever 순으로 정렬)
+        # 각 game_id별 최대 playtime을 구하고 그것으로 정렬
+        owned_query = text("""
+            SELECT game_id,
+                   MAX(COALESCE(playtime_2weeks, 0)) as max_pt2w,
+                   MAX(COALESCE(playtime_forever, 0)) as max_ptf
+            FROM owned_games 
+            WHERE user_id = :uid 
+            GROUP BY game_id
+            ORDER BY max_pt2w DESC, max_ptf DESC, game_id DESC
             LIMIT :lim
         """)
+        owned_result = db.execute(owned_query, {"uid": user_id, "lim": limit})
+        owned_ids = [int(row[0]) for row in owned_result.fetchall()]
         
-        try:
-            result = db.execute(query, {"uid": user_id, "lim": limit})
-            return [int(row[0]) for row in result.fetchall()]
-        except Exception:
-            # created_at 컬럼이 없는 경우 대비: 간단한 방식으로 폴백
-            return _user_recent_items_fallback(user_id, limit)
-
-def _user_recent_items_fallback(user_id: int, limit: int = 20) -> list[int]:
-    """
-    created_at 컬럼이 없는 경우를 위한 폴백 함수
-    """
-    with SessionLocal() as db:
-        owned_query = text("SELECT DISTINCT game_id FROM owned_games WHERE user_id = :uid LIMIT :lim")
-        liked_query = text("SELECT DISTINCT game_id FROM like_games WHERE user_id = :uid LIMIT :lim")
-        reviewed_query = text("""
-            SELECT DISTINCT game_id FROM reviews 
-            WHERE user_id = :uid AND rating >= 4 LIMIT :lim
+        # 2) 좋아요한 게임
+        liked_query = text("""
+            SELECT DISTINCT game_id 
+            FROM like_games 
+            WHERE user_id = :uid 
+            LIMIT :lim
         """)
+        liked_result = db.execute(liked_query, {"uid": user_id, "lim": limit})
+        liked_ids = [int(row[0]) for row in liked_result.fetchall()]
         
-        owned_ids = [int(row[0]) for row in db.execute(owned_query, {"uid": user_id, "lim": limit}).fetchall()]
-        liked_ids = [int(row[0]) for row in db.execute(liked_query, {"uid": user_id, "lim": limit}).fetchall()]
-        reviewed_ids = [int(row[0]) for row in db.execute(reviewed_query, {"uid": user_id, "lim": limit}).fetchall()]
+        # 3) 리뷰에서 rating >= 4인 게임
+        reviewed_query = text("""
+            SELECT DISTINCT game_id 
+            FROM reviews 
+            WHERE user_id = :uid AND rating >= 4
+            LIMIT :lim
+        """)
+        reviewed_result = db.execute(reviewed_query, {"uid": user_id, "lim": limit})
+        reviewed_ids = [int(row[0]) for row in reviewed_result.fetchall()]
         
+        # 4) 중복 제거하면서 순서 유지 (owned > liked > reviewed 우선순위)
         seen = set()
         recent = []
         for gid in owned_ids + liked_ids + reviewed_ids:
@@ -97,12 +88,15 @@ def _user_recent_items_fallback(user_id: int, limit: int = 20) -> list[int]:
                 recent.append(gid)
                 if len(recent) >= limit:
                     break
+        
         return recent
-
 
 # ------------------------------
 # 헬퍼: 매핑 (CB/CF 분리)
 # ------------------------------
+def _game_to_cb_row(game_id: int) -> Optional[int]:
+    """게임 ID를 CB 행 인덱스로 변환 (전체 게임 매핑)"""
+    m = ArtifactLoader.get("item_to_row")
 def _game_to_cb_row(game_id: int) -> Optional[int]:
     """게임 ID를 CB 행 인덱스로 변환 (전체 게임 매핑)"""
     m = ArtifactLoader.get("item_to_row")
@@ -112,10 +106,14 @@ def _game_to_cb_row(game_id: int) -> Optional[int]:
 def _game_to_cf_row(game_id: int) -> Optional[int]:
     """게임 ID를 CF 행 인덱스로 변환 (신호 게임만 매핑)"""
     m = ArtifactLoader.get("cf_item_to_row")
+def _game_to_cf_row(game_id: int) -> Optional[int]:
+    """게임 ID를 CF 행 인덱스로 변환 (신호 게임만 매핑)"""
+    m = ArtifactLoader.get("cf_item_to_row")
     v = m.get(str(game_id))
     return int(v) if v is not None else None
 
 def _row_to_game_cb(row_idx: int) -> int:
+    """CB 행 인덱스를 게임 ID로 변환"""
     """CB 행 인덱스를 게임 ID로 변환"""
     # item_meta는 CB 행 순서(전체 게임)로 정렬되어 있음
     meta = ArtifactLoader.get("item_meta")
@@ -126,13 +124,20 @@ _cf_row_to_game_cache: Optional[dict[int, int]] = None
 
 def _cf_row_to_game(cf_row: int) -> Optional[int]:
     """CF 행 인덱스를 게임 ID로 변환 (캐시 사용)"""
+_cf_row_to_game_cache: Optional[dict[int, int]] = None
+
+def _cf_row_to_game(cf_row: int) -> Optional[int]:
+    """CF 행 인덱스를 게임 ID로 변환 (캐시 사용)"""
     global _cf_row_to_game_cache
     if _cf_row_to_game_cache is None:
         cf_map = ArtifactLoader.get("cf_item_to_row")  # {game_id: cf_row}
         # 역맵 만들기: cf_row -> game_id
         _cf_row_to_game_cache = {int(r): int(gid_str) for gid_str, r in cf_map.items()}
+        _cf_row_to_game_cache = {int(r): int(gid_str) for gid_str, r in cf_map.items()}
     return _cf_row_to_game_cache.get(int(cf_row))
 
+def _cf_row_to_cb_row(cf_row: int) -> Optional[int]:
+    """CF 행 인덱스를 CB 행 인덱스로 변환"""
 def _cf_row_to_cb_row(cf_row: int) -> Optional[int]:
     """CF 행 인덱스를 CB 행 인덱스로 변환"""
     gid = _cf_row_to_game(cf_row)
@@ -142,11 +147,90 @@ def _cf_row_to_cb_row(cf_row: int) -> Optional[int]:
 
 def _meta(row_idx: int) -> dict:
     """CB 행 인덱스에 해당하는 게임 메타데이터 반환"""
+    """CB 행 인덱스에 해당하는 게임 메타데이터 반환"""
     return ArtifactLoader.get("item_meta")[row_idx]
+
+# ------------------------------
+# 자연어 설명 생성
+# ------------------------------
+def _generate_explanation(score_info: dict, recent_games: list[int] = None) -> str:
+    """
+    점수 구성 요소를 분석하여 자연어 설명 생성
+    
+    Args:
+        score_info: 점수 정보 딕셔너리
+        recent_games: 사용자의 최근 상호작용 게임 리스트 (선택적)
+    
+    Returns:
+        자연어 설명 문자열
+    """
+    if not score_info:
+        return "인기 게임으로 추천되었습니다."
+    
+    explanations = []
+    
+    # CF 점수 기여도 확인 (가장 강한 신호 우선)
+    cf_zscore = score_info.get("cf_zscore", 0.0)
+    cb_zscore = score_info.get("cb_zscore", 0.0)
+    
+    # CF와 CB 중 더 강한 신호를 우선적으로 설명
+    if cf_zscore > 0.5 and cb_zscore > 0.5:
+        if cf_zscore > cb_zscore:
+            explanations.append("비슷한 취향의 사용자들이 좋아하는 게임이며")
+            explanations.append("플레이하신 게임과 유사한 콘텐츠를 가지고 있습니다")
+        else:
+            explanations.append("플레이하신 게임과 유사한 콘텐츠이며")
+            explanations.append("비슷한 취향의 사용자들도 좋아하는 게임입니다")
+    elif cf_zscore > 0.5:
+        explanations.append("비슷한 취향의 사용자들이 좋아하는 게임")
+    elif cb_zscore > 0.5:
+        explanations.append("플레이하신 게임과 유사한 콘텐츠를 가진 게임")
+    elif cf_zscore > 0:
+        explanations.append("다른 사용자들의 평가와 유사한 게임")
+    elif cb_zscore > 0:
+        explanations.append("선호하시는 게임과 비슷한 특징을 가진 게임")
+    
+    # 인기도 확인
+    popularity = score_info.get("popularity", 0.0)
+    if popularity > 1.0:
+        explanations.append("현재 매우 인기 있는 게임")
+    elif popularity > 0.5:
+        explanations.append("인기 있는 게임")
+    
+    # 참여도 확인
+    engagement = score_info.get("engagement", 0.0)
+    if engagement > 1.0:
+        explanations.append("많은 사용자들이 즐기고 있는 게임")
+    elif engagement > 0.5:
+        explanations.append("활발히 플레이되는 게임")
+    
+    # 신선도 확인
+    fresh = score_info.get("freshness", 0.0)
+    if fresh > 0.5:
+        days = score_info.get("days_since_release", None)
+        if days is not None and days < 90:
+            explanations.append("최근 출시된 신작")
+        elif days is not None and days < 180:
+            explanations.append("최근 출시된 게임")
+    
+    # 최종 설명 조합
+    if explanations:
+        if len(explanations) == 1:
+            return f"{explanations[0]}입니다."
+        elif len(explanations) == 2:
+            return f"{explanations[0]}이고, {explanations[1]}입니다."
+        else:
+            # 첫 번째는 주 이유, 나머지는 부가 설명
+            main = explanations[0]
+            others = ", ".join(explanations[1:])
+            return f"{main}이며, {others}입니다."
+    else:
+        return "개인화된 추천 게임입니다."
 
 # ------------------------------
 # 추천 메인
 # ------------------------------
+def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[int] = None) -> dict:
 def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[int] = None) -> dict:
     alpha = settings.ALPHA; beta = settings.BETA
     gamma = settings.GAMMA; delta = settings.DELTA; kappa = settings.KAPPA
@@ -198,9 +282,25 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         # 완전 콜드: 전역 인기 폴백
         meta = ArtifactLoader.get("item_meta")
         popular = sorted(meta, key=lambda x: (x["pop_z"] + 0.5*x["engage_z"]), reverse=True)[:TOPN]
+        popular_details = {}
+        for m in popular:
+            gid = int(m["game_id"])
+            popular_details[gid] = {
+                "cf_score": 0.0,
+                "cb_score": 0.0,
+                "cf_zscore": 0.0,
+                "cb_zscore": 0.0,
+                "freshness": freshness(m.get("days_since_release")),
+                "popularity": m.get("pop_z", 0.0),
+                "engagement": m.get("engage_z", 0.0),
+                "final_score": 0.0,
+                "days_since_release": m.get("days_since_release")
+            }
         return {
             "user_id": user_id,
-            "sections": [{"title": "지금 인기 급상승", "items": [int(m["game_id"]) for m in popular]}]
+            "sections": [{"title": "지금 인기 급상승", "items": [int(m["game_id"]) for m in popular]}],
+            "score_details": popular_details,
+            "recent_games": []  # 콜드 스타트
         }
 
     # -------- 하이브리드 재랭킹 (CB row 공간) --------
@@ -208,7 +308,14 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         """딕셔너리 값들의 평균과 표준편차 계산 (Z-score 정규화용)"""
         if not d:
             return (0.0, 1.0)
+    def zvals(d: dict[int, float]) -> tuple[float, float]:
+        """딕셔너리 값들의 평균과 표준편차 계산 (Z-score 정규화용)"""
+        if not d:
+            return (0.0, 1.0)
         v = np.array(list(d.values()))
+        mean_val = float(v.mean())
+        std_val = float(v.std()) if v.std() > 0 else 1.0
+        return (mean_val, std_val)
         mean_val = float(v.mean())
         std_val = float(v.std()) if v.std() > 0 else 1.0
         return (mean_val, std_val)
@@ -218,6 +325,8 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
 
     union_rows = set(cf_raw_cbspace.keys()) | set(cb_raw.keys())
     scored = []
+    score_details = {}  # 게임별 점수 구성 요소 저장
+    
     for r in union_rows:
         cfz = (cf_raw_cbspace.get(r, 0.0) - cf_mu) / cf_sd
         cbz = (cb_raw.get(r, 0.0) - cb_mu) / cb_sd
@@ -230,6 +339,20 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
 
         final = alpha*cfz + (1-alpha)*cbz + beta*fresh + gamma*pop + delta*eng - kappa*dislike_pen
         scored.append((final, r))
+        
+        # 점수 구성 요소 저장 (자연어 설명용)
+        gid = _row_to_game_cb(r)
+        score_details[gid] = {
+            "cf_score": cf_raw_cbspace.get(r, 0.0),
+            "cb_score": cb_raw.get(r, 0.0),
+            "cf_zscore": cfz,
+            "cb_zscore": cbz,
+            "freshness": fresh,
+            "popularity": pop,
+            "engagement": eng,
+            "final_score": final,
+            "days_since_release": m.get("days_since_release")  # 신선도 설명용
+        }
 
     scored.sort(key=lambda x: -x[0])
 
@@ -242,15 +365,24 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
     # 보유 게임 제외
     owned = _owned_game_ids(user_id)
     top_ids = []
+    top_details = {}  # 최종 추천 게임의 점수 정보
+    
     for _, r in scored:
         gid = _row_to_game_cb(r)
         if gid in owned:
             continue
         top_ids.append(gid)
+        if gid in score_details:
+            top_details[gid] = score_details[gid]
         if len(top_ids) >= TOPN:
             break
 
-    return {"user_id": user_id, "sections": [{"title": "하이브리드 추천", "items": top_ids}]}
+    return {
+        "user_id": user_id, 
+        "sections": [{"title": "하이브리드 추천", "items": top_ids}],
+        "score_details": top_details,  # 점수 정보 포함
+        "recent_games": recent  # 설명 생성용
+    }
 
 # ------------------------------
 # 유사 게임 (콘텐츠 기반, 상호작용 불필요)
