@@ -70,4 +70,28 @@ public class GameListRequestDto {
             explode = Explode.TRUE
     )
     private List<Integer> categories;
+
+    @ArraySchema(schema = @Schema(type = "string", allowableValues = {
+            "windows", "mac", "linux"
+    }))
+    @Parameter(
+            description = "지원 OS (windows|mac|linux), 여러 개 가능",
+            in = ParameterIn.QUERY,
+            array = @ArraySchema(schema = @Schema(type = "string")),
+            style = ParameterStyle.FORM,
+            explode = Explode.TRUE
+    )
+    private List<String> platforms;
+
+    @ArraySchema(schema = @Schema(type = "string", allowableValues = {
+            "ko", "en", "ja", "zh-cn", "zh-tw"
+    }))
+    @Parameter(
+            description = "지원 언어 한국어, 영어, 일본어, 중국어 간체, 중국어 번체 (ko|en|ja|zh-cn|zh-tw), 여러 개 가능",
+            in = ParameterIn.QUERY,
+            array = @ArraySchema(schema = @Schema(type = "string")),
+            style = ParameterStyle.FORM,
+            explode = Explode.TRUE
+    )
+    private List<String> languages;
 }
