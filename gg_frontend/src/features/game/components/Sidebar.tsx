@@ -10,6 +10,7 @@ import { Button } from "@/shared/components/ui/button";
 import { useState, useEffect, useMemo, useCallback, useId } from "react";
 import { gameApi, GenreAttribute } from "@/features/game/api/gameApi";
 
+
 interface SidebarProps {
   filters: GameFilters;
   onFilterChange: (newFilters: GameFilters) => void;
@@ -33,7 +34,7 @@ const Sidebar = ({
   // --- local states
   const [priceRange, setPriceRange] = useState<[number, number]>([
     filters.minPrice ?? 0,
-    filters.maxPrice ?? 100000,
+    filters.maxPrice ?? 1000000,
   ]);
   const [minRating, setMinRating] = useState<number>(filters.minRating ?? 0);
   const [minDiscount, setMinDiscount] = useState<number>(
@@ -259,7 +260,7 @@ const Sidebar = ({
               <input
                 type="range"
                 min={0}
-                max={10000000}
+                max={1000000}
                 step={1000}
                 value={priceRange[0]}
                 onChange={(e) => {

@@ -73,7 +73,7 @@ const ProfileWishlist = () => {
 
   if (loading && games.length === 0) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6">
         {Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} />)}
       </div>
     );
@@ -86,7 +86,7 @@ const ProfileWishlist = () => {
       <h1 className="text-3xl font-bold mb-8">{displayName}님의 위시리스트</h1>
       {games.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6">
             {games.map(game => (
               <GameCardWithWishlist
                 key={game.game_id}
