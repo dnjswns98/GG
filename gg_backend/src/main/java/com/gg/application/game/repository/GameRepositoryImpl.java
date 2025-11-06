@@ -158,9 +158,9 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         }
 
         // 3) 게임 기본 정보 조회 (rating이 필요한 경우에만 서브쿼리 포함)
+        NumberExpression<Float> ratingExpr = needsRating ? avgRating() : null;
         List<Tuple> baseRows;
         if (needsRating) {
-            NumberExpression<Float> ratingExpr = avgRating();
             baseRows = queryFactory
                     .select(
                             game.id,
@@ -202,9 +202,24 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         List<GameListResponseDto> content = baseRows.stream()
                 .map(row -> {
                     Long gameId = row.get(game.id);
-                    Float rating = needsRating 
-                            ? row.get(6, Float.class)  // rating은 7번째 컬럼 (0-based index 6)
-                            : 0.0f;
+                    Float rating = 0.0f;
+                    if (needsRating && ratingExpr != null) {
+                        // rating은 항상 인덱스 5에 있음 (select 절의 6번째 컬럼)
+                        // PostgreSQL의 cast(... as float)가 문자열로 반환될 수 있으므로
+                        // Object로 받아서 타입 확인 후 Float로 변환
+                        Object ratingObj = row.get(5, Object.class);
+                        if (ratingObj != null) {
+                            if (ratingObj instanceof Number) {
+                                rating = ((Number) ratingObj).floatValue();
+                            } else if (ratingObj instanceof String) {
+                                try {
+                                    rating = Float.parseFloat((String) ratingObj);
+                                } catch (NumberFormatException e) {
+                                    rating = 0.0f;
+                                }
+                            }
+                        }
+                    }
                     
                     return GameListResponseDto.builder()
                             .gameId(gameId)
