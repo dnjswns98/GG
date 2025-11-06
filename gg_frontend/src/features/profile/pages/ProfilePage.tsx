@@ -230,14 +230,14 @@ const Profile = () => {
    * @param emptyMessage - 게임이 없을 때 표시할 메시지
    * @param seeMoreLink - 더보기 링크 (10개 초과 시 사용)
    * @param getWishlistProps - 위시리스트 props 생성 함수
-   * @param showOwnedInsteadOfPrice - 가격 대신 "보유 중" 표시 여부
+   * @param showPlaytime - 가격 대신 플레이타임 표시 여부
    */
   const renderGameGrid = (
     games: Game[],
     emptyMessage: string,
     seeMoreLink: string,
     getWishlistProps?: (game: Game) => Partial<GameCardWithWishlistProps>,
-    showOwnedInsteadOfPrice: boolean = false,
+    showPlaytime: boolean = false,
   ) => {
     if (loading) {
       return (
@@ -264,8 +264,8 @@ const Profile = () => {
               game={game}
               initialWishlisted={wishlistProps.initialWishlisted}
               onWishlistChange={wishlistProps.onWishlistChange}
-              isOwned={showOwnedInsteadOfPrice || isGameOwned(game.game_id)}
-              showOwnedInsteadOfPrice={showOwnedInsteadOfPrice}
+              isOwned={showPlaytime || isGameOwned(game.game_id)}
+              showPlaytime={showPlaytime}
               openInModal={true}
             />
           );

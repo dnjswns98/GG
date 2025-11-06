@@ -11,10 +11,11 @@ export interface GameCardWithWishlistProps {
   onWishlistChange?: (next: boolean) => void;
   isOwned?: boolean;
   showOwnedInsteadOfPrice?: boolean;
+  showPlaytime?: boolean;
   openInModal?: boolean;
 }
 
-const GameCardWithWishlist = ({ game, initialWishlisted, onWishlistChange, isOwned, showOwnedInsteadOfPrice, openInModal }: GameCardWithWishlistProps) => {
+const GameCardWithWishlist = ({ game, initialWishlisted, onWishlistChange, isOwned, showOwnedInsteadOfPrice, showPlaytime, openInModal }: GameCardWithWishlistProps) => {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
   const { isWishlisted: checkWishlisted, toggle, isLoading: wishlistLoading, isPending } = useWishlist();
@@ -61,7 +62,7 @@ const GameCardWithWishlist = ({ game, initialWishlisted, onWishlistChange, isOwn
     [isLoggedIn, wishlisted, handleToggle, loading],
   );
 
-  return <GameCard game={game} wishlist={wishlistConfig} isOwned={isOwned} showOwnedInsteadOfPrice={showOwnedInsteadOfPrice} openInModal={openInModal} />;
+  return <GameCard game={game} wishlist={wishlistConfig} isOwned={isOwned} showOwnedInsteadOfPrice={showOwnedInsteadOfPrice} showPlaytime={showPlaytime} openInModal={openInModal} />;
 };
 
 export default GameCardWithWishlist;

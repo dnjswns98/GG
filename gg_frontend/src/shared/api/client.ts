@@ -58,7 +58,7 @@ api.interceptors.response.use(
 
 // Chatbot API client (uses Vite proxy in development)
 export const chatApiClient = axios.create({
-    baseURL: import.meta.env.VITE_CHAT_API_BASE_UR,  // Empty string to use Vite proxy
+    baseURL: import.meta.env.VITE_CHAT_API_BASE_URL,  // Empty string to use Vite proxy
     timeout: 30000, // 30 seconds for AI responses
 })
 

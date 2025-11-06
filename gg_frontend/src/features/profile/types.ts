@@ -35,6 +35,7 @@ export interface WishlistGameItem {
 export interface LibraryGameItem {
   gameId: number;
   gameName: string;
+  headerImage?: string;
   rating?: number;
   likeCount?: number;
   playtime2weeks?: number;
