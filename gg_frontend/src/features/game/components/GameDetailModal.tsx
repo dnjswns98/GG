@@ -94,7 +94,14 @@
 //         // 1. 유사한 게임 ID 목록 가져오기 (k=4)
 //         const similarResponse = await recommendationApi.getSimilarGames(openGameId, 4);
 
-//         const similarGameIds = similarResponse.items;
+        // if (similarGameIds && similarGameIds.length > 0) {
+        //   // 2. 각 ID에 대해 상세 정보를 병렬로 가져오기
+        //   const similarGamesPromises = similarGameIds.map(async (simId) => {
+        //     try {
+        //       const gameId = typeof simId === 'object' && simId !== null
+        //         ? (simId as any).game_id || (simId as any).gameId || Number(simId)
+        //         : Number(simId);
+        //       const simGameData = await gameApi.getGameDetail(gameId);
 
 //         if (similarGameIds && similarGameIds.length > 0) {
 //           // 2. 각 ID에 대해 상세 정보를 병렬로 가져오기
