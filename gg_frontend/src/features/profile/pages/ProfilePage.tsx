@@ -264,14 +264,8 @@ const Profile = () => {
               game={game}
               initialWishlisted={wishlistProps.initialWishlisted}
               onWishlistChange={wishlistProps.onWishlistChange}
-<<<<<<< Updated upstream
               isOwned={showPlaytime || isGameOwned(game.game_id)}
               showPlaytime={showPlaytime}
-              openInModal={true}
-=======
-              isOwned={showOwnedInsteadOfPrice || isGameOwned(game.game_id)}
-              showOwnedInsteadOfPrice={showOwnedInsteadOfPrice}
->>>>>>> Stashed changes
             />
           );
         })}

@@ -11,23 +11,10 @@ export interface GameCardWithWishlistProps {
   onWishlistChange?: (next: boolean) => void;
   isOwned?: boolean;
   showOwnedInsteadOfPrice?: boolean;
-<<<<<<< Updated upstream
   showPlaytime?: boolean;
-  openInModal?: boolean;
 }
 
-const GameCardWithWishlist = ({ game, initialWishlisted, onWishlistChange, isOwned, showOwnedInsteadOfPrice, showPlaytime, openInModal }: GameCardWithWishlistProps) => {
-=======
-}
-
-const GameCardWithWishlist = ({
-  game,
-  initialWishlisted,
-  onWishlistChange,
-  isOwned,
-  showOwnedInsteadOfPrice,
-}: GameCardWithWishlistProps) => {
->>>>>>> Stashed changes
+const GameCardWithWishlist = ({ game, initialWishlisted, onWishlistChange, isOwned, showOwnedInsteadOfPrice, showPlaytime }: GameCardWithWishlistProps) => {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
   const {
@@ -90,18 +77,7 @@ const GameCardWithWishlist = ({
     [isLoggedIn, wishlisted, handleToggle, loading]
   );
 
-<<<<<<< Updated upstream
-  return <GameCard game={game} wishlist={wishlistConfig} isOwned={isOwned} showOwnedInsteadOfPrice={showOwnedInsteadOfPrice} showPlaytime={showPlaytime} openInModal={openInModal} />;
-=======
-  return (
-    <GameCard
-      game={game}
-      wishlist={wishlistConfig}
-      isOwned={isOwned}
-      showOwnedInsteadOfPrice={showOwnedInsteadOfPrice}
-    />
-  );
->>>>>>> Stashed changes
+  return <GameCard game={game} wishlist={wishlistConfig} isOwned={isOwned} showOwnedInsteadOfPrice={showOwnedInsteadOfPrice} showPlaytime={showPlaytime} />;
 };
 
 export default GameCardWithWishlist;
