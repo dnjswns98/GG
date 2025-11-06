@@ -18,7 +18,7 @@ public class GameFilterPredicates {
     public BooleanExpression excludeGamesHavingAllThreeTags(Boolean applyFilter) {
         if (Boolean.FALSE.equals(applyFilter)) return null;
 
-        return JPAExpressions
+        BooleanExpression excludeTwoTags = JPAExpressions
                 .selectOne()
                 .from(gameAttribute)
                 .where(
@@ -27,14 +27,22 @@ public class GameFilterPredicates {
                 )
                 .groupBy(gameAttribute.game.id) // ★ 게임 단위로 그룹핑
                 .having(gameAttribute.attribute.id.countDistinct().eq(2L)) // ★ Long 비교
-                .notExists(); // 세 태그 모두 가진 경우가 존재하지 않아야 함 → 제외
+                .exists();
+
+        BooleanExpression nameContainsBadWords =
+                game.gameName.containsIgnoreCase("sex")
+                        .or(game.gameName.containsIgnoreCase("hentai"))
+                        .or(game.gameName.containsIgnoreCase("ero"))
+                        .or(game.gameName.containsIgnoreCase("girl"));
+
+        return excludeTwoTags.or(nameContainsBadWords).not();
     }
 
     /** 외부 FROM이 Review 등이고, 게임 id 경로만 있을 때 사용 */
     public BooleanExpression excludeGamesHavingAllThreeTagsOn(NumberExpression<Long> outerGameId, Boolean applyFilter) {
         if (Boolean.FALSE.equals(applyFilter)) return null;
 
-        return JPAExpressions
+        BooleanExpression excludeTwoTags = JPAExpressions
                 .selectOne()
                 .from(gameAttribute)
                 .where(
@@ -43,6 +51,22 @@ public class GameFilterPredicates {
                 )
                 .groupBy(gameAttribute.game.id)
                 .having(gameAttribute.attribute.id.countDistinct().eq(2L))
-                .notExists();
+                .exists();
+
+        BooleanExpression nameMatches = JPAExpressions
+                .selectOne()
+                .from(game)
+                .where(
+                        game.id.eq(outerGameId)
+                                .and(
+                                        game.gameName.containsIgnoreCase("sex")
+                                                .or(game.gameName.containsIgnoreCase("hentai"))
+                                                .or(game.gameName.containsIgnoreCase("ero"))
+                                                .or(game.gameName.containsIgnoreCase("girl"))
+                                )
+                )
+                .exists();
+
+        return excludeTwoTags.or(nameMatches).not();
     }
 }
