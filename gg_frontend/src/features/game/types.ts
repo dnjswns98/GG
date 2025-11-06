@@ -1,5 +1,6 @@
 import type { PageResponse } from '@/shared/types';
 
+
 export interface Genre {
   genre_id: number;
   genre_name: string;
@@ -102,40 +103,23 @@ export interface GameFilters {
   q?: string;
   sort?: 'rating' | 'price' | 'releaseDate' | 'discount' | 'like' | 'averagePlaytime2weeks' | 'averagePlaytimeForever';
   order?: 'asc' | 'desc';
-  genres?: string[];
-  categories?: string[];
-  tags?: string[];
+  genres?: number[];
+  categories?: number[];
+  tags?: number[];
+  platforms?: ('windows' | 'mac' | 'linux')[];
+  languages?: ('ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw')[];
   minPrice?: number;
   maxPrice?: number;
   minRating?: number;
   discountFrom?: number;
   releasedFrom?: string;
   releasedTo?: string;
-  platforms?: ('windows' | 'mac' | 'linux')[];
-  languages?: ('ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw')[];
-  onSale?: boolean;
+  onSale?: boolean; // UI 헬퍼용 (실제 API 요청엔 포함되지 않고 handleFilterChange에서 변환됨)
 }
 
 export interface GetGamesParams extends GameFilters {
   page?: number;
-  limit?: number;
-}
-
-export interface GameListParams {
-  q?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  minRating?: number;
-  discountFrom?: number;
-  releasedFrom?: string;
-  releasedTo?: string;
-  genres?: string[];
-  tags?: string[];
-  categories?: string[];
-  page?: number;
   size?: number;
-  sort?: 'rating' | 'price' | 'releaseDate' | 'discount' | 'like' | 'averagePlaytime2weeks' | 'averagePlaytimeForever';
-  order?: 'asc' | 'desc';
 }
 
 export interface GameListItem {
@@ -237,4 +221,9 @@ export interface PopularApiResponse {
   size: number;
   total: number;
   items: PopularGameItem[]; // 'popular_items' 대신 'items' 필드를 사용합니다.
+}
+
+export interface Attribute {
+  attributeId: number;
+  attributeName: string;
 }

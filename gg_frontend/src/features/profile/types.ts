@@ -115,3 +115,7 @@ export interface UserSummary {
   totalHelpfulCount: number;
   ownedGenreRatio: GenreRatio[];
 }
+
+export interface TagResponse {
+  enabled: boolean;
+}

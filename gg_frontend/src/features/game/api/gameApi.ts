@@ -1,5 +1,5 @@
 import { api } from '@/shared/api/client'
-import { GameDetailResponse, GameListParams, GameListResponse, GameMediaResponse } from '@/features/game/types'
+import { GameDetailResponse, GetGamesParams, GameListResponse, GameMediaResponse } from '@/features/game/types'
 
 export const gameApi = {
   /*
@@ -15,7 +15,7 @@ export const gameApi = {
    * @param params - 필터, 정렬, 페이징 처리
    * @returns 페이징 처리된 게임 목록
    */
-  getGames: async (params?: GameListParams): Promise<GameListResponse> => {
+  getGames: async (params?: GetGamesParams): Promise<GameListResponse> => {
     const response = await api.get<GameListResponse>('/api/games', { params })
     return response.data
   },
@@ -32,6 +32,16 @@ export const gameApi = {
       // 401 에러 등 발생 시 null 반환하여 앱이 중단되지 않도록 함
       console.warn(`Failed to fetch media for game ${gameId}`, error)
       return null
-    }
+    }gameApi.getGenres()
   },
+
+  getGenres: async (): Promise<GenreAttribute[]> => {
+    const response = await api.get<GenreAttribute[]>('/api/attribute/genre');
+    return response.data;
+  },
+}
+
+export interface GenreAttribute {
+  attributeId: number;
+  attributeName: string;
 }
