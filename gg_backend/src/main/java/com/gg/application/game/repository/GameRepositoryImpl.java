@@ -248,15 +248,15 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             where.and(game.releaseDate.loe(req.getReleasedTo()));
         }
 
-        // OS 필터
+        // OS 필터 (AND 조건: 여러 개 선택 시 모두 지원해야 함)
         if (req.getPlatforms() != null && !req.getPlatforms().isEmpty()) {
             BooleanBuilder os = new BooleanBuilder();
             for (String p : req.getPlatforms()) {
                 if (p == null) continue;
                 switch (p.toLowerCase()) {
-                    case "windows" -> os.or(game.isWindow.isTrue());
-                    case "mac"     -> os.or(game.isMac.isTrue());
-                    case "linux"   -> os.or(game.isLinux.isTrue());
+                    case "windows" -> os.and(game.isWindow.isTrue());
+                    case "mac"     -> os.and(game.isMac.isTrue());
+                    case "linux"   -> os.and(game.isLinux.isTrue());
                 }
             }
             if (os.hasValue()) {
@@ -320,16 +320,41 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     private BooleanExpression existsAttributeIn(AttributeType type, List<Integer> attributeIds) {
         if (attributeIds == null || attributeIds.isEmpty()) return null;
 
-        return JPAExpressions
-                .selectOne()
-                .from(gameAttribute)
-                .join(gameAttribute.attribute, attribute)
-                .where(
-                        gameAttribute.id.gameId.eq(game.id)
-                                .and(attribute.type.eq(type))
-                                .and(attribute.id.in(attributeIds))
-                )
-                .exists();
+        // 여러 개 선택 시 AND 조건: 각 속성에 대해 개별 EXISTS 조건을 만들고 모두 AND로 연결
+        if (attributeIds.size() == 1) {
+            // 단일 항목인 경우 기존 로직 사용
+            return JPAExpressions
+                    .selectOne()
+                    .from(gameAttribute)
+                    .join(gameAttribute.attribute, attribute)
+                    .where(
+                            gameAttribute.id.gameId.eq(game.id)
+                                    .and(attribute.type.eq(type))
+                                    .and(attribute.id.eq(attributeIds.get(0)))
+                    )
+                    .exists();
+        } else {
+            // 여러 항목인 경우: 각각에 대해 EXISTS 조건을 만들고 모두 AND로 연결
+            BooleanExpression result = null;
+            for (Integer attributeId : attributeIds) {
+                BooleanExpression exists = JPAExpressions
+                        .selectOne()
+                        .from(gameAttribute)
+                        .join(gameAttribute.attribute, attribute)
+                        .where(
+                                gameAttribute.id.gameId.eq(game.id)
+                                        .and(attribute.type.eq(type))
+                                        .and(attribute.id.eq(attributeId))
+                        )
+                        .exists();
+                if (result == null) {
+                    result = exists;
+                } else {
+                    result = result.and(exists);
+                }
+            }
+            return result;
+        }
     }
 
     private BooleanExpression existsAttributeNamesIn(AttributeType type, List<String> attributeNames) {
@@ -399,16 +424,41 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     private BooleanExpression existsLanguageIn(List<String> languageNames) {
         if (languageNames == null || languageNames.isEmpty()) return null;
 
-        return JPAExpressions
-                .selectOne()
-                .from(gameAttribute)
-                .join(gameAttribute.attribute, attribute)
-                .where(
-                        gameAttribute.id.gameId.eq(game.id)
-                                .and(attribute.type.eq(AttributeType.language))
-                                .and(attribute.name.in(languageNames))
-                )
-                .exists();
+        // 여러 개 선택 시 AND 조건: 각 언어에 대해 개별 EXISTS 조건을 만들고 모두 AND로 연결
+        if (languageNames.size() == 1) {
+            // 단일 항목인 경우 기존 로직 사용
+            return JPAExpressions
+                    .selectOne()
+                    .from(gameAttribute)
+                    .join(gameAttribute.attribute, attribute)
+                    .where(
+                            gameAttribute.id.gameId.eq(game.id)
+                                    .and(attribute.type.eq(AttributeType.language))
+                                    .and(attribute.name.eq(languageNames.get(0)))
+                    )
+                    .exists();
+        } else {
+            // 여러 항목인 경우: 각각에 대해 EXISTS 조건을 만들고 모두 AND로 연결
+            BooleanExpression result = null;
+            for (String languageName : languageNames) {
+                BooleanExpression exists = JPAExpressions
+                        .selectOne()
+                        .from(gameAttribute)
+                        .join(gameAttribute.attribute, attribute)
+                        .where(
+                                gameAttribute.id.gameId.eq(game.id)
+                                        .and(attribute.type.eq(AttributeType.language))
+                                        .and(attribute.name.eq(languageName))
+                        )
+                        .exists();
+                if (result == null) {
+                    result = exists;
+                } else {
+                    result = result.and(exists);
+                }
+            }
+            return result;
+        }
     }
 
     private List<String> normalizeLanguages(List<String> langs) {
