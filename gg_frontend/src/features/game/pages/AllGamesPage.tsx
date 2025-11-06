@@ -51,7 +51,7 @@ const AllGamesPage = () => {
   const { data, isPending, isFetching } = useQuery({
     queryKey: ['games', 'all', searchParams.toString()],
     queryFn: () => gameApi.getGames({
-      size: 30,
+      size: 24,
       page,
       ...filters
     }),
