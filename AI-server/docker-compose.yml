@@ -13,7 +13,6 @@ services:
       - LANGCHAIN_API_KEY=${LANGCHAIN_API_KEY}
       - LANGCHAIN_PROJECT=${LANGCHAIN_PROJECT}
       - LLM_ENDPOINT=${LLM_ENDPOINT}
-      - SSL_ENABLED=true
     env_file:
       - .env
     restart: unless-stopped

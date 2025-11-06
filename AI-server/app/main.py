@@ -28,15 +28,14 @@ app = FastAPI(
 # CORS 설정
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["https://goodgamefinder.xyz", "https://localhost:8443",  "http://localhost:8443",  "https://3.38.180.144:8443",],
     allow_credentials=True,
-    allow_methods=["POST"],
+    allow_methods=["POST", "GET"],
     allow_headers=["*"],
 )
 
 # 라우터 등록
 app.include_router(chat.router, prefix="/api/v1", tags=["chat"])
-
 
 @app.get("/")
 async def root():
