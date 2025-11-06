@@ -266,7 +266,6 @@ const Profile = () => {
               onWishlistChange={wishlistProps.onWishlistChange}
               isOwned={showPlaytime || isGameOwned(game.game_id)}
               showPlaytime={showPlaytime}
-              openInModal={true}
             />
           );
         })}

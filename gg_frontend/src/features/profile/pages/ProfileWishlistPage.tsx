@@ -98,7 +98,6 @@ const ProfileWishlist = () => {
                   }
                 }}
                 isOwned={isGameOwned(game.game_id)}
-                openInModal={true}
               />
             ))}
           </div>
