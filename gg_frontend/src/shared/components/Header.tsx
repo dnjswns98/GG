@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Gamepad2, Search, User, Menu } from 'lucide-react';
 
-import { useAuth } from '@/shared/contexts/AuthContext';
+// 경로 에러를 수정하기 위해 상대 경로로 변경합니다.
+import { useAuth } from '../contexts/AuthContext';
 
 interface HeaderProps {
-  /** 현재 페이지가 홈페이지인지 여부 */
-  isHomePage: boolean;
   /** 모바일 메뉴 토글 핸들러 */
   onToggleMobileMenu: () => void;
 }
@@ -15,7 +14,7 @@ interface HeaderProps {
  * 애플리케이션의 헤더 컴포넌트입니다.
  * 로고, 네비게이션 링크, 검색창, 테마 토글 버튼을 포함합니다.
  */
-const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
+const Header = ({ onToggleMobileMenu }: HeaderProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
@@ -53,6 +52,10 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
     if (path === '/') {
         return location.pathname === '/';
     }
+    // 프로필은 정확히 /profile/username 일치할 때만 활성화
+    if (path.startsWith('/profile')) {
+      return location.pathname === path;
+    }
     return location.pathname.startsWith(path);
   };
 
@@ -64,18 +67,22 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
     <header className="sticky top-0 z-40 w-full border-b border-zinc-700 bg-zinc-950/50 backdrop-blur-sm">
       <nav className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-4">
-          {isHomePage && (
-            <button onClick={onToggleMobileMenu} className="md:hidden p-2 -ml-2 focus-ring rounded-md" aria-label="필터 메뉴 열기">
-              <Menu className="w-6 h-6" />
-            </button>
-          )}
+          <button
+            onClick={onToggleMobileMenu}
+            // 'md:hidden'을 'lg:hidden'으로 변경하여 네비게이션 메뉴와 동일한 중단점에서 전환되도록 합니다.
+            className="lg:hidden p-2 -ml-2 focus-ring rounded-md"
+            aria-label="메뉴 열기" 
+          >
+            <Menu className="w-6 h-6" />
+          </button>
           <Link to="/" className="flex items-center gap-2 text-neutral-200" aria-label="홈페이지로 이동">
             <Gamepad2 className="w-8 h-8 text-blue-500" />
             <span className="text-xl font-semibold hidden sm:inline">GG</span>
           </Link>
         </div>
 
-        <div className="hidden md:flex items-center gap-8" role="navigation" aria-label="메인 네비게이션">
+        {/* 이 네비게이션 바는 'lg' (1024px) 이상에서 보입니다. */}
+        <div className="hidden lg:flex items-center gap-8" role="navigation" aria-label="메인 네비게이션">
           <Link
             to="/all-games"
             className={isActive('/all-games') ? activeLinkClass : inactiveLinkClass}
@@ -104,12 +111,13 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
              className={isActive('/akinator') ? activeLinkClass : inactiveLinkClass}
              aria-label="아키네이터로 이동"
           >
-              아키네이터
+             아키네이터
           </Link>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-4">
-          <form onSubmit={handleSearch} className="relative">
+          {/* 검색창은 'md' (768px) 이상에서 보입니다. */}
+          <form onSubmit={handleSearch} className="relative hidden md:block">
             <input
               type="search"
               placeholder="게임 검색..."

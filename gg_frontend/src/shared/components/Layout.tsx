@@ -32,7 +32,6 @@ const Layout = () => {
   return (
     <div className="bg-background min-h-screen text-primary">
       <Header
-        isHomePage={location.pathname === '/'}
         onToggleMobileMenu={() => setMobileMenuOpen(!isMobileMenuOpen)}
       />
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">

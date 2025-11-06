@@ -200,7 +200,10 @@ const GameDetail = () => {
         {/* 왼쪽 메인 영역 (기존과 동일) */}
         <div className="lg:col-span-2">
           <Section title="게임 설명">
-            <p className="text-muted leading-relaxed">{game.game_description}</p>
+            <div 
+              className="text-muted leading-relaxed space-y-4" // space-y-4는 p태그 간 간격을 위해 추가 (선택사항)
+              dangerouslySetInnerHTML={{ __html: game.game_description }} 
+            />
           </Section>
           
            <Section title="스크린샷">
