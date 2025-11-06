@@ -102,7 +102,10 @@ const GameDetailModal = () => {
           // 2. 각 ID에 대해 상세 정보를 병렬로 가져오기
           const similarGamesPromises = similarGameIds.map(async (simId) => {
             try {
-              const simGameData = await gameApi.getGameDetail(simId);
+              const gameId = typeof simId === 'object' && simId !== null
+                ? (simId as any).game_id || (simId as any).gameId || Number(simId)
+                : Number(simId);
+              const simGameData = await gameApi.getGameDetail(gameId);
 
               // 3. 데이터 변환 및 병합
               const simConvertedGame = convertToGameType(simGameData);
