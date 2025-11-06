@@ -28,8 +28,12 @@ export interface LikeGame {
 export interface WishlistGameItem {
   gameId: number;
   gameName: string;
-  headerImage?: string;
   gameInitialPrice?: number;
+  gameDiscount?: number; 
+  gameFinalPrice?: number; 
+  rating?: number; 
+  headerImage?: string;
+  genres?: string[]; 
 }
 
 export interface LibraryGameItem {

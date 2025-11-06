@@ -32,7 +32,7 @@ export const gameApi = {
       // 401 에러 등 발생 시 null 반환하여 앱이 중단되지 않도록 함
       console.warn(`Failed to fetch media for game ${gameId}`, error)
       return null
-    }gameApi.getGenres()
+    }
   },
 
   getGenres: async (): Promise<GenreAttribute[]> => {
