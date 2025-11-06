@@ -8,16 +8,16 @@ import GameCardWithWishlist from '@/features/profile/components/GameCardWithWish
 import ReviewList from '@/features/profile/components/ReviewList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import ImageWithFallback from '@/shared/components/ImageWithFallback';
-import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
+// 아이콘 추가 임포트 (Globe, Building2, User, Hash)
+import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight, Globe, Building2, User, Hash } from 'lucide-react';
 import EmptyState from '@/shared/components/EmptyState';
 import { formatKRW } from '@/shared/lib/utils';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useWishlist } from '@/features/profile/hooks/useWishlist';
 
-/**
- * 백엔드 응답(camelCase)을 프론트엔드 타입(snake_case)으로 변환합니다.
- */
+// ... (convertToGameType 함수는 기존과 동일) ...
 const convertToGameType = (response: GameDetailResponse): Game => {
+    // ... 기존 코드 유지 ...
   return {
     game_id: response.gameId,
     game_name: response.gameName,
@@ -28,9 +28,9 @@ const convertToGameType = (response: GameDetailResponse): Game => {
     game_description: response.gameDescription,
     positive: response.positive,
     negative: response.negative,
-    is_window: response.isWindow, // 수정: window → is_window
-    is_mac: response.isMac, // 수정: mac → is_mac
-    is_linux: response.isLinux, // 수정: linux → is_linux
+    is_window: response.isWindow,
+    is_mac: response.isMac,
+    is_linux: response.isLinux,
     average_playtime_2weeks: response.averagePlaytime2weeks,
     average_playtime_forever: response.averagePlaytimeForever,
     peak_ccu: response.peakCcu,
@@ -42,19 +42,15 @@ const convertToGameType = (response: GameDetailResponse): Game => {
     developers: response.developers,
     publishers: response.publishers,
     supported_languages: response.languages,
-    // 누락된 필수 속성 추가
-    header_image: '', // 백엔드 응답에 없으므로 빈 문자열로 설정
+    header_image: '',
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     is_deleted: false,
   };
 };
 
-/**
- * 게임 상세 정보 페이지 컴포넌트입니다.
- * 선택된 게임의 상세 정보와 유사한 게임 목록을 표시합니다.
- */
 const GameDetail = () => {
+  // ... (기존 state 및 hooks 유지) ...
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
@@ -66,10 +62,8 @@ const GameDetail = () => {
   const dragStartX = useRef<number | null>(null);
   const { isWishlisted: checkWishlisted, toggle, isLoading: wishlistLoading, isPending } = useWishlist();
 
-  useEffect(() => {
-    /**
-     * 컴포넌트가 마운트되거나 게임 ID가 변경될 때 게임 데이터를 가져옵니다.
-     */
+  // ... (useEffect 및 이벤트 핸들러들은 기존과 동일) ...
+   useEffect(() => {
     const fetchGameData = async () => {
       if (!id) return;
       setLoading(true);
@@ -77,57 +71,34 @@ const GameDetail = () => {
 
       try {
         const numericId = parseInt(id, 10);
-
-        // 게임 상세 정보 호출
         const gameData = await gameApi.getGameDetail(numericId);
-
-        // Game 객체 생성
         const convertedGame = convertToGameType(gameData);
         convertedGame.header_image = gameData.headerImage || '';
         convertedGame.screenshots = gameData.screenshots || [];
         setGame(convertedGame);
         setActiveScreenshot(0);
 
-        // 1. 유사한 게임 ID 목록 가져오기 (k=4)
         const similarResponse = await similarApi.getSimilarGameIds(numericId, 4);
         const similarGameIds = similarResponse.items;
 
         if (similarGameIds && similarGameIds.length > 0) {
-          // 2. 각 ID에 대해 상세 정보를 병렬로 가져오기
           const similarGamesPromises = similarGameIds.map(async (simId) => {
             try {
-              // simId가 객체일 경우를 대비하여 숫자로 변환
-              const gameId = typeof simId === 'object' && simId !== null
+               const gameId = typeof simId === 'object' && simId !== null
                 ? (simId as any).game_id || (simId as any).gameId || Number(simId)
                 : Number(simId);
-
-              // 메인 게임을 가져올 때와 동일한 로직 사용
               const simGameData = await gameApi.getGameDetail(gameId);
-
-              // 3. 데이터 변환 및 병합
               const simConvertedGame = convertToGameType(simGameData);
               simConvertedGame.header_image = simGameData.headerImage || '';
-
-              // GameCardWithWishlist는 header_image만 필요합니다.
               return simConvertedGame;
-
             } catch (err) {
-              const gameId = typeof simId === 'object' && simId !== null
-                ? (simId as any).game_id || (simId as any).gameId || simId
-                : simId;
-              console.error(`Failed to fetch details for similar game ${gameId}:`, err);
-              return null; // 하나가 실패해도 전체가 중단되지 않도록 null 반환
+              console.error(`Failed to fetch details for similar game ${simId}:`, err);
+              return null;
             }
           });
-
-          // 4. 모든 Promise가 완료될 때까지 대기
           const fullSimilarGames = await Promise.all(similarGamesPromises);
-          
-          // 5. null이 아닌 게임들만 필터링하여 상태 업데이트
           setSimilarGames(fullSimilarGames.filter(game => game !== null) as Game[]);
         }
-        // --- [수정] 로직 종료 ---
-
       } catch (err) {
         console.error('Failed to fetch game data:', err);
         setError('게임 정보를 불러오는데 실패했습니다.');
@@ -136,7 +107,6 @@ const GameDetail = () => {
         setLoading(false);
       }
     };
-
     fetchGameData();
   }, [id]);
 
@@ -144,15 +114,11 @@ const GameDetail = () => {
 
   const toggleWishlist = useCallback(async () => {
     if (!game) return;
-
     if (!isLoggedIn) {
       navigate('/login');
       return;
     }
-
-    if (wishlistLoading || isPending) {
-      return;
-    }
+    if (wishlistLoading || isPending) return;
 
     try {
       await toggle(
@@ -173,21 +139,16 @@ const GameDetail = () => {
     [wishlistLoading, isPending],
   );
 
-  if (loading) {
-    return <div className="text-center py-20">게임 정보를 불러오는 중...</div>;
-  }
+  if (loading) return <div className="text-center py-20">게임 정보를 불러오는 중...</div>;
+  if (error) return <EmptyState message={error} />;
+  if (!game) return <EmptyState message="게임을 찾을 수 없습니다." />;
 
-  if (error) {
-    return <EmptyState message={error} />;
-  }
-
-  if (!game) {
-    return <EmptyState message="게임을 찾을 수 없습니다." />;
-  }
+  // --- 태그와 장르를 합쳐서 중복 제거 후 표시하기 위한 준비 ---
+  const uniqueTags = Array.from(new Set([...(game.genres || []), ...(game.tags || [])]));
 
   return (
     <div>
-      {/* 게임 커버 이미지 및 제목 */}
+      {/* --- 상단 히어로 섹션 (기존과 동일) --- */}
       <div className="relative h-64 md:h-96 rounded-xl overflow-hidden mb-8">
         <ImageWithFallback src={game.header_image} alt={`${game.game_name} 커버`} className="w-full h-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
@@ -211,42 +172,32 @@ const GameDetail = () => {
       </div>
       
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* 왼쪽 메인 영역 (기존과 동일) */}
         <div className="lg:col-span-2">
-          {/* 게임 개요 */}
           <Section title="게임 설명">
             <p className="text-muted leading-relaxed">{game.game_description}</p>
           </Section>
-          {/* 스크린샷 */}
+          
            <Section title="스크린샷">
             {game.screenshots && game.screenshots.length > 0 ? (
               <div className="space-y-4">
                 <div
                   className="relative aspect-video bg-background rounded-xl overflow-hidden shadow-soft select-none"
-                  onPointerDown={(e) => {
-                    dragStartX.current = e.clientX;
-                  }}
+                  onPointerDown={(e) => { dragStartX.current = e.clientX; }}
                   onPointerMove={(e) => {
                     if (dragStartX.current === null) return;
-                    const delta = e.clientX - dragStartX.current;
-                    if (Math.abs(delta) > 12) {
-                      e.preventDefault();
-                    }
+                    if (Math.abs(e.clientX - dragStartX.current) > 12) e.preventDefault();
                   }}
                   onPointerUp={(e) => {
                     if (dragStartX.current === null) return;
                     const delta = e.clientX - dragStartX.current;
                     if (Math.abs(delta) > 60) {
-                      if (delta > 0) {
-                        setActiveScreenshot((prev) => (prev - 1 + game.screenshots!.length) % game.screenshots!.length);
-                      } else {
-                        setActiveScreenshot((prev) => (prev + 1) % game.screenshots!.length);
-                      }
+                      if (delta > 0) setActiveScreenshot((prev) => (prev - 1 + game.screenshots!.length) % game.screenshots!.length);
+                      else setActiveScreenshot((prev) => (prev + 1) % game.screenshots!.length);
                     }
                     dragStartX.current = null;
                   }}
-                  onPointerLeave={() => {
-                    dragStartX.current = null;
-                  }}
+                  onPointerLeave={() => { dragStartX.current = null; }}
                 >
                   <ImageWithFallback
                     src={game.screenshots[activeScreenshot]}
@@ -254,64 +205,33 @@ const GameDetail = () => {
                     className="w-full h-full object-cover pointer-events-none select-none"
                     draggable={false}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setActiveScreenshot((prev) => (prev - 1 + game.screenshots!.length) % game.screenshots!.length)}
-                    className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring"
-                    aria-label="이전 스크린샷"
-                  >
+                  <button type="button" onClick={() => setActiveScreenshot((prev) => (prev - 1 + game.screenshots!.length) % game.screenshots!.length)} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring" aria-label="이전 스크린샷">
                     <ChevronLeft className="w-6 h-6" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveScreenshot((prev) => (prev + 1) % game.screenshots!.length)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring"
-                    aria-label="다음 스크린샷"
-                  >
+                  <button type="button" onClick={() => setActiveScreenshot((prev) => (prev + 1) % game.screenshots!.length)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring" aria-label="다음 스크린샷">
                     <ChevronRight className="w-6 h-6" />
                   </button>
                 </div>
-
                 <div className="flex items-center justify-center gap-3">
                   {(() => {
                     const total = game.screenshots!.length;
                     const windowSize = Math.min(total, 7);
                     const half = Math.floor(windowSize / 2);
-
                     let start = activeScreenshot - half;
                     let end = activeScreenshot + half + 1;
-
-                    if (start < 0) {
-                      end += -start;
-                      start = 0;
-                    }
-                    if (end > total) {
-                      const diff = end - total;
-                      start = Math.max(0, start - diff);
-                      end = total;
-                    }
-
-                    const visibleIndexes = Array.from({ length: end - start }, (_, idx) => start + idx);
-
-                    return visibleIndexes.map((index) => {
-                      const screenshot = game.screenshots![index];
+                    if (start < 0) { end += -start; start = 0; }
+                    if (end > total) { const diff = end - total; start = Math.max(0, start - diff); end = total; }
+                    return Array.from({ length: end - start }, (_, idx) => start + idx).map((index) => {
                       const isActive = index === activeScreenshot;
                       return (
                         <button
                           type="button"
-                          key={`${screenshot}-${index}`}
+                          key={`${game.screenshots![index]}-${index}`}
                           onClick={() => setActiveScreenshot(index)}
                           className={`relative rounded-lg overflow-hidden border-2 transition-all duration-200 focus-ring ${isActive ? 'border-accent shadow-strong' : 'border-transparent opacity-70 hover:opacity-100'}`}
                         >
-                          <ImageWithFallback
-                            src={screenshot}
-                            alt={`스크린샷 썸네일 ${index + 1}`}
-                            className="w-24 h-16 md:w-28 md:h-20 object-cover pointer-events-none select-none"
-                            draggable={false}
-                          />
-                          {isActive && (
-                            <span className="absolute inset-0 ring-2 ring-offset-2 ring-accent/80 rounded-md pointer-events-none" />
-                          )}
+                          <ImageWithFallback src={game.screenshots![index]} alt={`썸네일 ${index + 1}`} className="w-24 h-16 md:w-28 md:h-20 object-cover pointer-events-none select-none" draggable={false} />
+                          {isActive && <span className="absolute inset-0 ring-2 ring-offset-2 ring-accent/80 rounded-md pointer-events-none" />}
                         </button>
                       );
                     });
@@ -327,28 +247,96 @@ const GameDetail = () => {
             <ReviewList gameId={game.game_id} />
           </Section>
         </div>
-        <div className="lg:col-span-1">
-          {/* 게임 정보 및 '위시리스트' 버튼 */}
-          <div className="bg-surface p-6 rounded-lg shadow-soft sticky top-24">
 
-            <div className="space-y-4 text-sm text-muted-foreground">
-               <div className="flex items-center gap-2"><Star className="w-5 h-5 text-yellow-400"/> <span><strong>평점:</strong> {game.rating} / 5.0</span></div>
-               <div className="flex items-center gap-2"><Tag className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">가격:</strong> {formatKRW(game.game_final_price)}</span></div>
-               <div className="flex items-center gap-2"><Calendar className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">출시일:</strong> {new Date(game.release_date).toLocaleDateString()}</span></div>
-               <div className="flex items-center gap-2"><Gamepad className="w-5 h-5 text-accent"/> <span><strong className="text-foreground">플랫폼:</strong> {[game.is_window && 'Windows', game.is_mac && 'Mac', game.is_linux && 'Linux'].filter(Boolean).join(', ') || 'N/A'}</span></div>
+        {/* --- 오른쪽 사이드바 영역 (정보 추가됨) --- */}
+        <div className="lg:col-span-1">
+          <div className="bg-surface p-6 rounded-lg shadow-soft space-y-6">
+            
+            {/* 기본 정보 */}
+            <div className="space-y-3 text-sm">
+               <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
+                 게임 정보
+               </h3>
+               <div className="flex items-center justify-between py-1 border-b border-border/50">
+                 <span className="text-muted-foreground flex items-center gap-2"><Star className="w-4 h-4" />평점</span>
+                 <span className="font-medium">{game.rating != null ? Number(game.rating).toFixed(1) : 'N/A'}</span>
+               </div>
+               <div className="flex items-center justify-between py-1 border-b border-border/50">
+                 <span className="text-muted-foreground flex items-center gap-2"><Tag className="w-4 h-4" />가격</span>
+                 <span className="font-medium">{formatKRW(game.game_final_price)}</span>
+               </div>
+               <div className="flex items-center justify-between py-1 border-b border-border/50">
+                 <span className="text-muted-foreground flex items-center gap-2"><Calendar className="w-4 h-4" />출시일</span>
+                 <span className="font-medium">{new Date(game.release_date).toLocaleDateString()}</span>
+               </div>
+               <div className="flex items-center justify-between py-1 border-b border-border/50">
+                  <span className="text-muted-foreground flex items-center gap-2"><Gamepad className="w-4 h-4" />플랫폼</span>
+                  <span className="font-medium text-right">
+                    {[game.is_window && 'Win', game.is_mac && 'Mac', game.is_linux && 'Linux'].filter(Boolean).join(', ') || '-'}
+                  </span>
+               </div>
             </div>
+
+            {/* 상세 메타 데이터 (개발사, 배급사 등) */}
+            <div className="space-y-4 text-sm pt-2">
+                {game.developers && game.developers.length > 0 && (
+                  <div>
+                    <strong className="text-foreground flex items-center gap-2 mb-1">
+                       <User className="w-4 h-4 text-accent" /> 개발사
+                    </strong>
+                    <p className="text-muted-foreground pl-6">{game.developers.join(', ')}</p>
+                  </div>
+                )}
+                {game.publishers && game.publishers.length > 0 && (
+                   <div>
+                    <strong className="text-foreground flex items-center gap-2 mb-1">
+                       <Building2 className="w-4 h-4 text-accent" /> 배급사
+                    </strong>
+                    <p className="text-muted-foreground pl-6">{game.publishers.join(', ')}</p>
+                  </div>
+                )}
+                 {game.supported_languages && game.supported_languages.length > 0 && (
+                   <div>
+                    <strong className="text-foreground flex items-center gap-2 mb-1">
+                       <Globe className="w-4 h-4 text-accent" /> 지원 언어
+                    </strong>
+                    {/* 언어가 너무 많으면 3줄까지만 표시 */}
+                    <p className="text-muted-foreground pl-6 line-clamp-3" title={game.supported_languages.join(', ')}>
+                      {game.supported_languages.join(', ')}
+                    </p>
+                  </div>
+                )}
+            </div>
+
+            {/* 태그 목록 */}
+            {uniqueTags.length > 0 && (
+              <div className="pt-4 border-t border-border">
+                 <strong className="text-foreground flex items-center gap-2 mb-3">
+                    <Hash className="w-4 h-4 text-accent" /> 태그
+                 </strong>
+                 <div className="flex flex-wrap gap-1.5">
+                   {uniqueTags.slice(0, 20).map((tag, index) => (
+                     <span 
+                       key={`${tag}-${index}`} 
+                       className="px-2.5 py-1 bg-background rounded-full text-xs text-muted-foreground border border-border hover:border-accent/50 transition-colors cursor-default"
+                     >
+                       #{tag}
+                     </span>
+                   ))}
+                 </div>
+              </div>
+            )}
+
           </div>
         </div>
       </div>
 
-      {/* 유사한 게임 */}
+      {/* --- 하단 유사한 게임 섹션 (기존과 동일) --- */}
       <Section title="유사한 게임">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {loading 
             ? Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)
-            : similarGames.map(g => (
-                <GameCardWithWishlist key={g.game_id} game={g} />
-              ))
+            : similarGames.map(g => (<GameCardWithWishlist key={g.game_id} game={g} />))
           }
         </div>
       </Section>

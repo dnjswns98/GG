@@ -1,5 +1,5 @@
 import { api } from '@/shared/api/client';
-import type { WishlistGameItem, LibraryGameItem, UserSummary } from '@/features/profile/types';
+import type { WishlistGameItem, LibraryGameItem, UserSummary, TagResponse } from '@/features/profile/types';
 
 export const userApi = {
   getWishlist: async (): Promise<WishlistGameItem[]> => {
@@ -24,6 +24,10 @@ export const userApi = {
   },
   getUserSummary: async (): Promise<UserSummary> => {
     const response = await api.get<UserSummary>('/api/user/summary');
+    return response.data;
+  },
+  getUserTags: async (): Promise<TagResponse> => {
+    const response = await api.get<TagResponse>('/api/user/tag');
     return response.data;
   },
 };

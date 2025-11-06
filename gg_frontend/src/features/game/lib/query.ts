@@ -37,9 +37,9 @@ export const queryStringToFilters = (queryString: string): GameFilters => {
   if (params.has('order')) filters.order = params.get('order') as GameFilters['order'];
 
   // Attribute filters (backend parameter names)
-  if (params.has('genres')) filters.genres = params.getAll('genres');
-  if (params.has('categories')) filters.categories = params.getAll('categories');
-  if (params.has('tags')) filters.tags = params.getAll('tags');
+  if (params.has('genres')) filters.genres = params.getAll('genres').map(Number);
+  if (params.has('tags')) filters.tags = params.getAll('tags').map(Number);
+  if (params.has('categories')) filters.categories = params.getAll('categories').map(Number);
 
   // Price filters (backend parameter names)
   if (params.has('minPrice')) filters.minPrice = Number(params.get('minPrice'));
