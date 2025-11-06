@@ -16,22 +16,18 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LikeGamesController {
 
-    private final LikeGameService LikeGameService;
+    private final LikeGameService likeGameService;
 
     @GetMapping("/me")
     public ResponseEntity<List<LikeGameResponseDto>> getLikeGames(@AuthenticationPrincipal CustomUserDetails customUserDetails) {
-        try {
-            List<LikeGameResponseDto> games = LikeGameService.getLikeGames(customUserDetails.getUserId());
-            return ResponseEntity.ok(games);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
-        }
+        List<LikeGameResponseDto> games = likeGameService.getLikeGames(customUserDetails.getUserId());
+        return ResponseEntity.ok(games);
     }
 
     @PostMapping("/me")
     public ResponseEntity addLikeGames(@AuthenticationPrincipal CustomUserDetails customUserDetails, @RequestParam Long gameId){
         try{
-            LikeGameService.addLikeGames(customUserDetails.getUserId(), gameId);
+            likeGameService.addLikeGames(customUserDetails.getUserId(), gameId);
             return ResponseEntity.ok().build();
         }catch (Exception e){
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
@@ -41,7 +37,7 @@ public class LikeGamesController {
     @DeleteMapping("/me/{gameId}")
     public ResponseEntity deleteLikeGames(@AuthenticationPrincipal CustomUserDetails customUserDetails , @PathVariable Long gameId){
         try{
-            LikeGameService.deleteLikeGames(customUserDetails.getUserId(), gameId);
+            likeGameService.deleteLikeGames(customUserDetails.getUserId(), gameId);
             return ResponseEntity.ok().build();
         }catch (Exception e){
             return  ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());

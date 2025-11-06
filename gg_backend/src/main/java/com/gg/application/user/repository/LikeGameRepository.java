@@ -5,6 +5,7 @@ import com.gg.application.user.entity.LikeGameId;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -17,6 +18,13 @@ public interface LikeGameRepository extends JpaRepository<LikeGame, LikeGameId> 
             "join fetch lg.game g " +
             "where lg.id.userId = :userId")
     List<LikeGame> findAllById(Integer userId);
+
+    @Query("""
+        select lg from LikeGame lg
+        join fetch lg.game g
+        where lg.user.userId = :userId
+    """)
+    List<LikeGame> findAllByUser_UserIdWithGame(@Param("userId") Integer userId);
 
     // 추가: 이미 있으면 아무 일도 안 함(idempotent)
     @Modifying(clearAutomatically = true, flushAutomatically = true)
