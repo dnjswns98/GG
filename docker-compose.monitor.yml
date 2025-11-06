@@ -23,11 +23,15 @@ services:
     container_name: cadvisor
     restart: unless-stopped
     ports:
-      - "8082:8080"       # 호스트 8082 사용 → 충돌 회피
+      - "8082:8082" 
     privileged: true
+    command:
+      - "--port=8082"
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
+    networks:
+      - edge-net

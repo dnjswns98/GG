@@ -28,8 +28,8 @@ services:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
     container_name: postgres_exporter
     restart: unless-stopped
-    ports:
-      - "9187:9187"  # Prometheus가 다른 서버에 있으므로 공개 필요
+    expose:
+      - "9187"
     environment:
       # 내부 DNS(서비스명)로 DB 연결: 불필요한 외부 왕복 방지
       DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable"
