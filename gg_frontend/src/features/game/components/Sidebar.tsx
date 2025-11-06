@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
 import { GameFilters } from '@/features/game/types';
 import { Button } from '@/shared/components/ui/button';
-import { useState } from 'react';
+import { useState, useEffect, useMemo, useCallback, useId } from 'react';
+import { gameApi, GenreAttribute } from '@/features/game/api/gameApi';
 
 interface SidebarProps {
   filters: GameFilters;
@@ -12,83 +13,127 @@ interface SidebarProps {
   onMobileClose: () => void;
 }
 
+const shallowEqual = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+
 const Sidebar = ({
   filters, onFilterChange,
   isCollapsed, onToggleCollapse,
   isMobileOpen, onMobileClose,
 }: SidebarProps) => {
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 100000]);
-  const [minRating, setMinRating] = useState<number>(0);
+  // --- local states
+  const [priceRange, setPriceRange] = useState<[number, number]>([filters.minPrice ?? 0, filters.maxPrice ?? 100000]);
+  const [minRating, setMinRating] = useState<number>(filters.minRating ?? 0);
+  const [genreList, setGenreList] = useState<GenreAttribute[]>([]);
+  const [showAllGenres, setShowAllGenres] = useState(false);
 
-  const handleClear = () => {
+  const genreListId = useId(); // aria-controls 안정화
+
+  // --- fetch genres (once)
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const data = await gameApi.getGenres();
+        if (mounted) setGenreList(data);
+      } catch (err) {
+        console.error('장르 목록 로드 실패:', err);
+      }
+    })();
+    return () => { mounted = false; };
+  }, []);
+
+  // --- derive/memo
+  const selectedGenreIds = useMemo(() => new Set<number>(filters.genres ?? []), [filters.genres]);
+
+  const selectedGenres = useMemo(
+    () => genreList.filter(g => selectedGenreIds.has(g.attributeId)),
+    [genreList, selectedGenreIds]
+  );
+
+  const collapsedBase = useMemo(() => genreList.slice(0, 8), [genreList]);
+
+  const uniqueById = useCallback((items: GenreAttribute[]) => {
+    const map = new Map<number, GenreAttribute>();
+    for (const it of items) map.set(it.attributeId, it);
+    return Array.from(map.values());
+  }, []);
+
+  const displayedGenres = useMemo(() => {
+    if (showAllGenres) return genreList;
+    return uniqueById([...selectedGenres, ...collapsedBase]);
+  }, [showAllGenres, selectedGenres, collapsedBase, genreList, uniqueById]);
+
+  const hasToggle = genreList.length > 8;
+  const remainingCount = Math.max(genreList.length - displayedGenres.length, 0);
+
+  // --- handlers (stable)
+  const handleClear = useCallback(() => {
     setPriceRange([0, 100000]);
     setMinRating(0);
-    // filters.languages 초기화 추가
-    onFilterChange({});
-  };
-  const toggleGenre = (genre: string) => {
-    const cur = filters.genres || [];
-    onFilterChange({ ...filters, genres: cur.includes(genre) ? cur.filter(g => g !== genre) : [...cur, genre] });
-  };
-  const togglePlatform = (p: 'windows' | 'mac' | 'linux') => {
-    const currentPlatforms = filters.platforms || [];
-    onFilterChange({
-      ...filters,
-      platforms: currentPlatforms.includes(p)
-        ? currentPlatforms.filter(platform => platform !== p)
-        : [...currentPlatforms, p],
-    });
-  };
-  const toggleOnSale = () => onFilterChange({ ...filters, discountFrom: filters.discountFrom ? undefined : 1 }); // 'onSale' 대신 'discountFrom' 1로 설정 (API 매핑)
+    if (!shallowEqual(filters, {})) onFilterChange({});
+  }, [filters, onFilterChange]);
 
-  // 언어 토글 함수 추가
-  const toggleLanguage = (lang: 'ko' | 'en' | 'etc') => {
-    const currentLanguages = filters.languages || [];
-    let updatedLanguages: ('ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw')[];
+  const toggleGenre = useCallback((genreId: number) => {
+    const cur = filters.genres ?? [];
+    const next = cur.includes(genreId) ? cur.filter(g => g !== genreId) : [...cur, genreId];
+    if (cur.length === next.length && cur.every((v, i) => v === next[i])) return;
+    onFilterChange({ ...filters, genres: next });
+  }, [filters, onFilterChange]);
+
+  const togglePlatform = useCallback((p: 'windows' | 'mac' | 'linux') => {
+    const cur = filters.platforms ?? [];
+    const next = cur.includes(p) ? cur.filter(x => x !== p) : [...cur, p];
+    if (cur.length === next.length && cur.every((v, i) => v === next[i])) return;
+    onFilterChange({ ...filters, platforms: next });
+  }, [filters, onFilterChange]);
+
+  const toggleOnSale = useCallback(() => {
+    const next = { ...filters, discountFrom: filters.discountFrom ? undefined : 1 as 1 | undefined };
+    if (!shallowEqual(filters, next)) onFilterChange(next);
+  }, [filters, onFilterChange]);
+
+  const toggleLanguage = useCallback((lang: 'ko' | 'en' | 'etc') => {
+    const current = (filters.languages ?? []) as Array<'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw'>;
+    let updated: Array<'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw'> = current;
 
     if (lang === 'ko') {
-      updatedLanguages = currentLanguages.includes('ko')
-        ? currentLanguages.filter(l => l !== 'ko')
-        : [...currentLanguages, 'ko'];
+      updated = current.includes('ko') ? current.filter(l => l !== 'ko') : [...current, 'ko'];
     } else if (lang === 'en') {
-      updatedLanguages = currentLanguages.includes('en')
-        ? currentLanguages.filter(l => l !== 'en')
-        : [...currentLanguages, 'en'];
-    } else { // 기타 언어 (일본어, 중국어 간체, 중국어 번체)
-      const etcLangs: ('ja' | 'zh-cn' | 'zh-tw')[] = ['ja', 'zh-cn', 'zh-tw'];
-      const allEtcActive = etcLangs.every(l => currentLanguages.includes(l));
-
-      if (allEtcActive) {
-        updatedLanguages = currentLanguages.filter(l => !etcLangs.includes(l as any));
-      } else {
-        const newEtc = etcLangs.filter(l => !currentLanguages.includes(l));
-        updatedLanguages = [...currentLanguages, ...newEtc];
-      }
+      updated = current.includes('en') ? current.filter(l => l !== 'en') : [...current, 'en'];
+    } else {
+      const etc: Array<'ja' | 'zh-cn' | 'zh-tw'> = ['ja', 'zh-cn', 'zh-tw'];
+      const allActive = etc.every(l => current.includes(l));
+      updated = allActive ? current.filter(l => !etc.includes(l as any)) : [...current, ...etc.filter(l => !current.includes(l))];
     }
-    onFilterChange({ ...filters, languages: updatedLanguages });
-  };
 
+    if (!shallowEqual(current, updated)) onFilterChange({ ...filters, languages: updated });
+  }, [filters, onFilterChange]);
 
-  const handlePriceChange = (i: number, v: number) => {
-    const next: [number, number] = [...priceRange] as [number, number];
-    next[i] = v;
-    if (next[0] <= next[1]) {
-      setPriceRange(next);
-      onFilterChange({ ...filters, minPrice: next[0], maxPrice: next[1] }); // API 매핑
-    }
-  };
-  const handleRatingChange = (v: number) => { setMinRating(v); onFilterChange({ ...filters, minRating: v }); };
+  // --- sliders: local -> debounced filter sync
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const next = { ...filters, minPrice: priceRange[0], maxPrice: priceRange[1] };
+      if (!shallowEqual(
+        { minPrice: filters.minPrice, maxPrice: filters.maxPrice },
+        { minPrice: next.minPrice, maxPrice: next.maxPrice }
+      )) onFilterChange(next);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [priceRange, filters, onFilterChange]);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const next = { ...filters, minRating };
+      if (filters.minRating !== next.minRating) onFilterChange(next);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [minRating, filters, onFilterChange]);
+
+  // --- UI
   const sidebarContent = (
     <>
-      {/* 헤더 (제목 + 접기 버튼) */}
+      {/* 헤더 (접기 버튼만) */}
       <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/15">
-        {!isCollapsed ? (
-          <h2 className="text-lg font-semibold text-white">필터</h2>
-        ) : (
-          <span className="text-white text-sm font-semibold">필터</span>
-        )}
-
         <button
           onClick={onToggleCollapse}
           aria-label={isCollapsed ? '사이드바 펼치기' : '사이드바 접기'}
@@ -101,27 +146,60 @@ const Sidebar = ({
       <div className={`${isCollapsed ? 'hidden' : 'block'} space-y-6`}>
         {/* 장르 */}
         <div>
-          <h3 className="font-semibold mb-3 text-sm text-white">카테고리</h3>
-          <div className="flex flex-wrap gap-2">
-            {['액션', 'RPG', '전략', '어드벤처', '인디', '시뮬레이션', '퍼즐', '스포츠'].map((g) => {
-              const active = !!filters.genres?.includes(g);
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-semibold text-sm text-white">
+              카테고리
+              {selectedGenreIds.size > 0 && (
+                <span className="ml-2 text-xs text-white/70 align-middle">선택 {selectedGenreIds.size}</span>
+              )}
+            </h3>
+          </div>
+
+          <div id={genreListId} className="flex flex-wrap gap-2">
+            {displayedGenres.map((genre) => {
+              const active = !!filters.genres?.includes(genre.attributeId);
               return (
                 <Button
-                  key={g}
+                  key={genre.attributeId}
                   variant={active ? 'default' : 'outline'}
                   size="sm"
-                  onClick={() => toggleGenre(g)}
+                  onClick={() => toggleGenre(genre.attributeId)}
                   className={`rounded-full text-xs px-3 py-1 h-auto border ${
                     active
                       ? 'bg-white text-black hover:bg-white/90 border-white'
                       : 'bg-transparent border-white/25 text-white hover:bg-white/10'
                   }`}
                 >
-                  {g}
+                  {genre.attributeName}
                 </Button>
               );
             })}
           </div>
+
+          {hasToggle && (
+            <div className="mt-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowAllGenres(v => !v)}
+                aria-expanded={showAllGenres}
+                aria-controls={genreListId}
+                className="text-xs"
+              >
+                {showAllGenres ? (
+                  <span className="inline-flex items-center">
+                    <ChevronUp className="w-4 h-4 mr-1" />
+                    접기
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center">
+                    <ChevronDown className="w-4 h-4 mr-1" />
+                    더보기{remainingCount > 0 ? ` (+${remainingCount})` : ''}
+                  </span>
+                )}
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* 가격 */}
@@ -137,9 +215,12 @@ const Sidebar = ({
               <label className="text-xs text-white/70">최소 가격</label>
               <input
                 type="range"
-                min="0" max="100000" step="1000"
+                min={0} max={100000} step={1000}
                 value={priceRange[0]}
-                onChange={(e) => handlePriceChange(0, parseInt(e.target.value))}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value);
+                  setPriceRange(prev => (v <= prev[1] ? [v, prev[1]] as [number, number] : prev));
+                }}
                 className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
               />
             </div>
@@ -147,9 +228,12 @@ const Sidebar = ({
               <label className="text-xs text-white/70">최대 가격</label>
               <input
                 type="range"
-                min="0" max="100000" step="1000"
+                min={0} max={100000} step={1000}
                 value={priceRange[1]}
-                onChange={(e) => handlePriceChange(1, parseInt(e.target.value))}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value);
+                  setPriceRange(prev => (prev[0] <= v ? [prev[0], v] as [number, number] : prev));
+                }}
                 className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
               />
             </div>
@@ -160,7 +244,7 @@ const Sidebar = ({
         <div>
           <h3 className="font-semibold mb-3 text-sm text-white">특별 할인</h3>
           <Button
-            variant={filters.discountFrom === 1 ? 'default' : 'outline'} // discountFrom === 1 로 변경
+            variant={filters.discountFrom === 1 ? 'default' : 'outline'}
             size="sm"
             onClick={toggleOnSale}
             className={`rounded-full text-xs px-3 py-1 h-auto border ${
@@ -183,9 +267,9 @@ const Sidebar = ({
             </div>
             <input
               type="range"
-              min="0" max="5" step="0.1"
+              min={0} max={5} step={0.1}
               value={minRating}
-              onChange={(e) => handleRatingChange(parseFloat(e.target.value))}
+              onChange={(e) => setMinRating(parseFloat(e.target.value))}
               className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
             />
             <div className="flex justify-between text-xs text-white/70">
@@ -204,7 +288,7 @@ const Sidebar = ({
               { label: 'Mac', value: 'mac' as const },
               { label: 'Linux', value: 'linux' as const },
             ].map((p) => {
-              const active = filters.platforms?.includes(p.value); // platforms 배열 확인
+              const active = filters.platforms?.includes(p.value);
               return (
                 <Button
                   key={p.value}
@@ -224,23 +308,19 @@ const Sidebar = ({
           </div>
         </div>
 
-        {/* 언어 필터 추가 */}
+        {/* 언어 */}
         <div>
           <h3 className="font-semibold mb-3 text-sm text-white">지원 언어</h3>
           <div className="flex flex-wrap gap-2">
             {[
               { label: '한국어', value: 'ko' as const },
               { label: '영어', value: 'en' as const },
-              { label: '기타 언어', value: 'etc' as const }, // 일본어, 중국어 등 묶어서 '기타 언어'
+              { label: '기타 언어', value: 'etc' as const },
             ].map((lang) => {
               let active = false;
-              if (lang.value === 'ko') {
-                active = filters.languages?.includes('ko') || false;
-              } else if (lang.value === 'en') {
-                active = filters.languages?.includes('en') || false;
-              } else { // 'etc'
-                active = ['ja', 'zh-cn', 'zh-tw'].every(l => filters.languages?.includes(l as any));
-              }
+              if (lang.value === 'ko') active = !!filters.languages?.includes('ko');
+              else if (lang.value === 'en') active = !!filters.languages?.includes('en');
+              else active = ['ja', 'zh-cn', 'zh-tw'].every(l => filters.languages?.includes(l as any));
 
               return (
                 <Button
@@ -280,9 +360,7 @@ const Sidebar = ({
     <>
       {/* 모바일 오버레이 */}
       <div
-        className={`fixed inset-0 z-40 bg-black/50 transition-opacity md:hidden ${
-          isMobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
+        className={`fixed inset-0 z-40 bg-black/50 transition-opacity md:hidden ${isMobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         onClick={onMobileClose}
         aria-hidden="true"
       />

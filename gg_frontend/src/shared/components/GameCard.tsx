@@ -27,14 +27,17 @@ interface GameCardProps {
 
 /**
  * 개별 게임 정보를 표시하는 카드 컴포넌트입니다.
- * 클릭하면 해당 게임의 상세 페이지로 이동합니다.
+ * 클릭하면 해당 게임의 상세 페이지로 이동하거나 모달을 엽니다.
  */
 const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = false, openInModal = false }: GameCardProps) => {
+  // 모달 제어를 위한 컨텍스트 훅
   const { openGameModal } = useGameModal();
+
+  // 게임 미디어 정보 추가 조회 (기본 헤더 이미지가 없을 경우를 대비한 폴백)
   const { data: media } = useQuery({
     queryKey: ['gameMedia', game.game_id],
     queryFn: () => gameApi.getGameMedia(game.game_id),
-    enabled: !game.header_image,
+    enabled: !game.header_image, // 헤더 이미지가 없을 때만 쿼리 실행
     staleTime: 1000 * 60 * 60 * 12, // 12 hours
     gcTime: 1000 * 60 * 60 * 24 * 3, // 3 days
   });
@@ -42,29 +45,32 @@ const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = f
   const headerImage = media?.headerImage || game.header_image;
   const wishlisted = wishlist?.isWishlisted ?? false;
 
+  // 카드 클릭 핸들러 (모달 모드일 때 사용)
   const handleCardClick = () => {
     openGameModal(game.game_id);
   };
 
+  // 위시리스트 토글 버튼 클릭 핸들러
   const handleWishlistClick = async (e: React.MouseEvent) => {
     if (!wishlist || wishlist.loading) {
       return;
     }
+    // 중요: 상위 엘리먼트(카드)로 클릭 이벤트가 전파되는 것을 방지하여 페이지 이동/모달 열기 막음
     e.preventDefault();
     e.stopPropagation();
+    
     const next = !wishlisted;
     try {
-      const result = await wishlist.onToggle?.(next);
-      if (result !== false) {
-        // rely on parent state via props
-      }
+      await wishlist.onToggle?.(next);
     } catch (error) {
       console.error('Wishlist toggle failed', error);
     }
   };
 
+  // 카드 내부 공통 컨텐츠 정의 (이미지, 텍스트 정보, 위시리스트 버튼)
   const cardContent = (
     <>
+      {/* 게임 썸네일 이미지 영역 */}
       <div className="aspect-[16/9] overflow-hidden">
         <ImageWithFallback
           src={headerImage}
@@ -72,20 +78,26 @@ const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = f
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
       </div>
+
+      {/* 게임 텍스트 정보 영역 */}
       <div className="p-4">
         <h3 className="font-semibold text-lg truncate text-primary">{game.game_name}</h3>
         <p className="text-sm text-muted truncate">
           {game.genres?.join(', ')}
         </p>
         <div className="flex justify-between items-center mt-2">
+          {/* 평점 정보 */}
           <div className="flex items-center gap-1 text-primary">
-            {game.rating && (
+            {/* rating이 null이나 undefined가 아닐 때 렌더링 (0 포함) */}
+            {game.rating != null && (
               <>
                 <Star className="w-4 h-4 text-yellow-400" fill="currentColor" />
-                <span>{game.rating}</span>
+                {/* 0 -> "0.0", 4.5 -> "4.5" 등으로 포맷팅 */}
+                <span>{Number(game.rating).toFixed(1)}</span>
               </>
             )}
           </div>
+          {/* 가격 또는 보유 상태 표시 */}
           <div className="flex items-center gap-2">
             {showOwnedInsteadOfPrice && isOwned ? (
               <span className="font-semibold text-green-500">보유 중</span>
@@ -102,6 +114,8 @@ const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = f
           </div>
         </div>
       </div>
+
+      {/* 위시리스트 버튼 (우측 상단 플로팅) */}
       {wishlist && (
         <button
           onClick={handleWishlistClick}
@@ -115,6 +129,9 @@ const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = f
     </>
   );
 
+  // 렌더링 분기: openInModal prop에 따라 다른 래퍼 컴포넌트 사용
+
+  // Case 1: 모달로 열기 (div 사용, onClick 이벤트 연결)
   if (openInModal) {
     return (
       <div
@@ -134,6 +151,7 @@ const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = f
     );
   }
 
+  // Case 2: 페이지 이동 (React Router Link 사용)
   return (
     <Link
       to={`/game/${game.game_id}`}
