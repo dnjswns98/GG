@@ -11,6 +11,7 @@ export const wishlistItemToGame = (item: WishlistGameItem): Game =>
 
 export const libraryItemToGame = (item: LibraryGameItem): Game =>
   createBaseGame(item.gameId, item.gameName, {
+    header_image: item.headerImage ?? '',
     rating: item.rating ?? 0,
     like_count: item.likeCount ?? 0,
     average_playtime_2weeks: item.playtime2weeks ?? 0,

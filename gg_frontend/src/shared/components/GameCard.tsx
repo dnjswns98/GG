@@ -19,6 +19,8 @@ interface GameCardProps {
   isOwned?: boolean;
   /** 가격 대신 "보유 중"을 표시할지 여부 (프로필 라이브러리용) */
   showOwnedInsteadOfPrice?: boolean;
+  /** 가격 대신 플레이타임을 표시할지 여부 (프로필 라이브러리용) */
+  showPlaytime?: boolean;
   /** 클릭 시 모달로 열지 여부 (true: 모달, false: 페이지 이동) */
   openInModal?: boolean;
 }
@@ -27,12 +29,19 @@ interface GameCardProps {
  * 개별 게임 정보를 표시하는 카드 컴포넌트입니다.
  * 클릭하면 해당 게임의 상세 페이지로 이동하거나 모달을 엽니다.
  */
-const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = false, openInModal = false }: GameCardProps) => {
+const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = false, showPlaytime = false, openInModal = false }: GameCardProps) => {
   // 모달 제어를 위한 컨텍스트 훅
   const { openGameModal } = useGameModal();
 
   const headerImage = game.header_image;
   const wishlisted = wishlist?.isWishlisted ?? false;
+
+  // 플레이타임 포맷팅 (분 → 시간)
+  const formatPlaytime = (minutes: number | undefined) => {
+    if (!minutes) return '0시간';
+    const hours = Math.floor(minutes / 60);
+    return `${hours}시간`;
+  };
 
   // 카드 클릭 핸들러 (모달 모드일 때 사용)
   const handleCardClick = () => {
@@ -86,9 +95,11 @@ const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = f
               </>
             )}
           </div>
-          {/* 가격 또는 보유 상태 표시 */}
+          {/* 가격, 보유 상태, 또는 플레이타임 표시 */}
           <div className="flex items-center gap-2">
-            {showOwnedInsteadOfPrice && isOwned ? (
+            {showPlaytime ? (
+              <span className="font-semibold text-blue-500">{formatPlaytime(game.average_playtime_forever)}</span>
+            ) : showOwnedInsteadOfPrice && isOwned ? (
               <span className="font-semibold text-green-500">보유 중</span>
             ) : (
               <>
