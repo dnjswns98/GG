@@ -360,6 +360,122 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
     }
 
 # ------------------------------
+# 헬퍼: 게임의 장르 ID 집합 조회 (장르만)
+# ------------------------------
+def _game_genre_ids(game_id: int) -> set[int]:
+    """게임의 장르(genre) ID 집합 반환 (태그 제외)"""
+    with SessionLocal() as db:
+        result = db.execute(
+            text("""
+                SELECT DISTINCT ga.attribute_id 
+                FROM game_attributes ga
+                JOIN attributes a ON a.attribute_id = ga.attribute_id
+                WHERE ga.game_id = :gid
+                  AND LOWER(a.type) = 'genre'
+            """),
+            {"gid": game_id}
+        )
+        return {int(row[0]) for row in result.fetchall()}
+
+def _game_tag_ids(game_id: int) -> set[int]:
+    """게임의 태그(tag) ID 집합 반환 (장르 제외)"""
+    with SessionLocal() as db:
+        result = db.execute(
+            text("""
+                SELECT DISTINCT ga.attribute_id 
+                FROM game_attributes ga
+                JOIN attributes a ON a.attribute_id = ga.attribute_id
+                WHERE ga.game_id = :gid
+                  AND LOWER(a.type) != 'genre'
+            """),
+            {"gid": game_id}
+        )
+        return {int(row[0]) for row in result.fetchall()}
+
+def _batch_game_genre_ids(game_ids: list[int]) -> dict[int, set[int]]:
+    """여러 게임의 장르 ID 집합을 한 번에 조회 (성능 최적화, 장르만)"""
+    if not game_ids:
+        return {}
+    
+    with SessionLocal() as db:
+        result = db.execute(
+            text("""
+                SELECT ga.game_id, ga.attribute_id 
+                FROM game_attributes ga
+                JOIN attributes a ON a.attribute_id = ga.attribute_id
+                WHERE ga.game_id = ANY(:ids)
+                  AND LOWER(a.type) = 'genre'
+            """),
+            {"ids": game_ids}
+        )
+        genres_dict: dict[int, set[int]] = {}
+        for row in result.fetchall():
+            gid = int(row[0])
+            genre_id = int(row[1])
+            if gid not in genres_dict:
+                genres_dict[gid] = set()
+            genres_dict[gid].add(genre_id)
+        
+        return genres_dict
+
+def _batch_game_tag_ids(game_ids: list[int]) -> dict[int, set[int]]:
+    """여러 게임의 태그 ID 집합을 한 번에 조회 (성능 최적화, 태그만)"""
+    if not game_ids:
+        return {}
+    
+    with SessionLocal() as db:
+        result = db.execute(
+            text("""
+                SELECT ga.game_id, ga.attribute_id 
+                FROM game_attributes ga
+                JOIN attributes a ON a.attribute_id = ga.attribute_id
+                WHERE ga.game_id = ANY(:ids)
+                  AND LOWER(a.type) != 'genre'
+            """),
+            {"ids": game_ids}
+        )
+        tags_dict: dict[int, set[int]] = {}
+        for row in result.fetchall():
+            gid = int(row[0])
+            tag_id = int(row[1])
+            if gid not in tags_dict:
+                tags_dict[gid] = set()
+            tags_dict[gid].add(tag_id)
+        
+        return tags_dict
+
+# ------------------------------
+# 헬퍼: 두 게임의 장르/태그 겹침 정도 계산
+# ------------------------------
+def _genre_overlap(genres1: set[int], genres2: set[int]) -> tuple[float, bool]:
+    """두 게임의 장르 겹침 정도 계산"""
+    if not genres1 or not genres2:
+        return (0.0, False)
+    
+    intersection = genres1 & genres2
+    if not intersection:
+        return (0.0, False)
+    
+    union = genres1 | genres2
+    overlap_ratio = len(intersection) / len(union) if union else 0.0
+    
+    return (overlap_ratio, True)
+
+def _tag_overlap(tags1: set[int], tags2: set[int]) -> tuple[float, bool]:
+    """두 게임의 태그 겹침 정도 계산"""
+    if not tags1 or not tags2:
+        return (0.0, False)
+    
+    intersection = tags1 & tags2
+    if not intersection:
+        return (0.0, False)
+    
+    union = tags1 | tags2
+    overlap_ratio = len(intersection) / len(union) if union else 0.0
+    
+    return (overlap_ratio, True)
+
+# ------------------------------
 # 유사 게임 (콘텐츠 기반, 상호작용 불필요)
 # ------------------------------
 def similar_items(game_id: int, k: int = 20):
@@ -368,18 +484,90 @@ def similar_items(game_id: int, k: int = 20):
     if row is None:
         return {"game_id": int(game_id), "items": []}
 
+    # 기준 게임의 장르와 태그 조회
+    base_genres = _game_genre_ids(game_id)
+    base_tags = _game_tag_ids(game_id)
+    
     X = ArtifactLoader.get("cb_vec")
     prof = X[row]
     cand = cb_search(prof, topM=max(200, k*10))   # {cb_row: score}
-    ranked = sorted(cand.items(), key=lambda x: -x[1])
 
-    items_out = []
+    # 속성 겹침을 고려한 점수 계산
     meta = ArtifactLoader.get("item_meta")
-    for r, _ in ranked:
+    
+    # 후보 게임들의 ID 수집 (배치 조회용)
+    candidate_gids = []
+    for r, _ in cand.items():
         if r == row:
             continue
         gid = int(meta[r]["game_id"])
+        candidate_gids.append(gid)
+    
+    # 배치로 장르/태그 정보 조회 (성능 최적화)
+    batch_genres = _batch_game_genre_ids(candidate_gids)
+    batch_tags = _batch_game_tag_ids(candidate_gids)
+    
+    scored_with_overlap = []
+    for r, cb_score in cand.items():
+        if r == row:
+            continue
+        gid = int(meta[r]["game_id"])
+        
+        # 장르와 태그 겹침 확인
+        candidate_genres = batch_genres.get(gid, set())
+        candidate_tags = batch_tags.get(gid, set())
+        
+        # 장르가 하나도 겹치지 않으면 제외 (장르 우선 필터링)
+        if base_genres:
+            if not candidate_genres:
+                continue
+            genre_intersection = base_genres & candidate_genres
+            if not genre_intersection:
+                # 장르가 전혀 겹치지 않으면 제외
+                continue
+            genre_overlap_count = len(genre_intersection)
+            genre_overlap_ratio, _ = _genre_overlap(base_genres, candidate_genres)
+        else:
+            genre_overlap_count = 0
+            genre_overlap_ratio = 0.0
+        
+        # 태그 겹침 확인 (부가적)
+        if base_tags:
+            tag_intersection = base_tags & candidate_tags
+            tag_overlap_count = len(tag_intersection)
+            tag_overlap_ratio, _ = _tag_overlap(base_tags, candidate_tags)
+        else:
+            tag_overlap_count = 0
+            tag_overlap_ratio = 0.0
+        
+        # 겹치는 개수를 우선적으로 반영한 보너스 계산
+        # 장르 겹침 개수가 더 중요하므로 가중치를 다르게 적용
+        # 겹치는 개수가 많을수록 더 높은 보너스 (제곱근 사용으로 증가율 조절)
+        genre_count_bonus = 1.0 + (genre_overlap_count ** 0.7) * 0.3  # 장르 개수: 1개=1.3, 2개=1.48, 3개=1.64, ...
+        tag_count_bonus = 1.0 + (tag_overlap_count ** 0.5) * 0.1        # 태그 개수: 1개=1.1, 2개=1.24, 3개=1.37, ...
+        
+        # 겹침 비율도 추가 보너스로 반영 (개수 보너스에 추가)
+        genre_ratio_bonus = 1.0 + genre_overlap_ratio * 0.5  # 장르 비율: 최대 1.5
+        tag_ratio_bonus = 1.0 + tag_overlap_ratio * 0.2      # 태그 비율: 최대 1.2
+        
+        overlap_bonus = genre_count_bonus * tag_count_bonus * genre_ratio_bonus * tag_ratio_bonus
+        
+        final_score = cb_score * overlap_bonus
+        
+        # 정렬을 위한 값 계산 (겹치는 개수 우선)
+        total_overlap_count = genre_overlap_count * 10 + tag_overlap_count  # 장르를 10배 가중치
+        total_overlap_ratio = genre_overlap_ratio + tag_overlap_ratio * 0.3  # 태그는 30% 가중치
+        
+        scored_with_overlap.append((final_score, gid, total_overlap_count, genre_overlap_count, genre_overlap_ratio))
+    
+    # 최종 점수로 정렬 (겹치는 개수가 많은 게 우선)
+    # 정렬 우선순위: 점수 > 전체 겹침 개수 > 장르 겹침 개수 > 장르 겹침 비율
+    scored_with_overlap.sort(key=lambda x: (-x[0], -x[2], -x[3], -x[4]))
+
+    items_out = []
+    for _, gid, _, _, _ in scored_with_overlap:
         items_out.append(gid)
         if len(items_out) >= k:
             break
+    
     return {"game_id": int(game_id), "items": items_out}

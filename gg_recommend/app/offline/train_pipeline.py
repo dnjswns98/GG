@@ -75,6 +75,7 @@ LEFT JOIN helpful_signed h ON h.user_id = p.user_id AND h.game_id = p.game_id
 """
 
 # 2) items_meta (전역 메타 + 텍스트)
+# 속성(장르/태그)과 설명을 분리하여 가중치를 다르게 적용
 SQL_ITEMS_META = """
 SELECT
     g.game_id,
@@ -83,11 +84,9 @@ SELECT
     g.average_playtime_2weeks,
     g.average_playtime_forever,
     g.release_date,
-    CONCAT_WS(' ',
-      COALESCE( string_agg(DISTINCT a.name, ' ' ORDER BY a.name)
-              FILTER (WHERE a.name IS NOT NULL), '' ),
-      COALESCE(g.game_description, '')
-    ) AS text_blob
+    COALESCE( string_agg(DISTINCT a.name, ' ' ORDER BY a.name)
+              FILTER (WHERE a.name IS NOT NULL), '' ) AS attributes_text,
+    COALESCE(g.game_description, '') AS description_text
 FROM games g
 LEFT JOIN game_attributes ga ON ga.game_id = g.game_id
 LEFT JOIN attributes a       ON a.attribute_id = ga.attribute_id
@@ -174,21 +173,45 @@ cf_neighbors = sparse.csr_matrix((top_idx.ravel(), (rows, cols)),
 cf_sims      = sparse.csr_matrix((top_val.ravel(), (rows, cols)),
                                  shape=(n_items, K_eff))
 
-# ---------- 콘텐츠 임베딩: TF-IDF → SVD ----------
-print("[4/6] Building CB embeddings (TF-IDF -> SVD)...")
-items_meta = items_meta.fillna({"text_blob":""})
-tfidf = TfidfVectorizer(ngram_range=(1,2), min_df=3, max_features=200_000)
-Xtf = tfidf.fit_transform(items_meta["text_blob"])
+# ---------- 콘텐츠 임베딩: TF-IDF → SVD (속성 우선) ----------
+print("[4/6] Building CB embeddings (TF-IDF -> SVD, attributes prioritized)...")
+items_meta = items_meta.fillna({"attributes_text":"", "description_text":""})
 
-svd = TruncatedSVD(n_components=128, random_state=42)
-X = svd.fit_transform(Xtf)           # (n_items, 128)
-X = sparse.csr_matrix(X)
+# 속성(장르/태그)과 설명을 각각 벡터화
+tfidf_attr = TfidfVectorizer(ngram_range=(1,2), min_df=2, max_features=100_000)
+tfidf_desc = TfidfVectorizer(ngram_range=(1,2), min_df=3, max_features=100_000)
+
+Xtf_attr = tfidf_attr.fit_transform(items_meta["attributes_text"])
+Xtf_desc = tfidf_desc.fit_transform(items_meta["description_text"])
+
+# 속성에 더 높은 가중치 적용 (속성:설명 = 3:1)
+# 속성 텍스트를 3번 반복하여 가중치 부여
+attr_weight = 3.0
+desc_weight = 1.0
+
+# 가중치를 적용하여 벡터 결합
+# 속성 벡터의 차원을 맞추기 위해 설명 벡터와 결합
+# 먼저 각각 SVD로 차원 축소 후 가중 합
+svd_attr = TruncatedSVD(n_components=96, random_state=42)  # 속성에 더 많은 차원 할당
+svd_desc = TruncatedSVD(n_components=32, random_state=42)   # 설명에 적은 차원 할당
+
+X_attr = svd_attr.fit_transform(Xtf_attr)  # (n_items, 96)
+X_desc = svd_desc.fit_transform(Xtf_desc)   # (n_items, 32)
+
+# 가중치 적용
+X_attr_weighted = X_attr * attr_weight
+X_desc_weighted = X_desc * desc_weight
+
+# 최종 임베딩 결합 (총 128차원)
+X = np.hstack([X_attr_weighted, X_desc_weighted])  # (n_items, 128)
 
 # item 정렬(행 인덱스) 일치
 items_all = {g:i for i,g in enumerate(sorted(items_meta["game_id"].unique()))}
 items_meta["row"] = items_meta["game_id"].map(items_all)
 items_meta = items_meta.dropna(subset=["row"]).sort_values("row").reset_index(drop=True)
-X = X[items_meta.index]  # TF-IDF->SVD 임베딩도 동일 순서로
+# items_meta의 인덱스 순서에 맞춰 X 재정렬
+X = X[items_meta.index.values]  # numpy array 인덱싱
+X = sparse.csr_matrix(X)  # 최종적으로 sparse matrix로 변환
 
 # ---------- 전역 메타(pop_z, engage_z, days_since_release) ----------
 print("[5/6] Computing global meta features...")
@@ -240,16 +263,14 @@ sparse.save_npz(os.path.join(ART, "cf_sims.npz"), cf_sims)
 with open(os.path.join(ART, "cf_item_to_row.json"), "w") as f:
     json.dump({int(g): int(i) for g,i in items_cf.items()}, f)
 
-# CB
-joblib.dump(tfidf, os.path.join(ART, "tfidf.pkl"))
-joblib.dump(svd,   os.path.join(ART, "svd.pkl"))
+# CB (가중치가 적용된 최종 임베딩만 저장)
+# 참고: tfidf와 svd는 분리되어 있어서 더 이상 단일 모델로 저장하지 않음
+# 최종 임베딩 X에는 속성(3배 가중치)과 설명(1배 가중치)이 결합되어 있음
 sparse.save_npz(os.path.join(ART, "cb_vectors.npz"), X)
 with open(os.path.join(ART, "item_to_row.json"), "w") as f:  # ★ CB 전용(전체 게임)
     json.dump({int(g): int(i) for g,i in items_all.items()}, f)
 
 # 매핑/메타
-with open(os.path.join(ART, "item_to_row.json"), "w") as f:
-    json.dump({int(g): int(i) for g,i in items_all.items()}, f)
 joblib.dump(item_meta, os.path.join(ART, "item_meta.pkl"))
 
 # 설문 시드
