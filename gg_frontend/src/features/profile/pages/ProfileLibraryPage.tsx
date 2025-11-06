@@ -91,7 +91,6 @@ const ProfileLibrary = () => {
                 game={game}
                 isOwned={true}
                 showOwnedInsteadOfPrice={true}
-                openInModal={true}
               />
             ))}
           </div>

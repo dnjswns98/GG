@@ -1,19 +1,18 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Game, GameDetailResponse } from '@/features/game/types';
+import { Game, GameDetailResponse, SimilarGameItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
-import { similarApi } from '@/features/game/api/similarApi';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import ReviewList from '@/features/profile/components/ReviewList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import ImageWithFallback from '@/shared/components/ImageWithFallback';
-// 아이콘 추가 임포트 (Globe, Building2, User, Hash)
 import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight, Globe, Building2, User, Hash } from 'lucide-react';
 import EmptyState from '@/shared/components/EmptyState';
 import { formatKRW } from '@/shared/lib/utils';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useWishlist } from '@/features/profile/hooks/useWishlist';
+import { getSimilarGames } from '@/features/game/api/recommendationApi';
 
 // ... (convertToGameType 함수는 기존과 동일) ...
 const convertToGameType = (response: GameDetailResponse): Game => {
@@ -49,6 +48,35 @@ const convertToGameType = (response: GameDetailResponse): Game => {
   };
 };
 
+// [최적화] 유사 게임 DTO를 UI 표시용 Game 타입으로 변환하는 헬퍼 함수 추가
+const convertSimilarToGameType = (item: SimilarGameItem): Game => {
+  return {
+    game_id: item.gameId,
+    game_name: item.gameName,
+    game_final_price: item.gameFinalPrice,
+    game_initial_price: item.gameInitialPrice,
+    game_discount: item.gameDiscount,
+    header_image: item.headerImage,
+    rating: item.rating,
+    genres: item.genres,
+    // 카드 표시에 필요하지 않은 나머지 필수 필드는 기본값으로 채움
+    release_date: new Date().toISOString(),
+    game_description: item.explanation || '', // API에서 제공하는 설명 활용
+    positive: 0,
+    negative: 0,
+    is_window: true, // 플랫폼 정보가 DTO에 없다면 기본값 설정 (필요 시 API 수정 요청)
+    is_mac: false,
+    is_linux: false,
+    average_playtime_2weeks: 0,
+    average_playtime_forever: 0,
+    peak_ccu: 0,
+    like_count: 0,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    is_deleted: false,
+  };
+};
+
 const GameDetail = () => {
   // ... (기존 state 및 hooks 유지) ...
   const { id } = useParams<{ id: string }>();
@@ -62,8 +90,7 @@ const GameDetail = () => {
   const dragStartX = useRef<number | null>(null);
   const { isWishlisted: checkWishlisted, toggle, isLoading: wishlistLoading, isPending } = useWishlist();
 
-  // ... (useEffect 및 이벤트 핸들러들은 기존과 동일) ...
-   useEffect(() => {
+  useEffect(() => {
     const fetchGameData = async () => {
       if (!id) return;
       setLoading(true);
@@ -71,34 +98,31 @@ const GameDetail = () => {
 
       try {
         const numericId = parseInt(id, 10);
-        const gameData = await gameApi.getGameDetail(numericId);
+        
+        // 1. 메인 게임 상세 정보 병렬 요청 시작
+        const gameDetailPromise = gameApi.getGameDetail(numericId);
+        // 2. 유사 게임 정보 병렬 요청 시작 (새로운 최적화된 API 사용)
+        const similarGamesPromise = getSimilarGames(numericId, { size: 4 });
+
+        // 두 요청이 모두 완료될 때까지 대기 (Promise.all로 병렬 처리하여 속도 향상)
+        const [gameData, similarResponse] = await Promise.all([
+          gameDetailPromise,
+          similarGamesPromise
+        ]);
+
+        // 메인 게임 정보 변환 및 설정
         const convertedGame = convertToGameType(gameData);
         convertedGame.header_image = gameData.headerImage || '';
         convertedGame.screenshots = gameData.screenshots || [];
         setGame(convertedGame);
         setActiveScreenshot(0);
 
-        const similarResponse = await similarApi.getSimilarGameIds(numericId, 4);
-        const similarGameIds = similarResponse.items;
-
-        if (similarGameIds && similarGameIds.length > 0) {
-          const similarGamesPromises = similarGameIds.map(async (simId) => {
-            try {
-               const gameId = typeof simId === 'object' && simId !== null
-                ? (simId as any).game_id || (simId as any).gameId || Number(simId)
-                : Number(simId);
-              const simGameData = await gameApi.getGameDetail(gameId);
-              const simConvertedGame = convertToGameType(simGameData);
-              simConvertedGame.header_image = simGameData.headerImage || '';
-              return simConvertedGame;
-            } catch (err) {
-              console.error(`Failed to fetch details for similar game ${simId}:`, err);
-              return null;
-            }
-          });
-          const fullSimilarGames = await Promise.all(similarGamesPromises);
-          setSimilarGames(fullSimilarGames.filter(game => game !== null) as Game[]);
+        // ✅ [최적화] 유사 게임 정보 변환 및 설정 (추가 API 호출 없음)
+        if (similarResponse && similarResponse.items) {
+             const convertedSimilarGames = similarResponse.items.map(convertSimilarToGameType);
+             setSimilarGames(convertedSimilarGames);
         }
+
       } catch (err) {
         console.error('Failed to fetch game data:', err);
         setError('게임 정보를 불러오는데 실패했습니다.');
@@ -107,6 +131,7 @@ const GameDetail = () => {
         setLoading(false);
       }
     };
+
     fetchGameData();
   }, [id]);
 
