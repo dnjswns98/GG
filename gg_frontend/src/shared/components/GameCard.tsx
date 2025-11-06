@@ -1,10 +1,8 @@
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { Star, Heart } from 'lucide-react';
 import { Game } from '@/features/game/types';
 import ImageWithFallback from './ImageWithFallback';
 import { formatKRW } from '@/shared/lib/utils';
-import { gameApi } from '@/features/game/api/gameApi';
 import { useGameModal } from '@/shared/contexts/GameModalContext';
 
 interface WishlistConfig {
@@ -33,16 +31,7 @@ const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = f
   // 모달 제어를 위한 컨텍스트 훅
   const { openGameModal } = useGameModal();
 
-  // 게임 미디어 정보 추가 조회 (기본 헤더 이미지가 없을 경우를 대비한 폴백)
-  const { data: media } = useQuery({
-    queryKey: ['gameMedia', game.game_id],
-    queryFn: () => gameApi.getGameMedia(game.game_id),
-    enabled: !game.header_image, // 헤더 이미지가 없을 때만 쿼리 실행
-    staleTime: 1000 * 60 * 60 * 12, // 12 hours
-    gcTime: 1000 * 60 * 60 * 24 * 3, // 3 days
-  });
-
-  const headerImage = media?.headerImage || game.header_image;
+  const headerImage = game.header_image;
   const wishlisted = wishlist?.isWishlisted ?? false;
 
   // 카드 클릭 핸들러 (모달 모드일 때 사용)
