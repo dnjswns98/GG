@@ -108,6 +108,8 @@ export interface MyLikedReviewItem {
 export interface GenreRatio {
   genre: string;
   ratio: number;
+  totalPlaytime: number;
+  recentPlaytime: number;
 }
 
 export interface UserSummary {
