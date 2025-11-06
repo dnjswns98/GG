@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Gamepad2, Search, User, Menu } from 'lucide-react';
 
 import { useAuth } from '@/shared/contexts/AuthContext';
@@ -18,6 +18,7 @@ interface HeaderProps {
 const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
+  const location = useLocation();
   const { isLoggedIn, user } = useAuth();
 
   /**
@@ -45,6 +46,20 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
   const wishlistLink = isLoggedIn && user ? `/profile/${user.user_name}/wishlist` : '/login';
   const libraryLink = isLoggedIn && user ? `/profile/${user.user_name}/library` : '/login';
 
+  // 현재 경로와 링크 경로가 일치하는지 확인하는 헬퍼 함수
+  const isActive = (path: string) => {
+    // 정확히 일치하거나, 하위 경로인 경우에도 활성화 상태로 표시할 수 있습니다.
+    // 여기서는 단순화를 위해 정확한 일치 또는 시작 부분 일치(예: /profile)를 확인합니다.
+    if (path === '/') {
+        return location.pathname === '/';
+    }
+    return location.pathname.startsWith(path);
+  };
+
+  // 활성화된 링크와 비활성화된 링크의 스타일 클래스
+  const activeLinkClass = "text-blue-500 font-semibold";
+  const inactiveLinkClass = "text-neutral-400 hover:text-neutral-100 transition-colors";
+
   return (
     <header className="sticky top-0 z-40 w-full border-b border-zinc-700 bg-zinc-950/50 backdrop-blur-sm">
       <nav className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -63,7 +78,7 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
         <div className="hidden md:flex items-center gap-8" role="navigation" aria-label="메인 네비게이션">
           <Link
             to="/all-games"
-            className="text-neutral-400 hover:text-neutral-100 transition-colors"
+            className={isActive('/all-games') ? activeLinkClass : inactiveLinkClass}
             aria-label="전체 게임 페이지로 이동"
           >
             전체게임
@@ -71,7 +86,7 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
           <Link
             to={wishlistLink}
             onClick={handleProtectedNavigation}
-            className="text-neutral-400 hover:text-neutral-100 transition-colors"
+            className={isActive(wishlistLink) && wishlistLink !== '/login' ? activeLinkClass : inactiveLinkClass}
             aria-label="위시리스트로 이동"
           >
             위시리스트
@@ -79,12 +94,18 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
           <Link
             to={libraryLink}
             onClick={handleProtectedNavigation}
-            className="text-neutral-400 hover:text-neutral-100 transition-colors"
+            className={isActive(libraryLink) && libraryLink !== '/login' ? activeLinkClass : inactiveLinkClass}
             aria-label="라이브러리로 이동"
           >
             라이브러리
           </Link>
-          <Link to="/akinator" className="text-neutral-400 hover:text-neutral-100 transition-colors" aria-label="아키네이터로 이동">아키네이터</Link>
+          <Link
+             to="/akinator"
+             className={isActive('/akinator') ? activeLinkClass : inactiveLinkClass}
+             aria-label="아키네이터로 이동"
+          >
+              아키네이터
+          </Link>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-4">
@@ -104,9 +125,9 @@ const Header = ({ isHomePage, onToggleMobileMenu }: HeaderProps) => {
               to={profileLink}
               onClick={handleProfileClick}
               aria-label="프로필 열기"
-              className="p-2 focus-ring rounded-md"
+              className={`p-2 focus-ring rounded-md ${isActive(profileLink) ? 'text-blue-500' : 'text-neutral-400 hover:text-neutral-100'}`}
             >
-              <User className="w-6 h-6 text-neutral-400 hover:text-neutral-100" />
+              <User className="w-6 h-6" />
             </Link>
           ) : (
             <Link
