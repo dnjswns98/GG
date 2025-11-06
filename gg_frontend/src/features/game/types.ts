@@ -227,3 +227,27 @@ export interface Attribute {
   attributeId: number;
   attributeName: string;
 }
+
+// Similar API 응답 아이템 타입
+export interface SimilarGameItem {
+  gameId: number;
+  gameName: string;
+  gameInitialPrice: number;
+  gameDiscount: number;
+  gameFinalPrice: number;
+  rating: number;
+  headerImage: string;
+  genres: string[];
+  explanation: string;
+}
+
+// Similar API 응답 전체 타입
+export interface SimilarApiResponse {
+  title: string;
+  page: number;
+  size: number;
+  total: number;
+  items: SimilarGameItem[];
+}
+
+

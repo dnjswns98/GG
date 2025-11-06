@@ -3,7 +3,11 @@ import { Star, Heart } from 'lucide-react';
 import { Game } from '@/features/game/types';
 import ImageWithFallback from './ImageWithFallback';
 import { formatKRW } from '@/shared/lib/utils';
+<<<<<<< Updated upstream
 import { useGameModal } from '@/shared/contexts/GameModalContext';
+=======
+import { gameApi } from '@/features/game/api/gameApi';
+>>>>>>> Stashed changes
 
 interface WishlistConfig {
   isWishlisted?: boolean;
@@ -19,23 +23,31 @@ interface GameCardProps {
   isOwned?: boolean;
   /** 가격 대신 "보유 중"을 표시할지 여부 (프로필 라이브러리용) */
   showOwnedInsteadOfPrice?: boolean;
+<<<<<<< Updated upstream
   /** 가격 대신 플레이타임을 표시할지 여부 (프로필 라이브러리용) */
   showPlaytime?: boolean;
   /** 클릭 시 모달로 열지 여부 (true: 모달, false: 페이지 이동) */
   openInModal?: boolean;
+=======
+>>>>>>> Stashed changes
 }
 
 /**
  * 개별 게임 정보를 표시하는 카드 컴포넌트입니다.
  * 클릭하면 해당 게임의 상세 페이지로 이동하거나 모달을 엽니다.
  */
+<<<<<<< Updated upstream
 const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = false, showPlaytime = false, openInModal = false }: GameCardProps) => {
   // 모달 제어를 위한 컨텍스트 훅
   const { openGameModal } = useGameModal();
+=======
+const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = false }: GameCardProps)=> {
+>>>>>>> Stashed changes
 
   const headerImage = game.header_image;
   const wishlisted = wishlist?.isWishlisted ?? false;
 
+<<<<<<< Updated upstream
   // 플레이타임 포맷팅 (분 → 시간)
   const formatPlaytime = (minutes: number | undefined) => {
     if (!minutes) return '0시간';
@@ -48,6 +60,8 @@ const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = f
     openGameModal(game.game_id);
   };
 
+=======
+>>>>>>> Stashed changes
   // 위시리스트 토글 버튼 클릭 핸들러
   const handleWishlistClick = async (e: React.MouseEvent) => {
     if (!wishlist || wishlist.loading) {
@@ -129,29 +143,7 @@ const GameCard = ({ game, wishlist, isOwned = false, showOwnedInsteadOfPrice = f
     </>
   );
 
-  // 렌더링 분기: openInModal prop에 따라 다른 래퍼 컴포넌트 사용
-
-  // Case 1: 모달로 열기 (div 사용, onClick 이벤트 연결)
-  if (openInModal) {
-    return (
-      <div
-        onClick={handleCardClick}
-        className="bg-card rounded-lg overflow-hidden shadow-soft hover:shadow-strong transition-all duration-300 block group focus-ring relative cursor-pointer"
-        role="button"
-        tabIndex={0}
-        onKeyPress={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleCardClick();
-          }
-        }}
-      >
-        {cardContent}
-      </div>
-    );
-  }
-
-  // Case 2: 페이지 이동 (React Router Link 사용)
+  // 페이지 이동 (React Router Link 사용)
   return (
     <Link
       to={`/game/${game.game_id}`}
