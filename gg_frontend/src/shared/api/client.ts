@@ -3,6 +3,19 @@ import axios from "axios";
 export const api = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL,
     timeout: 10000,
+    paramsSerializer: (params) => {
+        const searchParams = new URLSearchParams();
+        for (const key in params) {
+            const value = params[key];
+            if (Array.isArray(value)) {
+                // 배열인 경우: languages[]=ko 대신 languages=ko&languages=en 형태로 변환
+                value.forEach(v => searchParams.append(key, v));
+            } else if (value !== undefined && value !== null) {
+                searchParams.append(key, value);
+            }
+        }
+        return searchParams.toString();
+    },
 })
 
 let accessToken: string | null = null

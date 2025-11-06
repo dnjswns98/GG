@@ -41,6 +41,14 @@ export const queryStringToFilters = (queryString: string): GameFilters => {
   if (params.has('tags')) filters.tags = params.getAll('tags').map(Number);
   if (params.has('categories')) filters.categories = params.getAll('categories').map(Number);
 
+  // 플랫폼 및 언어 필터 처리
+  if (params.has('platforms')) {
+    filters.platforms = params.getAll('platforms') as ('windows' | 'mac' | 'linux')[];
+  }
+  if (params.has('languages')) {
+    filters.languages = params.getAll('languages') as ('ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw')[];
+  }
+
   // Price filters (backend parameter names)
   if (params.has('minPrice')) filters.minPrice = Number(params.get('minPrice'));
   if (params.has('maxPrice')) filters.maxPrice = Number(params.get('maxPrice'));

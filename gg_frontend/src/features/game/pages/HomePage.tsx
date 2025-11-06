@@ -54,7 +54,6 @@ const Home = () => {
     [searchParams],
   );
 
-// ▼▼▼ 1. '인기 게임' useQuery 수정 ▼▼▼
   const popularQueryParams = {
     page: 1,
     size: 8,
@@ -66,15 +65,10 @@ const Home = () => {
     isPending: isPopularPending,
     isFetching: isPopularFetching,
   } = useQuery({
-    // queryKey 변경 (고유하게)
     queryKey: ['games', 'home', 'py-popular', searchParams.toString()],
-
-    // queryFn 변경 (새로 만든 함수 사용)
     queryFn: () => getPopularGames(popularQueryParams),
-
     placeholderData: keepPreviousData,
   });
-  // ▲▲▲ '인기 게임' 수정 완료 ▲▲▲
 
   const {
     data: newReleasesData,
@@ -94,7 +88,6 @@ const Home = () => {
     queryFn: () => getRecommendedGames(user!.user_id),
     enabled: isLoggedIn && !!user?.user_id,
   });
-
 
   const popularGames = getSafeList<GameListItem>(popularData).map(gameListItemToGame);
   const newGames = getSafeList<GameListItem>(newReleasesData).map(gameListItemToGame);
@@ -123,21 +116,61 @@ const Home = () => {
 
   return (
     <div className="flex-1 min-w-0">
-      {isRefetching && (
-        <div className="text-sm text-muted-foreground mb-2">캐시를 불러왔습니다. 최신 데이터를 확인 중입니다...</div>
-      )}
-      {isLoggedIn && (
-        <Section title="추천 게임" seeMoreLink={`/recommend`}>
-          {renderGameGrid(recommendedGames, loadingRecommended)}
+      {/* Hero Section with Video Background */}
+      <div className="relative w-full h-screen mb-12 overflow-hidden">
+        {/* Video Background */}
+        <video
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="absolute top-0 left-0 w-full h-full object-cover"
+        >
+          <source src="/videos/background.mp4" type="video/mp4" />
+        </video>
+        
+        {/* Overlay */}
+        <div className="absolute top-0 left-0 w-full h-full bg-black/50" />
+        
+        {/* Content */}
+        <div className="relative z-10 flex flex-col items-center justify-center h-full text-white px-4">
+          <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold text-center leading-tight">
+            Ready to Discover
+            <br />
+            Your Next{' '}
+            <span className="font-serif italic text-blue-400" style={{ fontFamily: 'Georgia, serif' }}>
+              GG
+            </span>
+            ?
+          </h1>
+        </div>
+      </div>
+
+      {/* Game Sections */}
+      <div className="px-4 md:px-6 lg:px-8">
+        {isRefetching && (
+          <div className="text-sm text-muted-foreground mb-2">
+            캐시를 불러왔습니다. 최신 데이터를 확인 중입니다...
+          </div>
+        )}
+        
+        {isLoggedIn && (
+          <Section title="추천 게임" seeMoreLink={`/recommend`}>
+            {renderGameGrid(recommendedGames, loadingRecommended)}
+          </Section>
+        )}
+        
+        <Section title="인기 게임" seeMoreLink={`/search?sort=averagePlaytime2weeks`}>
+          {renderGameGrid(popularGames, loadingPopular)}
         </Section>
-      )}
-      <Section title="인기 게임" seeMoreLink={`/search?sort=averagePlaytime2weeks`}>
-        {renderGameGrid(popularGames, loadingPopular)}
-      </Section>
-      <Section title="신규 출시" seeMoreLink={`/search?sort=releaseDate`}>
-        {renderGameGrid(newGames, loadingNew)}
-      </Section>
-      <div className="fixed bottom-4 right-4">
+        
+        <Section title="신규 출시" seeMoreLink={`/search?sort=releaseDate`}>
+          {renderGameGrid(newGames, loadingNew)}
+        </Section>
+      </div>
+
+      {/* Chatbot Button */}
+      <div className="fixed bottom-4 right-4 z-50">
         <Button 
           onClick={() => setIsChatbotOpen(true)}
           size="lg"
@@ -147,6 +180,7 @@ const Home = () => {
           추천 챗봇
         </Button>
       </div>
+      
       {isChatbotOpen && <Chatbot onClose={() => setIsChatbotOpen(false)} />}
     </div>
   );
