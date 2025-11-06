@@ -7,7 +7,7 @@ import GameCardWithWishlist from '@/features/profile/components/GameCardWithWish
 import ReviewList from '@/features/profile/components/ReviewList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import ImageWithFallback from '@/shared/components/ImageWithFallback';
-import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight, Globe, Building2, User, Hash } from 'lucide-react';
+import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight, Globe, Building2, User, Hash, ExternalLink } from 'lucide-react';
 import EmptyState from '@/shared/components/EmptyState';
 import { formatKRW } from '@/shared/lib/utils';
 import { useAuth } from '@/shared/contexts/AuthContext';
@@ -273,10 +273,22 @@ const GameDetail = () => {
           </Section>
         </div>
 
-        {/* --- 오른쪽 사이드바 영역 (정보 추가됨) --- */}
+        {/* --- 오른쪽 사이드바 영역 --- */}
         <div className="lg:col-span-1">
           <div className="bg-surface p-6 rounded-lg shadow-soft space-y-6">
-            
+
+            {/* ✅ [추가됨] 스토어 바로가기 버튼 */}
+            <a
+              href={`https://store.steampowered.com/app/${game.game_id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full flex items-center justify-center gap-2 p-4 bg-[#1b2838] text-white rounded-xl font-bold hover:bg-[#2a475e] transition-all duration-200 shadow-md hover:shadow-lg group"
+            >
+              <Gamepad className="w-5 h-5 group-hover:scale-110 transition-transform" />
+              <span>스팀 상점 페이지 방문</span>
+              <ExternalLink className="w-4 h-4 opacity-50 group-hover:opacity-100 transition-opacity" />
+            </a>
+                    
             {/* 기본 정보 */}
             <div className="space-y-3 text-sm">
                <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
