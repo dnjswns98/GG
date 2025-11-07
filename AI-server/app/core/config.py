@@ -1,4 +1,4 @@
-from pydantic import Field, AnyHttpUrl
+from pydantic import Field, AnyHttpUrl, computed_field
 from pydantic_settings import BaseSettings
 
 
@@ -32,6 +32,17 @@ class Settings(BaseSettings):
     langchain_api_key: str = Field(..., env="LANGCHAIN_API_KEY")
     langchain_project: str = Field(..., env="LANGCHAIN_PROJECT")
 
+    postgres_host: str = Field(..., env="POSTGRES_HOST")
+    postgres_port: int = Field(..., env="POSTGRES_PORT")
+    postgres_user: str = Field(..., env="POSTGRES_USER")
+    postgres_password: str = Field(..., env="POSTGRES_PASSWORD")
+    postgres_db: str = Field(..., env="POSTGRES_DB")
+    
+    @computed_field
+    @property
+    def postgres_uri(self) -> str:
+        """PostgreSQL 연결 URI 생성"""
+        return f"postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
     # 서버 설정
     request_timeout_seconds: float = Field(default=60.0)
 

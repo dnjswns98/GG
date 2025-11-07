@@ -1,4 +1,4 @@
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from pymongo import MongoClient
 from langchain_mongodb import MongoDBAtlasVectorSearch
 from langchain_core.embeddings import Embeddings
@@ -6,9 +6,47 @@ from langchain_core.documents import Document
 from sentence_transformers import SentenceTransformer
 from app.core.config import settings
 from app.core.database import get_sync_collection
+from app.core.user_games_service import user_games_service
 from loguru import logger
 import httpx
 import json
+import time
+from functools  import wraps
+import asyncio
+
+def log_timing(operation_name: str):
+    """함수 실행 시간을 로깅하는 데코레이터"""
+    def decorator(func):
+        @wraps(func)
+        async def async_wrapper(*args, **kwargs):
+            start_time = time.time()
+            logger.debug(f"[TIMING] {operation_name} - START")
+            try:
+                result = await func(*args, **kwargs)
+                elapsed = time.time() - start_time
+                logger.info(f"[TIMING] {operation_name} - COMPLETED in {elapsed:.3f}s")
+                return result
+            except Exception as e:
+                elapsed = time.time() - start_time
+                logger.error(f"[TIMING] {operation_name} - FAILED after {elapsed:.3f}s: {e}")
+                raise
+
+        @wraps(func)
+        def sync_wrapper(*args, **kwargs):
+            start_time = time.time()
+            logger.debug(f"[TIMING] {operation_name} - START")
+            try:
+                result = func(*args, **kwargs)
+                elapsed = time.time() - start_time
+                logger.info(f"[TIMING] {operation_name} - COMPLETED in {elapsed:.3f}s")
+                return result
+            except Exception as e:
+                elapsed = time.time() - start_time
+                logger.error(f"[TIMING] {operation_name} - FAILED after {elapsed:.3f}s: {e}")
+                raise
+
+        return async_wrapper if asyncio.iscoroutinefunction(func) else sync_wrapper
+    return decorator
 
 
 class LocalEmbeddings(Embeddings):
@@ -54,9 +92,11 @@ class GameRecommendationRAG:
 
         제공된 게임 정보를 바탕으로:
         1. 사용자 요청과 가장 관련 있는 게임을 우선 추천
-        2. 게임의 장르, 카테고리, 태그, 설명, 평점, 메타크리틱을 고려
-        3. 추천 이유를 구체적으로 설명
-        4. 3개 이상의 게임을 추천해주세요
+        2. 제공하는 사용자 정보를 참고하여 추천
+        3. 게임의 장르, 카테고리, 태그, 설명, 평점, 메타크리틱을 고려
+        4. 추천 이유를 구체적으로 설명
+        5. 3개 이상의 게임을 추천해주세요
+        
 
         답변 형식:
         - 간결하고 읽기 쉽게 작성
@@ -161,42 +201,151 @@ class GameRecommendationRAG:
 
         return cleaned if cleaned else query  # 빈 문자열이면 원본 반환
 
-    def search_bm25(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
-        """개선된 BM25 검색 - 장르 키워드 추출 및 가중치 적용"""
+
+    def search_vector(self, query: str, limit: int = 10) -> List[Document]:
+        """Vector Search"""
+
+        start_time = time.time()
+        logger.debug(f"[TIMING] Vector Search - START (query: {query[:50]})")
+
         try:
-            # 1. 장르 키워드 추출
+            docs = self.vector_store.similarity_search(query, k=limit)
+            elapsed = time.time() - start_time
+            logger.info(f"[TIMING] Vector Search - COMPLETED in {elapsed:.3f}s ({len(docs)} results)")
+            return docs
+        except Exception as e:
+            elapsed = time.time() - start_time
+            logger.error(f"[TIMING] Vector Search - FAILED after {elapsed:.3f}s: {e}")
+            return []
+
+
+
+
+    def format_context(self, games: List[Dict[str, Any]]) -> str:
+        """검색 결과를 컨텍스트 텍스트로 변환"""
+
+        start_time = time.time()
+        logger.debug(f"[TIMING] Context Formatting - START ({len(games)} games)")
+
+        context_parts = []
+
+        for idx, game in enumerate(games, 1):
+            game_info = f"""
+            [게임 {idx}]
+            - 이름: {game.get('name', 'Unknown')}
+            - 장르: {', '.join(game.get('metadata', {}).get('genres', []))}
+            - 카테고리: {', '.join(game.get('metadata', {}).get('categories', []))}
+            - 태그: {', '.join(game.get('metadata', {}).get('tags', {}).keys())}
+            - 설명: {game.get('descriptions', {}).get('short', 'N/A')[:200]}
+            - 평점: 긍정 {game.get('ratings', {}).get('positive', 0)}, 부정 {game.get('ratings', {}).get('negative', 0)}
+            - 메타크리틱: {game.get('ratings', {}).get('metacritic_score', 'N/A')}
+            """
+            context_parts.append(game_info.strip())
+
+        elapsed = time.time() - start_time
+        logger.info(f"[TIMING] Context Formatting - COMPLETED in {elapsed:.3f}s")
+
+        return "\n\n".join(context_parts)
+
+    def format_user_games_context(self, user_games: Dict[str, Any]) -> str:
+        """사용자 게임 정보를 컨텍스트로 포맷팅 (선호도 포함)"""
+        owned = user_games.get("owned_games", [])
+        wishlist = user_games.get("wishlist", [])
+        preferences = user_games.get("preferences", {})
+
+        top_genres = preferences.get("top_genres", [])
+        top_tags = preferences.get("top_tags", [])
+
+        context_parts = []
+
+        # 선호 장르 및 태그 정보 (최우선 표시)
+        if top_genres or top_tags:
+            context_parts.append("=== 사용자 선호 정보 ===")
+            if top_genres:
+                context_parts.append(f"선호 장르: {', '.join(top_genres)}")
+            if top_tags:
+                context_parts.append(f"선호 태그: {', '.join(top_tags)}")
+            context_parts.append("")  # 빈 줄 추가
+
+        # 라이브러리 정보
+        if owned:
+            context_parts.append("=== 사용자가 소유한 게임 ===")
+            for game in owned[:10]:  # 최대 10개
+                playtime = game.get("playtime_forever", 0) // 60  # 시간 단위
+                genres = ", ".join(game.get("metadata", {}).get("genres", []))
+                context_parts.append(
+                    f"- {game.get('name')} (플레이 시간: {playtime}시간, 장르: {genres})"
+                )
+
+        # 위시리스트 정보
+        if wishlist:
+            context_parts.append("\n=== 사용자의 위시리스트 ===")
+            for game in wishlist[:10]:  # 최대 10개
+                genres = ", ".join(game.get("metadata", {}).get("genres", []))
+                context_parts.append(
+                    f"- {game.get('name')} (장르: {genres})"
+                )
+
+        return "\n".join(context_parts) if context_parts else ""
+    
+    def search_bm25_with_preferences(
+        self, 
+        query: str, 
+        user_preferences: Optional[Dict[str, List[str]]] = None,
+        limit: int = 10
+    ) -> List[Dict[str, Any]]:
+        """
+        사용자 선호도를 반영한 BM25 검색
+        소유 게임과 위시리스트의 상위 장르/태그를 검색어에 추가
+        """
+        start_time = time.time()
+        logger.debug(f"[TIMING] BM25 Search with Preferences - START")
+
+        try:
+            # 1. 장르 키워드 추출 (기존 로직)
             genre_keywords = self._extract_genre_keywords(query)
 
-            # 2. 불필요한 단어 제거
+            # 2. 사용자 선호 장르/태그 추가
+            if user_preferences:
+                top_genres = user_preferences.get("top_genres", [])
+                top_tags = user_preferences.get("top_tags", [])
+
+                # 중복 제거하며 추가
+                genre_keywords.extend([g for g in top_genres if g not in genre_keywords])
+
+                logger.info(f"User preferences added - Genres: {top_genres}, Tags: {top_tags}")
+
+            # 3. 불필요한 단어 제거
             cleaned_query = self._clean_query(query, genre_keywords)
 
             logger.info(f"Original query: {query}")
-            logger.info(f"Extracted genres: {genre_keywords}")
+            logger.info(f"Final genre keywords: {genre_keywords}")
             logger.info(f"Cleaned query: {cleaned_query}")
 
-            # 3. Compound 쿼리 구성
+            # 4. Compound 쿼리 구성
             should_clauses = []
 
-            # 3-1. 장르 정확 매칭 (가장 높은 가중치)
+            # 4-1. 장르 정확 매칭 (가장 높은 가중치)
             if genre_keywords:
                 should_clauses.append({
                     "text": {
                         "query": " ".join(genre_keywords),
                         "path": "metadata.genres",
-                        "score": {"boost": {"value": 10.0}}  # 장르 매칭에 10배 가중치
+                        "score": {"boost": {"value": 10.0}}
                     }
                 })
 
-                # 태그에서도 장르 검색 (보조)
+            # 4-2. 사용자 선호 태그 매칭 (높은 가중치)
+            if user_preferences and user_preferences.get("top_tags"):
                 should_clauses.append({
                     "text": {
-                        "query": " ".join(genre_keywords),
+                        "query": " ".join(user_preferences["top_tags"]),
                         "path": "text_content",
-                        "score": {"boost": {"value": 3.0}}  # 태그 매칭에 3배 가중치
+                        "score": {"boost": {"value": 5.0}}  # 태그에 높은 가중치
                     }
                 })
 
-            # 3-2. 정제된 쿼리로 text_content 검색 (중간 가중치)
+            # 4-3. 정제된 쿼리로 text_content 검색
             if cleaned_query:
                 should_clauses.append({
                     "text": {
@@ -206,24 +355,23 @@ class GameRecommendationRAG:
                     }
                 })
 
-            # 3-3. 게임 이름 검색 (낮은 가중치)
-            # 이름에 "최고의" 같은 단어가 있어도 낮은 점수
+            # 4-4. 게임 이름 검색
             should_clauses.append({
                 "text": {
                     "query": query,
                     "path": "name",
-                    "score": {"boost": {"value": 1.0}}  # 기본 가중치
+                    "score": {"boost": {"value": 1.0}}
                 }
             })
 
-            # 4. 검색 실행
+            # 5. 검색 실행
             pipeline = [
                 {
                     "$search": {
                         "index": settings.text_search_index,
                         "compound": {
                             "should": should_clauses,
-                            "minimumShouldMatch": 1  # 최소 1개 조건 매칭
+                            "minimumShouldMatch": 1
                         }
                     }
                 },
@@ -243,35 +391,31 @@ class GameRecommendationRAG:
             ]
 
             results = list(self.collection.aggregate(pipeline))
-            logger.info(f"BM25 search found {len(results)} results")
-
-            # 결과 로깅 (디버깅용)
-            for idx, r in enumerate(results[:5], 1):
-                logger.debug(f"  {idx}. {r.get('name')} - Score: {r.get('score'):.2f}, Genres: {r.get('metadata', {}).get('genres', [])}")
+            elapsed = time.time() - start_time
+            logger.info(f"[TIMING] BM25 Search with Preferences - COMPLETED in {elapsed:.3f}s ({len(results)} results)")
 
             return results
 
         except Exception as e:
-            logger.error(f"BM25 search failed: {e}")
+            elapsed = time.time() - start_time
+            logger.error(f"[TIMING] BM25 Search with Preferences - FAILED after {elapsed:.3f}s: {e}")
             return []
 
-    def search_vector(self, query: str, limit: int = 10) -> List[Document]:
-        """Vector Search"""
-        try:
-            docs = self.vector_store.similarity_search(query, k=limit)
-            logger.info(f"Vector search found {len(docs)} results for: {query}")
-            return docs
-        except Exception as e:
-            logger.error(f"Vector search failed: {e}")
-            return []
+    
+    def hybrid_search_with_user(
+        self, 
+        query: str, 
+        user_preferences: Optional[Dict[str, List[str]]] = None,
+        limit: int = 5
+    ) -> List[Dict[str, Any]]:
+        """사용자 선호도를 반영한 Hybrid Search"""
+        start_time = time.time()
+        logger.debug(f"[TIMING] Hybrid Search with User Preferences - START")
 
-
-    def hybrid_search(self, query: str, limit: int = 5) -> List[Dict[str, Any]]:
-        """RRF를 사용한 Hybrid Search"""
         k = settings.rrf_k
 
-        # BM25 검색
-        bm25_results = self.search_bm25(query, limit=limit * 4)
+        # BM25 검색 (사용자 선호도 반영)
+        bm25_results = self.search_bm25_with_preferences(query, user_preferences, limit=limit * 4)
 
         # Vector 검색
         vector_docs = self.search_vector(query, limit=limit * 4)
@@ -279,22 +423,18 @@ class GameRecommendationRAG:
         # RRF 점수 계산
         rrf_scores = {}
 
-        # BM25 결과의 순위 점수
         for rank, result in enumerate(bm25_results, 1):
             game_id = result.get("game_id")
             if game_id:
                 rrf_scores[game_id] = rrf_scores.get(game_id, 0) + 1 / (k + rank)
 
-        # Vector 결과의 순위 점수
         for rank, doc in enumerate(vector_docs, 1):
             game_id = doc.metadata.get("game_id")
             if game_id:
                 rrf_scores[game_id] = rrf_scores.get(game_id, 0) + 1 / (k + rank)
 
-        # 정렬 및 반환
+        # 정렬 및 결과 조회
         sorted_game_ids = sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True)[:limit]
-
-        # 상세 정보 조회
         game_ids = [g[0] for g in sorted_game_ids]
         results = list(self.collection.find({"game_id": {"$in": game_ids}}))
 
@@ -307,32 +447,41 @@ class GameRecommendationRAG:
                     results_sorted.append(result)
                     break
 
+        elapsed = time.time() - start_time
+        logger.info(f"[TIMING] Hybrid Search with User Preferences - COMPLETED in {elapsed:.3f}s")
+
         return results_sorted
+    
+    
+    async def recommend_games(self, query: str, user_id: Optional[str] = None) -> Dict[str, Any]:
+        """게임 추천 (사용자 맞춤형)"""
+        start_time = time.time()
+        logger.info(f"[TIMING] Recommend Games - START (query: {query[:50]})")
 
+        # 1. 사용자 게임 정보 및 선호도 조회
+        user_context = ""
+        user_preferences = None
 
-    def format_context(self, games: List[Dict[str, Any]]) -> str:
-        """검색 결과를 컨텍스트 텍스트로 변환"""
-        context_parts = []
+        if user_id:
+            try:
+                user_games = await user_games_service.get_user_all_games(user_id)
+                user_context = self.format_user_games_context(user_games)
+                user_preferences = user_games.get("preferences")
+                logger.info(f"Added user {user_id} context with preferences")
+            except Exception as e:
+                logger.warning(f"Could not load user games: {e}")
 
-        for idx, game in enumerate(games, 1):
-            game_info = f"""
-            [게임 {idx}]
-            - 이름: {game.get('name', 'Unknown')}
-            - 장르: {', '.join(game.get('metadata', {}).get('genres', []))}
-            - 카테고리: {', '.join(game.get('metadata', {}).get('categories', []))}
-            - 태그: {', '.join(game.get('metadata', {}).get('tags', {}).keys())}
-            - 설명: {game.get('descriptions', {}).get('short', 'N/A')[:200]}
-            - 평점: 긍정 {game.get('ratings', {}).get('positive', 0)}, 부정 {game.get('ratings', {}).get('negative', 0)}
-            - 메타크리틱: {game.get('ratings', {}).get('metacritic_score', 'N/A')}
-            """
-            context_parts.append(game_info.strip())
-
-        return "\n\n".join(context_parts)
-
-    async def recommend_games(self, query: str) -> Dict[str, Any]:
-        relevant_games = self.hybrid_search(query, limit=settings.retriever_k)
+        # 2. 선호도를 반영한 검색 수행 (asyncio.to_thread로 블로킹 방지)
+        relevant_games = await asyncio.to_thread(
+            self.hybrid_search_with_user,
+            query, 
+            user_preferences=user_preferences,
+            limit=settings.retriever_k
+        )
 
         if not relevant_games:
+            elapsed = time.time() - start_time
+            logger.warning(f"[TIMING] Recommend Games - NO RESULTS in {elapsed:.3f}s")
             return {
                 "answer": "관련 게임을 찾을 수 없습니다.",
                 "source_games": []
@@ -340,8 +489,10 @@ class GameRecommendationRAG:
 
         context = self.format_context(relevant_games)
 
-        # 프롬프트 구성
+        # 3. 프롬프트 구성
         full_prompt = f"""{self.system_prompt}
+
+유저가 선호하는 장르 및 태그 : {user_context}
 
 참고할 게임 정보:
 {context}
@@ -350,7 +501,10 @@ class GameRecommendationRAG:
 
 답변:"""
 
-        # 로컬 LLM 서버로 요청
+        # 4. LLM 호출
+        llm_start = time.time()
+        logger.debug(f"[TIMING] LLM Request - START")
+
         llm_body = {
             "model": settings.llm_model_name,
             "messages": [
@@ -366,23 +520,28 @@ class GameRecommendationRAG:
                 response.raise_for_status()
                 data = response.json()
 
-                # OpenAI 호환 형식에서 응답 추출
                 if "choices" in data and len(data["choices"]) > 0:
                     answer = data["choices"][0].get("message", {}).get("content", "")
                 else:
                     answer = "LLM 응답을 파싱할 수 없습니다."
+
+                llm_elapsed = time.time() - llm_start
+                logger.info(f"[TIMING] LLM Request - COMPLETED in {llm_elapsed:.3f}s")
+
             except Exception as e:
-                logger.error(f"LLM request failed: {e}")
+                llm_elapsed = time.time() - llm_start
+                logger.error(f"[TIMING] LLM Request - FAILED after {llm_elapsed:.3f}s: {e}")
                 answer = f"오류 발생: {str(e)}"
+
+        elapsed = time.time() - start_time
+        logger.info(f"[TIMING] Recommend Games - COMPLETED in {elapsed:.3f}s")
 
         return {
             "answer": answer,
             "source_games": [
                 {
-                    "game_id": game.get("game_id"),
-                    "name": game.get("name"),
-                    "genres": game.get("metadata", {}).get("genres", []),
-                    "score": game.get("search_score", 0)
+                    "name": game.get("name", "Unknown"),
+                    "url": f"https://goodgamefinder.xyz/game/{game.get('game_id', 0)}"
                 }
                 for game in relevant_games
             ]

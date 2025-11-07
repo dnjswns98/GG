@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.database import connect_to_mongodb, close_mongodb_connection
+from app.core.postgres import postgres_db
 from app.routers import chat
 from loguru import logger
 import uvicorn
@@ -13,10 +14,12 @@ async def lifespan(app: FastAPI):
     # 시작 시
     logger.info("Starting Game Recommendation AI Server...")
     await connect_to_mongodb()
+    await postgres_db.connect()  # PostgreSQL 연결 추가
     yield
     # 종료 시
     logger.info("Shutting down...")
     await close_mongodb_connection()
+    await postgres_db.close()
 
 
 app = FastAPI(
@@ -52,4 +55,4 @@ async def health():
 
 
 if __name__ == "__main__":
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("app.main:app", host="0.0.0.0", port=8443, reload=True)

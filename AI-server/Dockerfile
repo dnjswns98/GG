@@ -14,5 +14,4 @@ COPY . /app/
 
 EXPOSE 8443
 
-
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port 8443 ${SSL_ENABLED:+--ssl-keyfile=/app/certs/key.pem --ssl-certfile=/app/certs/cert.pem}"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8443"]
