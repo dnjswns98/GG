@@ -117,8 +117,7 @@ const Home = () => {
   return (
     <div className="flex-1 min-w-0">
       {/* Hero Section with Video Background */}
-      <div className="relative w-full h-screen mb-12 overflow-hidden">
-        {/* Video Background */}
+      <div className="relative w-screen h-screen mb-12 overflow-hidden left-[50%] ml-[-50vw]">  
         <video
           autoPlay
           loop
