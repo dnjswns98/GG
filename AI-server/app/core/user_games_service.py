@@ -11,9 +11,32 @@ class UserGamesService:
     """사용자의 게임 라이브러리 및 위시리스트 조회"""
 
     @staticmethod
+    async def _resolve_user_id(user_identifier: Any, session: AsyncSession) -> Optional[int]:
+        try:
+            numeric_id = int(user_identifier)
+        except (TypeError, ValueError):
+            logger.error(f"Invalid user identifier: {user_identifier}")
+            return None
+
+        int32_min, int32_max = -(2**31), 2**31 - 1
+
+        if int32_min <= numeric_id <= int32_max:
+            return numeric_id
+
+        result = await session.execute(select(User).where(User.steam_id == numeric_id))
+        user = result.scalar_one_or_none()
+
+        if user:
+            return user.user_id
+
+        logger.info(f"Steam ID {numeric_id} not found in users table")
+        return None
+
+    @staticmethod
     async def get_user_owned_games(user_id: int, session: AsyncSession) -> List[Dict[str, Any]]:
         """사용자 라이브러리 조회"""
         try:
+            user_id = int(user_id)
             # PostgreSQL에서 소유 게임 조회
             stmt = select(OwnedGame).where(
                 OwnedGame.user_id == user_id,
@@ -54,6 +77,7 @@ class UserGamesService:
     async def get_user_wishlist(user_id: int, session: AsyncSession) -> List[Dict[str, Any]]:
         """사용자 위시리스트 조회"""
         try:
+            user_id = int(user_id)
             # PostgreSQL에서 위시리스트 조회
             stmt = select(LikeGame).where(LikeGame.user_id == user_id)
             result = await session.execute(stmt)
@@ -85,6 +109,7 @@ class UserGamesService:
         소유 게임과 위시리스트에서 가장 많이 나타나는 장르와 태그 상위 2개 추출
         """
         try:
+            user_id = int(user_id)
             # 소유 게임과 위시리스트 조회
             owned = await UserGamesService.get_user_owned_games(user_id, session)
             wishlist = await UserGamesService.get_user_wishlist(user_id, session)
@@ -133,10 +158,21 @@ class UserGamesService:
     async def get_user_all_games(user_id: int) -> Dict[str, Any]:
         """사용자의 모든 게임 정보 조회 (라이브러리 + 위시리스트 + 선호도)"""
         try:
+            user_id = int(user_id)
             async with postgres_db.async_session_maker() as session:
-                owned = await UserGamesService.get_user_owned_games(user_id, session)
-                wishlist = await UserGamesService.get_user_wishlist(user_id, session)
-                preferences = await UserGamesService.analyze_user_preferences(user_id, session)
+                resolved_user_id = await UserGamesService._resolve_user_id(user_id, session)
+
+                if resolved_user_id is None:
+                    logger.info(f"User {user_id} could not be resolved")
+                    return {
+                        "owned_games": [],
+                        "wishlist": [],
+                        "preferences": {"top_genres": [], "top_tags": []}
+                    }
+
+                owned = await UserGamesService.get_user_owned_games(resolved_user_id, session)
+                wishlist = await UserGamesService.get_user_wishlist(resolved_user_id, session)
+                preferences = await UserGamesService.analyze_user_preferences(resolved_user_id, session)
 
                 return {
                     "owned_games": owned,

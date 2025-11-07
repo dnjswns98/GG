@@ -100,7 +100,8 @@ class GameRecommendationRAG:
 
         답변 형식:
         - 간결하고 읽기 쉽게 작성
-        - 각 게임마다 1-2줄의 추천 이유 제공"""
+        - 각 게임마다 1-2줄의 추천 이유 제공
+        - 특수문자를 사용하지 않기"""
 
 
     def _extract_genre_keywords(self, query: str) -> List[str]:
