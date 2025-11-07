@@ -50,7 +50,6 @@ public class AkinatorService {
     private final UserAnswersRepository userAnswersRepository;
     private final GameRepository gameRepository;
 
-    private static final Integer BATCH_SIZE = 1000;
     /**
      * 사용자가 API 호출 시 질문, 선택지 리스트를 리턴
      *
@@ -179,23 +178,31 @@ public class AkinatorService {
             UserPreferences userPreferences = userPreferencesBuilder.build();
 
             // 1) 후보 게임 ID 조회 (장르/태그 기반)
+            long step1Start = System.currentTimeMillis();
             List<Long> candidateGameIds = gameRepository.findGameIdsByGenresAndTags(
                     new ArrayList<>(selectedGenres),
                     new ArrayList<>(selectedTags)
             );
-
-            log.debug("candidateGameIds = {}", candidateGameIds.toArray().length);
+            long step1End = System.currentTimeMillis();
+            log.debug("1. 후보 게임 ID 조회 완료: {}개 ({}초 소요)", 
+                    candidateGameIds.size(), (step1End - step1Start) / 1000.0);
 
             if (candidateGameIds.isEmpty()) {
                 return akinatorResultDto.build();
             }
 
             // 2) Game과 속성을 한 번에 조회
-            Map<Long, GameAttributes> gameAttributesMap = findGamesWithAttributesInBatches(candidateGameIds);
+            long step2Start = System.currentTimeMillis();
+            List<GameAttributes> gameAttributesList = gameRepository.findGamesWithAttributes(candidateGameIds);
+            long step2End = System.currentTimeMillis();
+            log.debug("2. GameAttributes 조회 완료: {}개 ({}초 소요)", 
+                    gameAttributesList.size(), (step2End - step2Start) / 1000.0);
 
             // 3) 점수 계산 및 상위 10개 선별
+            long step3Start = System.currentTimeMillis();
+            log.debug("3. 점수 계산 시작");
             Map<Game, Float> gameScoreMap = new HashMap<>();
-            for (GameAttributes gameAttr : gameAttributesMap.values()) {
+            for (GameAttributes gameAttr : gameAttributesList) {
                 Game game = gameAttr.getGame();
                 if (game == null) continue;
                 
@@ -212,6 +219,8 @@ public class AkinatorService {
                 );
                 gameScoreMap.put(game, score);
             }
+            long step3End = System.currentTimeMillis();
+            log.debug("4. 점수 계산 완료 ({}초 소요)", (step3End - step3Start) / 1000.0);
 
             List<Game> rankedGames = gameScoreMap.entrySet().stream()
                     .sorted(Map.Entry.<Game, Float>comparingByValue().reversed())
@@ -231,7 +240,7 @@ public class AkinatorService {
             return akinatorResultDto.build();
         } finally {
             long endTime = System.currentTimeMillis();
-            log.debug("timeDiff  : {}", endTime - start);
+            log.debug("timeDiff  : {} 초", (endTime - start)/1000);
             // 캐시 정리
             if(getCache(userId) != null){
                 cacheManager.getCache("questions").evict("akinator" + userId);
@@ -498,19 +507,6 @@ public class AkinatorService {
 
         // 태그는 장르보다 가중치 낮게
         return matchCount * 1.0f;
-    }
-
-    private Map<Long, GameAttributes> findGamesWithAttributesInBatches(List<Long> gameIds) {
-        Map<Long, GameAttributes> results = new HashMap<>();
-        
-        for (int i = 0; i < gameIds.size(); i += BATCH_SIZE) {
-            int end = Math.min(i + BATCH_SIZE, gameIds.size());
-            List<Long> batch = gameIds.subList(i, end);
-            
-            Map<Long, GameAttributes> batchResults = gameRepository.findGamesWithAttributes(batch);
-            results.putAll(batchResults);
-        }
-        return results;
     }
 
 }

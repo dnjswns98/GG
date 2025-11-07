@@ -317,52 +317,59 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     }
 
     @Override
-    public Map<Long, GameAttributes> findGamesWithAttributes(List<Long> gameIds) {
-        List<Tuple> results = queryFactory
-                .select(
-                        game,
-                        attribute.type,
-                        attribute.name
-                )
-                .from(game)
-                .leftJoin(gameAttribute).on(gameAttribute.id.gameId.eq(game.id))
-                .leftJoin(gameAttribute.attribute, attribute)
+    public List<GameAttributes> findGamesWithAttributes(List<Long> gameIds) {
+        // 1. Game 엔티티들을 먼저 조회 (중복 없이 한 번만)
+        List<Game> games = queryFactory
+                .selectFrom(game)
                 .where(game.id.in(gameIds))
                 .fetch();
 
-        // 결과 매핑
-        Map<Long, GameAttributes> gameDataMap = new HashMap<>();
+        if (games.isEmpty()) {
+            return List.of();
+        }
+
+        // 2. 속성(장르/태그)만 별도로 조회 (Game 엔티티 없이)
+        List<Tuple> attributeResults = queryFactory
+                .select(
+                        gameAttribute.id.gameId,
+                        attribute.type,
+                        attribute.name
+                )
+                .from(gameAttribute)
+                .innerJoin(gameAttribute.attribute, attribute)
+                .where(gameAttribute.id.gameId.in(gameIds))
+                .fetch();
+
+        // 3. 속성을 게임별로 그룹화
         Map<Long, List<String>> genreMap = new HashMap<>();
         Map<Long, List<String>> tagMap = new HashMap<>();
 
-        for (Tuple tuple : results) {
-            Game g = tuple.get(game);
+        for (Tuple tuple : attributeResults) {
+            Long gameId = tuple.get(gameAttribute.id.gameId);
             AttributeType type = tuple.get(attribute.type);
             String name = tuple.get(attribute.name);
 
-            if (g != null && !gameDataMap.containsKey(g.getId())) {
-                gameDataMap.put(g.getId(), GameAttributes.builder()
-                        .game(g)
-                        .genres(new ArrayList<>())
-                        .tags(new ArrayList<>())
-                        .build());
-            }
+            if (gameId == null || type == null || name == null) continue;
 
-            if (type != null && name != null) {
-                if (type == AttributeType.genre) {
-                    genreMap.computeIfAbsent(g.getId(), k -> new ArrayList<>()).add(name);
-                } else if (type == AttributeType.tag) {
-                    tagMap.computeIfAbsent(g.getId(), k -> new ArrayList<>()).add(name);
-                }
+            if (type == AttributeType.genre) {
+                genreMap.computeIfAbsent(gameId, k -> new ArrayList<>()).add(name);
+            } else if (type == AttributeType.tag) {
+                tagMap.computeIfAbsent(gameId, k -> new ArrayList<>()).add(name);
             }
         }
 
-        // 최종 매핑
-        gameDataMap.forEach((id, data) -> {
-            data.setGenres(genreMap.getOrDefault(id, List.of()));
-            data.setTags(tagMap.getOrDefault(id, List.of()));
-        });
+        // 4. Game과 속성을 조립
+        List<GameAttributes> result = new ArrayList<>();
+        for (Game game : games) {
+            GameAttributes gameAttributes = GameAttributes.builder()
+                    .game(game)
+                    .genres(genreMap.getOrDefault(game.getId(), List.of()))
+                    .tags(tagMap.getOrDefault(game.getId(), List.of()))
+                    .build();
+            result.add(gameAttributes);
+        }
 
-        return gameDataMap;
+        return result;
     }
 }
+

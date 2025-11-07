@@ -10,7 +10,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -19,7 +18,7 @@ public interface GameRepositoryCustom {
     Optional<GameDetailResponseDto> findGameBase(long gameId);
     List<Tuple> findAttributes(long gameId);
     List<Long> findGameIdsByGenresAndTags(List<String> genres, List<String> tags);
-    Map<Long, GameAttributes> findGamesWithAttributes(List<Long> gameIds);
+    List<GameAttributes> findGamesWithAttributes(List<Long> gameIds);
     Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter);
     Set<Long> findAllowedAppIdsExcludingThreeTags(Set<Long> appIds, boolean applyFilter);
 }
