@@ -78,7 +78,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 w-96 bg-surface rounded-lg shadow-lg flex flex-col h-[600px]">
+    <div className="fixed bottom-4 right-4 w-96 bg-surface rounded-lg shadow-lg flex flex-col h-[600px] z-[9999]">
       {/* Header */}
       <div className="flex justify-between items-center p-4 border-b border-border">
         <h3 className="text-lg font-bold">게임 추천 챗봇</h3>
