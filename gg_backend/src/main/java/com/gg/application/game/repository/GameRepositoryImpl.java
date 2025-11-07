@@ -337,7 +337,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 )
                 .from(gameAttribute)
                 .innerJoin(gameAttribute.attribute, attribute)
-                .where(gameAttribute.id.gameId.in(gameIds))
+                .where(gameAttribute.id.gameId.in(gameIds).and(attribute.type.in(AttributeType.genre, AttributeType.tag)))
                 .fetch();
 
         // 3. 속성을 게임별로 그룹화
