@@ -97,6 +97,7 @@ export interface Game {
   publishers?: string[];
   supported_languages?: string[];
   screenshots?: string[];
+  movies?: string[];
 }
 
 export interface GameFilters {
