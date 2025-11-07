@@ -239,7 +239,7 @@ public class AkinatorService {
             return akinatorResultDto.build();
         } finally {
             long endTime = System.currentTimeMillis();
-            log.debug("timeDiff  : {} 초", (endTime - start)/1000);
+            log.debug("timeDiff  : {} 초", (endTime - start)/1000.0);
             // 캐시 정리
             if(getCache(userId) != null){
                 cacheManager.getCache("questions").evict("akinator" + userId);
