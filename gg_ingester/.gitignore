@@ -1,0 +1,21 @@
+# 가상환경 폴더
+venv/
+
+# 환경변수 파일
+.env
+
+# Python 캐시/빌드 파일
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# IDE/에디터 설정
+.vscode/
+.idea/
+
+# FastAPI artifacts
+app/data/
+
+# log
+var/
