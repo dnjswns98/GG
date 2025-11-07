@@ -318,7 +318,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
     @Override
     public List<GameAttributes> findGamesWithAttributes(List<Long> gameIds) {
-        // 1. Game 엔티티들을 먼저 조회 (중복 없이 한 번만)
+        // 1. Game 엔티티들을 먼저 조회
         List<Game> games = queryFactory
                 .selectFrom(game)
                 .where(game.id.in(gameIds))
@@ -328,7 +328,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             return List.of();
         }
 
-        // 2. 속성(장르/태그)만 별도로 조회 (Game 엔티티 없이)
+        // 2. 속성(장르/태그)만 별도로 조회
         List<Tuple> attributeResults = queryFactory
                 .select(
                         gameAttribute.id.gameId,
