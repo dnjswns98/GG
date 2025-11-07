@@ -88,8 +88,10 @@ const GameDetail = () => {
   const [similarGames, setSimilarGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeScreenshot, setActiveScreenshot] = useState(0);
+  const [activeMedia, setActiveMedia] = useState(0);
   const dragStartX = useRef<number | null>(null);
+  const thumbnailScrollRef = useRef<HTMLDivElement>(null);
+  const thumbnailRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const { isWishlisted: checkWishlisted, toggle, isLoading: wishlistLoading, isPending } = useWishlist();
 
   useEffect(() => {
@@ -116,7 +118,7 @@ const GameDetail = () => {
         const convertedGame = convertToGameType(gameData);
         convertedGame.header_image = gameData.headerImage || '';
         setGame(convertedGame);
-        setActiveScreenshot(0);
+        setActiveMedia(0);
 
         // ✅ [최적화] 유사 게임 정보 변환 및 설정 (추가 API 호출 없음)
         if (similarResponse && similarResponse.items) {
@@ -135,6 +137,34 @@ const GameDetail = () => {
 
     fetchGameData();
   }, [id]);
+
+  // activeMedia 변경 시 해당 썸네일이 보이도록 스크롤
+  useEffect(() => {
+    const activeThumbnail = thumbnailRefs.current[activeMedia];
+    const scrollContainer = thumbnailScrollRef.current;
+    
+    if (activeThumbnail && scrollContainer) {
+      const scrollLeft = scrollContainer.scrollLeft;
+      const thumbnailLeft = activeThumbnail.offsetLeft;
+      const thumbnailWidth = activeThumbnail.offsetWidth;
+      const containerWidth = scrollContainer.offsetWidth;
+      
+      // 썸네일이 왼쪽에 가려져 있으면
+      if (thumbnailLeft < scrollLeft) {
+        scrollContainer.scrollTo({
+          left: thumbnailLeft - 12, // 약간의 여백
+          behavior: 'smooth'
+        });
+      }
+      // 썸네일이 오른쪽에 가려져 있으면
+      else if (thumbnailLeft + thumbnailWidth > scrollLeft + containerWidth) {
+        scrollContainer.scrollTo({
+          left: thumbnailLeft + thumbnailWidth - containerWidth + 12, // 약간의 여백
+          behavior: 'smooth'
+        });
+      }
+    }
+  }, [activeMedia]);
 
   const wishlisted = game ? checkWishlisted(game.game_id) : false;
 
@@ -207,69 +237,137 @@ const GameDetail = () => {
             />
           </Section>
           
-           <Section title="스크린샷">
-            {game.screenshots && game.screenshots.length > 0 ? (
-              <div className="space-y-4">
-                <div
-                  className="relative aspect-video bg-background rounded-xl overflow-hidden shadow-soft select-none"
-                  onPointerDown={(e) => { dragStartX.current = e.clientX; }}
-                  onPointerMove={(e) => {
-                    if (dragStartX.current === null) return;
-                    if (Math.abs(e.clientX - dragStartX.current) > 12) e.preventDefault();
-                  }}
-                  onPointerUp={(e) => {
-                    if (dragStartX.current === null) return;
-                    const delta = e.clientX - dragStartX.current;
-                    if (Math.abs(delta) > 60) {
-                      if (delta > 0) setActiveScreenshot((prev) => (prev - 1 + game.screenshots!.length) % game.screenshots!.length);
-                      else setActiveScreenshot((prev) => (prev + 1) % game.screenshots!.length);
-                    }
-                    dragStartX.current = null;
-                  }}
-                  onPointerLeave={() => { dragStartX.current = null; }}
-                >
-                  <ImageWithFallback
-                    src={game.screenshots[activeScreenshot]}
-                    alt={`스크린샷 ${activeScreenshot + 1}`}
-                    className="w-full h-full object-cover pointer-events-none select-none"
-                    draggable={false}
-                  />
-                  <button type="button" onClick={() => setActiveScreenshot((prev) => (prev - 1 + game.screenshots!.length) % game.screenshots!.length)} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring" aria-label="이전 스크린샷">
-                    <ChevronLeft className="w-6 h-6" />
-                  </button>
-                  <button type="button" onClick={() => setActiveScreenshot((prev) => (prev + 1) % game.screenshots!.length)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring" aria-label="다음 스크린샷">
-                    <ChevronRight className="w-6 h-6" />
-                  </button>
+           <Section title="미디어">
+            {(() => {
+              const movies = game.movies || [];
+              const screenshots = game.screenshots || [];
+              
+              // movies가 2개 이상이면 처음 2개만 앞에, 나머지는 screenshots 뒤로
+              let allMedia: Array<{ url: string; type: 'video' | 'screenshot' }>;
+              if (movies.length >= 2) {
+                const firstTwoMovies = movies.slice(0, 2);
+                const remainingMovies = movies.slice(2);
+                allMedia = [
+                  ...firstTwoMovies.map(url => ({ url, type: 'video' as const })),
+                  ...screenshots.map(url => ({ url, type: 'screenshot' as const })),
+                  ...remainingMovies.map(url => ({ url, type: 'video' as const }))
+                ];
+              } else {
+                allMedia = [
+                  ...movies.map(url => ({ url, type: 'video' as const })),
+                  ...screenshots.map(url => ({ url, type: 'screenshot' as const }))
+                ];
+              }
+              
+              if (allMedia.length === 0) {
+                return <p className="text-muted-foreground">등록된 미디어가 없습니다.</p>;
+              }
+              
+              const currentMedia = allMedia[activeMedia];
+              const isVideo = currentMedia.type === 'video';
+              
+              return (
+                <div className="space-y-4">
+                  <div
+                    className="relative aspect-video bg-background rounded-xl overflow-hidden shadow-soft select-none"
+                    onPointerDown={(e) => {
+                      // 비디오 컨트롤 영역이 아닐 때만 드래그 시작
+                      const target = e.target as HTMLElement;
+                      if (target.tagName === 'VIDEO' || target.closest('video')) {
+                        // 비디오 컨트롤 영역을 클릭한 경우 드래그 시작하지 않음
+                        return;
+                      }
+                      dragStartX.current = e.clientX;
+                    }}
+                    onPointerMove={(e) => {
+                      if (dragStartX.current === null) return;
+                      if (Math.abs(e.clientX - dragStartX.current) > 12) e.preventDefault();
+                    }}
+                    onPointerUp={(e) => {
+                      if (dragStartX.current === null) return;
+                      const delta = e.clientX - dragStartX.current;
+                      if (Math.abs(delta) > 60) {
+                        if (delta > 0) setActiveMedia((prev) => (prev - 1 + allMedia.length) % allMedia.length);
+                        else setActiveMedia((prev) => (prev + 1) % allMedia.length);
+                      }
+                      dragStartX.current = null;
+                    }}
+                    onPointerLeave={() => { dragStartX.current = null; }}
+                  >
+                    {isVideo ? (
+                      <video
+                        key={currentMedia.url}
+                        src={currentMedia.url}
+                        className="w-full h-full object-cover select-none"
+                        controls
+                        playsInline
+                        autoPlay
+                        muted
+                      />
+                    ) : (
+                      <ImageWithFallback
+                        src={currentMedia.url}
+                        alt={`스크린샷 ${activeMedia + 1}`}
+                        className="w-full h-full object-cover pointer-events-none select-none"
+                        draggable={false}
+                      />
+                    )}
+                    <button type="button" onClick={() => setActiveMedia((prev) => (prev - 1 + allMedia.length) % allMedia.length)} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring" aria-label="이전 미디어">
+                      <ChevronLeft className="w-6 h-6" />
+                    </button>
+                    <button type="button" onClick={() => setActiveMedia((prev) => (prev + 1) % allMedia.length)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/70 hover:bg-background text-foreground shadow-soft p-2 focus-ring" aria-label="다음 미디어">
+                      <ChevronRight className="w-6 h-6" />
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <div
+                      ref={thumbnailScrollRef}
+                      className="flex gap-3 overflow-x-auto pb-2 scroll-smooth"
+                      style={{
+                        scrollbarColor: 'rgba(128, 128, 128, 0.5) transparent'
+                      }}
+                    >
+                      {allMedia.map((mediaItem, index) => {
+                        const isActive = index === activeMedia;
+                        const isVideoItem = mediaItem.type === 'video';
+                        return (
+                          <button
+                            ref={(el) => { thumbnailRefs.current[index] = el; }}
+                            type="button"
+                            key={`${mediaItem.url}-${index}`}
+                            onClick={() => setActiveMedia(index)}
+                            className={`relative flex-shrink-0 rounded-lg overflow-hidden border-2 transition-all duration-200 focus-ring ${isActive ? 'border-accent shadow-strong' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                          >
+                            {isVideoItem ? (
+                              <div className="relative w-24 h-16 md:w-28 md:h-20 bg-background rounded-lg overflow-hidden">
+                                <video
+                                  src={mediaItem.url}
+                                  className="w-full h-full object-cover pointer-events-none select-none"
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                />
+                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/30">
+                                  <Play className="w-8 h-8 text-white drop-shadow-lg" fill="currentColor" />
+                                </div>
+                              </div>
+                            ) : (
+                              <ImageWithFallback 
+                                src={mediaItem.url} 
+                                alt={`썸네일 ${index + 1}`} 
+                                className="w-24 h-16 md:w-28 md:h-20 object-cover pointer-events-none select-none" 
+                                draggable={false} 
+                              />
+                            )}
+                            {isActive && <span className="absolute inset-0 ring-2 ring-offset-2 ring-accent/80 rounded-md pointer-events-none" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center justify-center gap-3">
-                  {(() => {
-                    const total = game.screenshots!.length;
-                    const windowSize = Math.min(total, 7);
-                    const half = Math.floor(windowSize / 2);
-                    let start = activeScreenshot - half;
-                    let end = activeScreenshot + half + 1;
-                    if (start < 0) { end += -start; start = 0; }
-                    if (end > total) { const diff = end - total; start = Math.max(0, start - diff); end = total; }
-                    return Array.from({ length: end - start }, (_, idx) => start + idx).map((index) => {
-                      const isActive = index === activeScreenshot;
-                      return (
-                        <button
-                          type="button"
-                          key={`${game.screenshots![index]}-${index}`}
-                          onClick={() => setActiveScreenshot(index)}
-                          className={`relative rounded-lg overflow-hidden border-2 transition-all duration-200 focus-ring ${isActive ? 'border-accent shadow-strong' : 'border-transparent opacity-70 hover:opacity-100'}`}
-                        >
-                          <ImageWithFallback src={game.screenshots![index]} alt={`썸네일 ${index + 1}`} className="w-24 h-16 md:w-28 md:h-20 object-cover pointer-events-none select-none" draggable={false} />
-                          {isActive && <span className="absolute inset-0 ring-2 ring-offset-2 ring-accent/80 rounded-md pointer-events-none" />}
-                        </button>
-                      );
-                    });
-                  })()}
-                </div>
-              </div>
-            ) : (
-              <p className="text-muted-foreground">등록된 스크린샷이 없습니다.</p>
-            )}
+              );
+            })()}
           </Section>
 
           <Section title="">
