@@ -22,8 +22,8 @@ services:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
     container_name: cadvisor
     restart: unless-stopped
-    ports:
-      - "8082:8082" 
+    expose:
+      - "8082"
     privileged: true
     command:
       - "--port=8082"
