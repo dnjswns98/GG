@@ -63,6 +63,7 @@ public class GameFilterPredicates {
                                                 .or(game.gameName.containsIgnoreCase("hentai"))
                                                 .or(game.gameName.containsIgnoreCase("ero"))
                                                 .or(game.gameName.containsIgnoreCase("girl"))
+                                                .or(game.gameName.containsIgnoreCase("pretty"))
                                 )
                 )
                 .exists();
