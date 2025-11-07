@@ -70,7 +70,6 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
       setLoading(false);
     }
   };
-  console.log(messages)
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -79,7 +78,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 w-96 bg-surface rounded-lg shadow-lg flex flex-col h-[600px]">
+    <div className="fixed bottom-4 right-4 w-96 bg-surface rounded-lg shadow-lg flex flex-col h-[600px] z-[9999]">
       {/* Header */}
       <div className="flex justify-between items-center p-4 border-b border-border">
         <h3 className="text-lg font-bold">게임 추천 챗봇</h3>
@@ -99,11 +98,10 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
             className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             <div
-              className={`max-w-[80%] rounded-lg p-3 ${
-                message.role === 'user'
+              className={`max-w-[80%] rounded-lg p-3 ${message.role === 'user'
                   ? 'bg-accent text-primary'
                   : 'bg-muted text-foreground'
-              }`}
+                }`}
             >
               <p className="text-sm whitespace-pre-wrap">{message.content}</p>
 
@@ -111,16 +109,18 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
               {message.sourceGames && message.sourceGames.length > 0 && (
                 <div className="mt-3 space-y-2">
                   <p className="text-xs font-semibold mb-2">추천 게임 목록:</p>
-                  {message.sourceGames.map((game) => (
-                    <div key={game.game_id} className="bg-surface rounded p-2 text-xs">
-                      <p className="font-semibold">{game.name}</p>
-                      <p className="text-muted-foreground mt-1">
-                        {game.genres.join(', ')}
+                  {message.sourceGames.map((game, idx) => (
+                    <a
+                      key={idx}
+                      href={game.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block bg-surface rounded p-2 text-xs hover:bg-muted transition-colors"
+                    >
+                      <p className="font-semibold text-accent hover:underline">
+                        {game.name}
                       </p>
-                      <p className="text-accent mt-1">
-                        추천 점수: {game.score.toFixed(2)}
-                      </p>
-                    </div>
+                    </a>
                   ))}
                 </div>
               )}

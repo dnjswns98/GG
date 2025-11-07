@@ -115,58 +115,38 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
     @Override
     public Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter) {
+        BooleanBuilder where = buildWhereClause(req, applyFilter);
 
-        BooleanBuilder where = new BooleanBuilder();
+        // rating이 필요한지 확인 (WHERE 조건에 사용되거나 정렬에 사용되는 경우)
+        boolean needsRating = req.getMinRating() != null || isRatingSort(pageable.getSort());
 
-        where.and(gameFilterPredicates.excludeGamesHavingAllThreeTags(applyFilter));
-
-        // 1) 기본 where 구성
-        if (req.getQ() != null && !req.getQ().isBlank()) {
-            where.and(game.gameName.containsIgnoreCase(req.getQ()));
+        // 1) total count - rating이 필요없으면 서브쿼리 없이 계산
+        Long total;
+        if (needsRating && req.getMinRating() != null) {
+            // minRating 필터가 있는 경우: GROUP BY + HAVING 사용
+            List<Long> gameIds = queryFactory
+                    .select(game.id)
+                    .from(game)
+                    .leftJoin(review).on(review.game.id.eq(game.id))
+                    .where(where)
+                    .groupBy(game.id)
+                    .having(avgRating().goe(req.getMinRating()))
+                    .fetch();
+            total = (long) gameIds.size();
+        } else {
+            total = queryFactory
+                    .select(game.id.count())
+                    .from(game)
+                    .where(where)
+                    .fetchOne();
         }
-        if (req.getMinPrice() != null) {
-            where.and(game.gameFinalPrice.goe(req.getMinPrice()));
-        }
-        if (req.getMaxPrice() != null) {
-            where.and(game.gameFinalPrice.loe(req.getMaxPrice()));
-        }
-        if (req.getMinRating() != null) {
-            where.and(avgRating().goe(req.getMinRating()));
-        }
-        if (req.getDiscountFrom() != null) {
-            where.and(game.gameDiscount.goe(req.getDiscountFrom()));
-        }
-        if (req.getReleasedFrom() != null) {
-            where.and(game.releaseDate.goe(req.getReleasedFrom()));
-        }
-        if (req.getReleasedTo() != null) {
-            where.and(game.releaseDate.loe(req.getReleasedTo()));
-        }
-
-        // 2) 속성 필터(OR 매칭) — 서로 다른 축(genres/tags/categories)은 AND 결합
-        if (req.getGenres() != null && !req.getGenres().isEmpty()) {
-            where.and(existsAttributeIn(AttributeType.genre, req.getGenres()));
-        }
-        if (req.getTags() != null && !req.getTags().isEmpty()) {
-            where.and(existsAttributeIn(AttributeType.tag, req.getTags()));
-        }
-        if (req.getCategories() != null && !req.getCategories().isEmpty()) {
-            where.and(existsAttributeIn(AttributeType.category, req.getCategories()));
-        }
-
-        // 3) total count
-        Long total = queryFactory
-                .select(game.id.count())
-                .from(game)
-                .where(where)
-                .fetchOne();
 
         long totalCount = (total == null ? 0L : total);
         if (totalCount == 0) {
             return Page.empty(pageable);
         }
 
-        // 4) 페이지 대상 id 목록
+        // 2) 페이지 대상 id 목록 (rating 정렬이 아닐 때는 서브쿼리 없이)
         List<Long> pageIds = queryFactory
                 .select(game.id)
                 .from(game)
@@ -180,75 +160,219 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             return Page.empty(pageable);
         }
 
-        var avgRating = avgRating().as("computedRating");
+        // 3) 게임 기본 정보 조회 (rating이 필요한 경우에만 서브쿼리 포함)
+        NumberExpression<Float> ratingExpr = needsRating ? avgRating() : null;
+        List<Tuple> baseRows;
+        if (needsRating) {
+            baseRows = queryFactory
+                    .select(
+                            game.id,
+                            game.gameName,
+                            game.gameInitialPrice,
+                            game.gameDiscount,
+                            game.gameFinalPrice,
+                            ratingExpr.as("rating"),
+                            game.headerImage
+                    )
+                    .from(game)
+                    .leftJoin(review).on(review.game.id.eq(game.id))
+                    .where(game.id.in(pageIds))
+                    .groupBy(game.id, game.gameName, game.gameInitialPrice,
+                            game.gameDiscount, game.gameFinalPrice, game.headerImage)
+                    .orderBy(resolveOrder(pageable.getSort()))
+                    .fetch();
+        } else {
+            baseRows = queryFactory
+                    .select(
+                            game.id,
+                            game.gameName,
+                            game.gameInitialPrice,
+                            game.gameDiscount,
+                            game.gameFinalPrice,
+                            Expressions.constant(0.0f),
+                            game.headerImage
+                    )
+                    .from(game)
+                    .where(game.id.in(pageIds))
+                    .orderBy(resolveOrder(pageable.getSort()))
+                    .fetch();
+        }
 
-        List<Tuple> rows = queryFactory
-                .select(
-                        game.id,
-                        game.gameName,
-                        game.gameInitialPrice,
-                        game.gameDiscount,
-                        game.gameFinalPrice,
-                        avgRating,
-                        game.headerImage,
-                        attribute.name
-                )
-                .from(game)
-                .leftJoin(gameAttribute).on(gameAttribute.id.gameId.eq(game.id))
-                .leftJoin(gameAttribute.attribute, attribute)
-                .on(attribute.type.eq(AttributeType.genre))
-                .where(where.and(game.id.in(pageIds)))
-                .orderBy(resolveOrder(pageable.getSort()))
-                .fetch();
+        // 4) genres 조회 - IN 절로 한 번에 조회 (최적화)
+        Map<Long, List<String>> genresMap = fetchGenresByGameIds(pageIds);
 
-// id 기준으로 그룹핑
-        Map<Long, List<Tuple>> grouped = rows.stream()
-                .collect(Collectors.groupingBy(r -> r.get(game.id), LinkedHashMap::new, Collectors.toList()));
-
-// DTO 리스트 생성
-        List<GameListResponseDto> content = pageIds.stream()
-                .map(id -> {
-                    List<Tuple> tuples = grouped.getOrDefault(id, List.of());
-                    if (tuples.isEmpty()) {
-                        return null;
+        // 5) DTO 리스트 생성
+        List<GameListResponseDto> content = baseRows.stream()
+                .map(row -> {
+                    Long gameId = row.get(game.id);
+                    Float rating = 0.0f;
+                    if (needsRating && ratingExpr != null) {
+                        // rating은 항상 인덱스 5에 있음 (select 절의 6번째 컬럼)
+                        // PostgreSQL의 cast(... as float)가 문자열로 반환될 수 있으므로
+                        // Object로 받아서 타입 확인 후 Float로 변환
+                        Object ratingObj = row.get(5, Object.class);
+                        if (ratingObj != null) {
+                            if (ratingObj instanceof Number) {
+                                rating = ((Number) ratingObj).floatValue();
+                            } else if (ratingObj instanceof String) {
+                                try {
+                                    rating = Float.parseFloat((String) ratingObj);
+                                } catch (NumberFormatException e) {
+                                    rating = 0.0f;
+                                }
+                            }
+                        }
                     }
-                    Tuple base = tuples.get(0);
-                    List<String> genres = tuples.stream()
-                            .map(t -> t.get(attribute.name))
-                            .filter(Objects::nonNull)
-                            .toList();
 
                     return GameListResponseDto.builder()
-                            .gameId(base.get(game.id))
-                            .gameName(base.get(game.gameName))
-                            .gameInitialPrice(base.get(game.gameInitialPrice))
-                            .gameDiscount(base.get(game.gameDiscount))
-                            .gameFinalPrice(base.get(game.gameFinalPrice))
-                            .rating(Optional.ofNullable(base.get(avgRating)).orElse(0.0f))
-                            .headerImage(base.get(game.headerImage))
-                            .genres(genres)
+                            .gameId(gameId)
+                            .gameName(row.get(game.gameName))
+                            .gameInitialPrice(row.get(game.gameInitialPrice))
+                            .gameDiscount(row.get(game.gameDiscount))
+                            .gameFinalPrice(row.get(game.gameFinalPrice))
+                            .rating(Optional.ofNullable(rating).orElse(0.0f))
+                            .headerImage(row.get(game.headerImage))
+                            .genres(genresMap.getOrDefault(gameId, List.of()))
                             .build();
                 })
-                .filter(Objects::nonNull)
                 .toList();
 
         return new PageImpl<>(content, pageable, totalCount);
+    }
 
+    private BooleanBuilder buildWhereClause(GameListRequestDto req, boolean applyFilter) {
+        BooleanBuilder where = new BooleanBuilder();
+
+        where.and(gameFilterPredicates.excludeGamesHavingAllThreeTags(applyFilter));
+
+        // 기본 필터 조건
+        if (req.getQ() != null && !req.getQ().isBlank()) {
+            where.and(game.gameName.containsIgnoreCase(req.getQ()));
+        }
+        if (req.getMinPrice() != null) {
+            where.and(game.gameFinalPrice.goe(req.getMinPrice()));
+        }
+        if (req.getMaxPrice() != null) {
+            where.and(game.gameFinalPrice.loe(req.getMaxPrice()));
+        }
+        // minRating은 나중에 처리 (HAVING 절 필요)
+        if (req.getDiscountFrom() != null) {
+            where.and(game.gameDiscount.goe(req.getDiscountFrom()));
+        }
+        if (req.getReleasedFrom() != null) {
+            where.and(game.releaseDate.goe(req.getReleasedFrom()));
+        }
+        if (req.getReleasedTo() != null) {
+            where.and(game.releaseDate.loe(req.getReleasedTo()));
+        }
+
+        // OS 필터 (AND 조건: 여러 개 선택 시 모두 지원해야 함)
+        if (req.getPlatforms() != null && !req.getPlatforms().isEmpty()) {
+            BooleanBuilder os = new BooleanBuilder();
+            for (String p : req.getPlatforms()) {
+                if (p == null) continue;
+                switch (p.toLowerCase()) {
+                    case "windows" -> os.and(game.isWindow.isTrue());
+                    case "mac"     -> os.and(game.isMac.isTrue());
+                    case "linux"   -> os.and(game.isLinux.isTrue());
+                }
+            }
+            if (os.hasValue()) {
+                where.and(os);
+            }
+        }
+
+        // 언어 필터
+        if (req.getLanguages() != null && !req.getLanguages().isEmpty()) {
+            List<String> normalized = normalizeLanguages(req.getLanguages());
+            where.and(existsLanguageIn(normalized));
+        }
+
+        // 속성 필터
+        if (req.getGenres() != null && !req.getGenres().isEmpty()) {
+            where.and(existsAttributeIn(AttributeType.genre, req.getGenres()));
+        }
+        if (req.getTags() != null && !req.getTags().isEmpty()) {
+            where.and(existsAttributeIn(AttributeType.tag, req.getTags()));
+        }
+        if (req.getCategories() != null && !req.getCategories().isEmpty()) {
+            where.and(existsAttributeIn(AttributeType.category, req.getCategories()));
+        }
+
+        return where;
+    }
+
+    private Map<Long, List<String>> fetchGenresByGameIds(List<Long> gameIds) {
+        if (gameIds.isEmpty()) {
+            return Map.of();
+        }
+
+        List<Tuple> genreRows = queryFactory
+                .select(gameAttribute.id.gameId, attribute.name)
+                .from(gameAttribute)
+                .join(gameAttribute.attribute, attribute)
+                .where(
+                        gameAttribute.id.gameId.in(gameIds)
+                                .and(attribute.type.eq(AttributeType.genre))
+                )
+                .fetch();
+
+        return genreRows.stream()
+                .collect(Collectors.groupingBy(
+                        row -> row.get(gameAttribute.id.gameId),
+                        Collectors.mapping(
+                                row -> row.get(attribute.name),
+                                Collectors.toList()
+                        )
+                ));
+    }
+
+    private boolean isRatingSort(Sort sort) {
+        if (sort == null || sort.isUnsorted()) {
+            return false;
+        }
+        return sort.stream()
+                .anyMatch(o -> "rating".equalsIgnoreCase(o.getProperty()));
     }
 
     private BooleanExpression existsAttributeIn(AttributeType type, List<Integer> attributeIds) {
         if (attributeIds == null || attributeIds.isEmpty()) return null;
 
-        return JPAExpressions
-                .selectOne()
-                .from(gameAttribute)
-                .join(gameAttribute.attribute, attribute)
-                .where(
-                        gameAttribute.id.gameId.eq(game.id)
-                                .and(attribute.type.eq(type))
-                                .and(attribute.id.in(attributeIds))
-                )
-                .exists();
+        // 여러 개 선택 시 AND 조건: 각 속성에 대해 개별 EXISTS 조건을 만들고 모두 AND로 연결
+        if (attributeIds.size() == 1) {
+            // 단일 항목인 경우 기존 로직 사용
+            return JPAExpressions
+                    .selectOne()
+                    .from(gameAttribute)
+                    .join(gameAttribute.attribute, attribute)
+                    .where(
+                            gameAttribute.id.gameId.eq(game.id)
+                                    .and(attribute.type.eq(type))
+                                    .and(attribute.id.eq(attributeIds.get(0)))
+                    )
+                    .exists();
+        } else {
+            // 여러 항목인 경우: 각각에 대해 EXISTS 조건을 만들고 모두 AND로 연결
+            BooleanExpression result = null;
+            for (Integer attributeId : attributeIds) {
+                BooleanExpression exists = JPAExpressions
+                        .selectOne()
+                        .from(gameAttribute)
+                        .join(gameAttribute.attribute, attribute)
+                        .where(
+                                gameAttribute.id.gameId.eq(game.id)
+                                        .and(attribute.type.eq(type))
+                                        .and(attribute.id.eq(attributeId))
+                        )
+                        .exists();
+                if (result == null) {
+                    result = exists;
+                } else {
+                    result = result.and(exists);
+                }
+            }
+            return result;
+        }
     }
 
     private BooleanExpression existsAttributeNamesIn(AttributeType type, List<String> attributeNames) {
@@ -314,6 +438,65 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 .distinct()
                 .fetch();
     }
+
+    private BooleanExpression existsLanguageIn(List<String> languageNames) {
+        if (languageNames == null || languageNames.isEmpty()) return null;
+
+        // 여러 개 선택 시 AND 조건: 각 언어에 대해 개별 EXISTS 조건을 만들고 모두 AND로 연결
+        if (languageNames.size() == 1) {
+            // 단일 항목인 경우 기존 로직 사용
+            return JPAExpressions
+                    .selectOne()
+                    .from(gameAttribute)
+                    .join(gameAttribute.attribute, attribute)
+                    .where(
+                            gameAttribute.id.gameId.eq(game.id)
+                                    .and(attribute.type.eq(AttributeType.language))
+                                    .and(attribute.name.eq(languageNames.get(0)))
+                    )
+                    .exists();
+        } else {
+            // 여러 항목인 경우: 각각에 대해 EXISTS 조건을 만들고 모두 AND로 연결
+            BooleanExpression result = null;
+            for (String languageName : languageNames) {
+                BooleanExpression exists = JPAExpressions
+                        .selectOne()
+                        .from(gameAttribute)
+                        .join(gameAttribute.attribute, attribute)
+                        .where(
+                                gameAttribute.id.gameId.eq(game.id)
+                                        .and(attribute.type.eq(AttributeType.language))
+                                        .and(attribute.name.eq(languageName))
+                        )
+                        .exists();
+                if (result == null) {
+                    result = exists;
+                } else {
+                    result = result.and(exists);
+                }
+            }
+            return result;
+        }
+    }
+
+    private List<String> normalizeLanguages(List<String> langs) {
+        List<String> result = new ArrayList<>();
+        for (String lang : langs) {
+            if (lang == null) continue;
+            String lower = lang.toLowerCase();
+
+            switch (lower) {
+                case "en", "영어" -> result.add("영어");
+                case "ko", "한국어" -> result.add("한국어");
+                case "ja", "일본어" -> result.add("일본어");
+                case "zh-cn", "중국어 간체" -> result.add("중국어 간체");
+                case "zh-tw", "중국어 번체" -> result.add("중국어 번체");
+                default -> result.add(lang);
+            }
+        }
+        return result;
+    }
+
 
     @Override
     public List<GameAttributes> findGamesWithAttributes(List<Long> gameIds) {
@@ -394,4 +577,3 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         return result;
     }
 }
-

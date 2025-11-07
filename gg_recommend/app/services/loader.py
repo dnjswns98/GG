@@ -8,8 +8,15 @@ class ArtifactLoader:
     @classmethod
     def load(cls):
         base = settings.ART_DIR
-        cls._art["tfidf"] = joblib.load(os.path.join(base, "tfidf.pkl"))
-        cls._art["svd"]   = joblib.load(os.path.join(base, "svd.pkl"))
+        # 참고: tfidf와 svd는 더 이상 사용하지 않음 (속성과 설명을 분리하여 처리)
+        # 파일이 있을 경우에만 로드 (하위 호환성)
+        tfidf_path = os.path.join(base, "tfidf.pkl")
+        svd_path = os.path.join(base, "svd.pkl")
+        if os.path.exists(tfidf_path):
+            cls._art["tfidf"] = joblib.load(tfidf_path)
+        if os.path.exists(svd_path):
+            cls._art["svd"] = joblib.load(svd_path)
+        
         cls._art["cb_vec"]= sparse.load_npz(os.path.join(base, "cb_vectors.npz"))
         cls._art["item_to_row"] = json.load(open(os.path.join(base, "item_to_row.json")))
         cls._art["item_meta"]   = joblib.load(os.path.join(base, "item_meta.pkl"))

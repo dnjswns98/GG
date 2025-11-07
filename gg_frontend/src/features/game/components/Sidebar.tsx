@@ -1,106 +1,471 @@
-import { ChevronLeft, Filter, X } from 'lucide-react';
-import { GameFilters } from '@/features/game/types';
+import {
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
+import { GameFilters } from "@/features/game/types";
+import { Button } from "@/shared/components/ui/button";
+import { useState, useEffect, useMemo, useCallback, useId } from "react";
+import { gameApi, GenreAttribute } from "@/features/game/api/gameApi";
+
 
 interface SidebarProps {
-  /** 현재 적용된 게임 필터 */
   filters: GameFilters;
-  /** 필터 변경 시 호출되는 함수 */
   onFilterChange: (newFilters: GameFilters) => void;
-  /** 사이드바 축소 여부 */
   isCollapsed: boolean;
-  /** 사이드바 축소/확대 토글 함수 */
   onToggleCollapse: () => void;
-  /** 모바일에서 사이드바가 열려있는지 여부 */
   isMobileOpen: boolean;
-  /** 모바일에서 사이드바를 닫는 함수 */
   onMobileClose: () => void;
 }
 
-/**
- * 게임 목록을 필터링하기 위한 사이드바 컴포넌트입니다.
- * 데스크톱에서는 축소/확대가 가능하고, 모바일에서는 오버레이로 표시됩니다.
- */
-const Sidebar = ({ 
-  filters: _filters, onFilterChange, 
-  isCollapsed, onToggleCollapse,
-  isMobileOpen, onMobileClose 
-}: SidebarProps) => {
+const shallowEqual = (a: any, b: any) =>
+  JSON.stringify(a) === JSON.stringify(b);
 
-  /**
-   * 모든 필터를 초기화하는 핸들러입니다.
-   */
-  const handleClear = () => {
+const Sidebar = ({
+  filters,
+  onFilterChange,
+  isCollapsed,
+  onToggleCollapse,
+  isMobileOpen,
+  onMobileClose,
+}: SidebarProps) => {
+  // --- local states
+  const [priceRange, setPriceRange] = useState<[number, number]>([
+    filters.minPrice ?? 0,
+    filters.maxPrice ?? 1000000,
+  ]);
+  const [minRating, setMinRating] = useState<number>(filters.minRating ?? 0);
+  const [minDiscount, setMinDiscount] = useState<number>(
+    filters.discountFrom ?? 0
+  );
+  const [genreList, setGenreList] = useState<GenreAttribute[]>([]);
+  const [showAllGenres, setShowAllGenres] = useState(false);
+
+  const genreListId = useId(); // aria-controls 안정화
+
+  // --- fetch genres (once)
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const data = await gameApi.getGenres();
+        if (mounted) setGenreList(data);
+      } catch (err) {
+        console.error("장르 목록 로드 실패:", err);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // --- derive/memo
+  const selectedGenreIds = useMemo(
+    () => new Set<number>(filters.genres ?? []),
+    [filters.genres]
+  );
+
+  const selectedGenres = useMemo(
+    () => genreList.filter((g) => selectedGenreIds.has(g.attributeId)),
+    [genreList, selectedGenreIds]
+  );
+
+  const collapsedBase = useMemo(() => genreList.slice(0, 8), [genreList]);
+
+  const uniqueById = useCallback((items: GenreAttribute[]) => {
+    const map = new Map<number, GenreAttribute>();
+    for (const it of items) map.set(it.attributeId, it);
+    return Array.from(map.values());
+  }, []);
+
+  const displayedGenres = useMemo(() => {
+    if (showAllGenres) return genreList;
+    return uniqueById([...selectedGenres, ...collapsedBase]);
+  }, [showAllGenres, selectedGenres, collapsedBase, genreList, uniqueById]);
+
+  const hasToggle = genreList.length > 8;
+  const remainingCount = Math.max(genreList.length - displayedGenres.length, 0);
+
+  // --- handlers (stable)
+  const handleClear = useCallback(() => {
+    setPriceRange([0, 1000000]);
+    setMinRating(0);
+    setMinDiscount(0);
     onFilterChange({});
+    if (!shallowEqual(filters, {})) onFilterChange({});
+  }, [filters, onFilterChange]);
+
+  const toggleGenre = useCallback(
+    (genreId: number) => {
+      const cur = filters.genres ?? [];
+      const next = cur.includes(genreId)
+        ? cur.filter((g) => g !== genreId)
+        : [...cur, genreId];
+      if (cur.length === next.length && cur.every((v, i) => v === next[i]))
+        return;
+      onFilterChange({ ...filters, genres: next });
+    },
+    [filters, onFilterChange]
+  );
+
+  const togglePlatform = useCallback((p: 'windows' | 'mac' | 'linux') => {
+    // 안전하게 빈 배열로 초기화하여 현재 상태 가져오기
+    const cur = filters.platforms ?? [];
+    const next = cur.includes(p)
+      ? cur.filter(x => x !== p) // 이미 있으면 제거
+      : [...cur, p];             // 없으면 추가
+    
+    onFilterChange({ ...filters, platforms: next });
+  }, [filters, onFilterChange]);
+
+  // 할인율 변경 핸들러
+  const handleDiscountChange = (v: number) => {
+    setMinDiscount(v);
+    // 0%이면 필터에서 제거(undefined), 아니면 해당 값으로 설정
+    onFilterChange({ ...filters, discountFrom: v === 0 ? undefined : v });
   };
 
+  const toggleLanguage = useCallback((lang: 'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw') => {
+    const current = (filters.languages ?? []) as Array<'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw'>;
+    const next = current.includes(lang)
+      ? current.filter(l => l !== lang) 
+      : [...current, lang];             
+
+    onFilterChange({ ...filters, languages: next });
+  }, [filters, onFilterChange]);
+
+  // --- sliders: local -> debounced filter sync
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const next = {
+        ...filters,
+        minPrice: priceRange[0],
+        maxPrice: priceRange[1],
+      };
+      if (
+        !shallowEqual(
+          { minPrice: filters.minPrice, maxPrice: filters.maxPrice },
+          { minPrice: next.minPrice, maxPrice: next.maxPrice }
+        )
+      )
+        onFilterChange(next);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [priceRange, filters, onFilterChange]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const next = { ...filters, minRating };
+      if (filters.minRating !== next.minRating) onFilterChange(next);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [minRating, filters, onFilterChange]);
+
+  // --- UI
   const sidebarContent = (
     <>
-      <div className="flex justify-between items-center mb-6">
-        {!isCollapsed && <h2 className="text-lg font-semibold">필터</h2>}
-        <button onClick={onToggleCollapse} aria-label={isCollapsed ? "사이드바 확장" : "사이드바 축소"} className="hidden md:block p-1 rounded-md focus-ring">
-          {isCollapsed ? <Filter className="w-6 h-6" /> : <ChevronLeft className="w-6 h-6" />}
-        </button>
-         <button onClick={onMobileClose} aria-label="필터 닫기" className="md:hidden p-1 rounded-md focus-ring">
-          <X className="w-6 h-6" />
+      {/* 헤더 (접기 버튼만) */}
+      <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/15">
+        <button
+          onClick={onToggleCollapse}
+          aria-label={isCollapsed ? "사이드바 펼치기" : "사이드바 접기"}
+          className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 transition-colors"
+        >
+          {isCollapsed ? (
+            <ChevronRight className="w-4 h-4 text-white" />
+          ) : (
+            <ChevronLeft className="w-4 h-4 text-white" />
+          )}
         </button>
       </div>
-      <div className={`${isCollapsed ? 'hidden' : 'block'}`}>
-        <div className="space-y-6 text-primary">
-          <div>
-            <h3 className="font-semibold mb-2">카테고리</h3>
-            <div className="space-y-1">
-              <label className="flex items-center gap-2"><input type="checkbox" className="accent-accent focus-ring" /> 액션</label>
-              <label className="flex items-center gap-2"><input type="checkbox" className="accent-accent focus-ring" /> RPG</label>
-              <label className="flex items-center gap-2"><input type="checkbox" className="accent-accent focus-ring" /> 전략</label>
+
+      <div className={`${isCollapsed ? "hidden" : "block"} space-y-6`}>
+        {/* 장르 */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-semibold text-sm text-white">
+              카테고리
+              {selectedGenreIds.size > 0 && (
+                <span className="ml-2 text-xs text-white/70 align-middle">
+                  선택 {selectedGenreIds.size}
+                </span>
+              )}
+            </h3>
+          </div>
+
+          <div id={genreListId} className="flex flex-wrap gap-2">
+            {displayedGenres.map((genre) => {
+              const active = !!filters.genres?.includes(genre.attributeId);
+              return (
+                <Button
+                  key={genre.attributeId}
+                  variant={active ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => toggleGenre(genre.attributeId)}
+                  className={`rounded-full text-xs px-3 py-1 h-auto border ${
+                    active
+                      ? "bg-white text-black hover:bg-white/90 border-white"
+                      : "bg-transparent border-white/25 text-white hover:bg-white/10"
+                  }`}
+                >
+                  {genre.attributeName}
+                </Button>
+              );
+            })}
+          </div>
+
+          {hasToggle && (
+            <div className="mt-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowAllGenres((v) => !v)}
+                aria-expanded={showAllGenres}
+                aria-controls={genreListId}
+                className="text-xs"
+              >
+                {showAllGenres ? (
+                  <span className="inline-flex items-center">
+                    <ChevronUp className="w-4 h-4 mr-1" />
+                    접기
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center">
+                    <ChevronDown className="w-4 h-4 mr-1" />
+                    더보기{remainingCount > 0 ? ` (+${remainingCount})` : ""}
+                  </span>
+                )}
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {/* 가격 */}
+        <div>
+          <h3 className="font-semibold mb-3 text-sm text-white">가격</h3>
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-white/70">
+                ₩{priceRange[0].toLocaleString()}
+              </span>
+              <span className="text-white/70">-</span>
+              <span className="text-white/70">
+                ₩{priceRange[1].toLocaleString()}
+              </span>
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs text-white/70">최소 가격</label>
+              <input
+                type="range"
+                min={0}
+                max={1000000}
+                step={1000}
+                value={priceRange[0]}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value);
+                  setPriceRange((prev) =>
+                    v <= prev[1] ? ([v, prev[1]] as [number, number]) : prev
+                  );
+                }}
+                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs text-white/70">최대 가격</label>
+              <input
+                type="range"
+                min={0}
+                max={1000000}
+                step={1000}
+                value={priceRange[1]}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value);
+                  setPriceRange((prev) =>
+                    prev[0] <= v ? ([prev[0], v] as [number, number]) : prev
+                  );
+                }}
+                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+              />
             </div>
           </div>
-          <div>
-            <h3 className="font-semibold mb-2">가격</h3>
-            <div className="space-y-1">
-              <label className="flex items-center gap-2"><input type="radio" name="price" className="accent-accent focus-ring" /> 무료</label>
-              <label className="flex items-center gap-2"><input type="radio" name="price" className="accent-accent focus-ring" /> 유료</label>
+        </div>
+
+        {/* 할인율 */}
+        <div>
+          <h3 className="font-semibold mb-3 text-sm text-white">최소 할인율</h3>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-white/90">
+                {minDiscount === 0 ? "모든 할인" : `${minDiscount}% 이상`}
+              </span>
+              <span className="text-xs text-white/70">최대 100%</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5" // 5% 단위 이동
+              value={minDiscount}
+              onChange={(e) => handleDiscountChange(parseInt(e.target.value))}
+              className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+              // (선택) 진행률에 따른 배경색 채우기 스타일
+              style={{
+                background: `linear-gradient(to right, white ${minDiscount}%, rgba(255,255,255,0.1) ${minDiscount}%)`,
+              }}
+            />
+            <div className="flex justify-between text-xs text-white/70">
+              <span>0%</span>
+              <span>50%</span>
+              <span>100%</span>
             </div>
           </div>
-          <div>
-            <h3 className="font-semibold mb-2">평점</h3>
-            <select className="w-full p-2 bg-surface border border-lines rounded-md text-foreground focus-ring focus:border-accent focus:ring-2 focus:ring-accent/30">
-              <option className="bg-surface text-foreground">모두</option>
-              <option className="bg-surface text-foreground">&ge; 4.0</option>
-              <option className="bg-surface text-foreground">&ge; 3.5</option>
-            </select>
+        </div>
+
+        {/* 평점 */}
+        <div>
+          <h3 className="font-semibold mb-3 text-sm text-white">평점</h3>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-white/90">
+                {minRating.toFixed(1)}점 이상
+              </span>
+              <span className="text-xs text-white/70">최대 5.0점</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={5}
+              step={0.1}
+              value={minRating}
+              onChange={(e) => setMinRating(parseFloat(e.target.value))}
+              className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+            />
+            <div className="flex justify-between text-xs text-white/70">
+              <span>0.0</span>
+              <span>1.0</span>
+              <span>2.0</span>
+              <span>3.0</span>
+              <span>4.0</span>
+              <span>5.0</span>
+            </div>
           </div>
-          <div className="flex gap-2 pt-4">
-            <button onClick={handleClear} className="flex-1 p-2 border border-lines rounded-md hover:bg-background transition-colors focus-ring">초기화</button>
+        </div>
+
+        {/* 플랫폼 */}
+        <div>
+          <h3 className="font-semibold mb-3 text-sm text-white">플랫폼</h3>
+          <div className="flex flex-wrap gap-2">
+            {/* 렌더링 전에 현재 선택된 플랫폼 목록을 안전하게 가져옴 */}
+            {(() => {
+              const currentPlatforms = filters.platforms ?? [];
+              return [
+                { label: 'Windows', value: 'windows' as const },
+                { label: 'Mac', value: 'mac' as const },
+                { label: 'Linux', value: 'linux' as const },
+              ].map((p) => {
+                // 안전한 배열에서 포함 여부 확인
+                const active = currentPlatforms.includes(p.value);
+                return (
+                  <Button
+                    key={p.value}
+                    variant={active ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => togglePlatform(p.value)}
+                    className={`rounded-full text-xs px-3 py-1 h-auto border ${
+                      active
+                        ? 'bg-white text-black hover:bg-white/90 border-white'
+                        : 'bg-transparent border-white/25 text-white hover:bg-white/10'
+                    }`}
+                  >
+                    {p.label}
+                  </Button>
+                );
+              });
+            })()}
           </div>
+        </div>
+
+        {/* 지원 언어 */}
+        <div>
+          <h3 className="font-semibold mb-3 text-sm text-white">지원 언어</h3>
+          <div className="flex flex-wrap gap-2">
+            {(() => {
+               const currentLanguages = filters.languages ?? [];
+               // 모든 지원 언어 목록 정의
+               const allLanguages = [
+                { label: '한국어', value: 'ko' as const },
+                { label: '영어', value: 'en' as const },
+                { label: '일본어', value: 'ja' as const },
+                { label: '중국어(간체)', value: 'zh-cn' as const },
+                { label: '중국어(번체)', value: 'zh-tw' as const },
+              ];
+
+              return allLanguages.map((lang) => {
+                // 안전하게 포함 여부 확인
+                const active = currentLanguages.includes(lang.value);
+
+                return (
+                  <Button
+                    key={lang.value}
+                    variant={active ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => toggleLanguage(lang.value)}
+                    className={`rounded-full text-xs px-3 py-1 h-auto border ${
+                      active
+                        ? 'bg-white text-black hover:bg-white/90 border-white'
+                        : 'bg-transparent border-white/25 text-white hover:bg-white/10'
+                    }`}
+                  >
+                    {lang.label}
+                  </Button>
+                );
+              });
+            })()}
+          </div>
+        </div>
+
+        {/* 초기화 */}
+        <div className="pt-4 space-y-2 border-t border-white/15">
+          <Button
+            onClick={handleClear}
+            variant="outline"
+            className="w-full rounded-lg border border-white/20 bg-transparent text-white hover:bg-white/10 transition-colors"
+          >
+            <RotateCcw className="w-4 h-4 mr-2" />
+            초기화
+          </Button>
         </div>
       </div>
     </>
   );
 
-
-return (
-  <>
-    {/* 모바일 오버레이 */}
-    <div
-      className={`fixed inset-0 z-40 bg-black/50 transition-opacity md:hidden ${
-        isMobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
-      }`}
-      onClick={onMobileClose}
-      aria-hidden="true"
-    />
-    {/* 사이드바 */}
-    <aside
-      className={`fixed md:absolute top-0 md:top-auto md:h-auto z-50 md:z-20 bg-surface p-6 shadow-strong md:shadow-soft md:rounded-lg transition-all duration-300 h-full w-64 ${
-        isMobileOpen ? 'left-0' : '-left-64'
-      } md:left-auto md:translate-x-0 ${
-        isCollapsed ? 'md:w-20' : 'md:w-64'
-      }`}
-      style={{ color: 'var(--color-primary)' }}
-    >
-      {sidebarContent}
-    </aside>
-  </>
-);
+  return (
+    <>
+      {/* 모바일 오버레이 */}
+      <div
+        className={`fixed inset-0 z-40 bg-black/50 transition-opacity md:hidden ${
+          isMobileOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
+        onClick={onMobileClose}
+        aria-hidden="true"
+      />
+      {/* 사이드바 */}
+      <aside
+        className={`fixed left-0 top-0 md:top-16 z-50 md:z-20 bg-surface shadow-strong transition-all duration-300 h-full md:h-[calc(100vh-4rem)] overflow-y-auto border-r border-white/15
+          ${
+            isMobileOpen ? "translate-x-0" : "-translate-x-full"
+          } md:translate-x-0
+          ${isCollapsed ? "md:w-16 w-16" : "md:w-72 w-72"}
+          scrollbar-thin scrollbar-thumb-zinc-600 scrollbar-track-transparent hover:scrollbar-thumb-zinc-500
+        `}
+        style={{ color: "var(--color-primary)" }}
+      >
+        <div className="p-6 text-white">{sidebarContent}</div>
+      </aside>
+    </>
+  );
 };
 
 export default Sidebar;

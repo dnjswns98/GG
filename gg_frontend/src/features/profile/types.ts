@@ -28,13 +28,18 @@ export interface LikeGame {
 export interface WishlistGameItem {
   gameId: number;
   gameName: string;
-  headerImage?: string;
   gameInitialPrice?: number;
+  gameDiscount?: number; 
+  gameFinalPrice?: number; 
+  rating?: number; 
+  headerImage?: string;
+  genres?: string[]; 
 }
 
 export interface LibraryGameItem {
   gameId: number;
   gameName: string;
+  headerImage?: string;
   rating?: number;
   likeCount?: number;
   playtime2weeks?: number;
@@ -103,4 +108,21 @@ export interface MyLikedReviewItem {
   playtime: number | null;
   content: string;
   createdAt: string;
+}
+
+export interface GenreRatio {
+  genre: string;
+  ratio: number;
+  totalPlaytime: number;
+  recentPlaytime: number;
+}
+
+export interface UserSummary {
+  reviewCount: number;
+  totalHelpfulCount: number;
+  ownedGenreRatio: GenreRatio[];
+}
+
+export interface TagResponse {
+  enabled: boolean;
 }

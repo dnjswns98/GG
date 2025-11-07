@@ -4,6 +4,7 @@
 @tailwind components;
 @tailwind utilities;
 
+
 :root {
   font-family: 'Inter', sans-serif;
 
@@ -122,5 +123,13 @@ html.dark .hover\:shadow-strong:hover {
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+
+@layer utilities {
+  /* 전체 페이지 스크롤바 스타일 */
+  html {
+    @apply scrollbar-thin scrollbar-thumb-zinc-600 scrollbar-track-transparent hover:scrollbar-thumb-zinc-500;
   }
 }

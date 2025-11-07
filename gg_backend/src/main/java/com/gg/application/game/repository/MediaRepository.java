@@ -21,4 +21,10 @@ public interface MediaRepository extends JpaRepository<Media,Integer> {
             "where m.game.id = :gameId " +
             "and m.type = 'movie'")
     Optional<List<String>> findMoviesById(@Param("gameId") Long gameId);
+
+    @Query("select m.type as type, m.url as url " +
+            "from Media m " +
+            "where m.game.id = :gameId " +
+            "and m.type in ('screenshot','movie')")
+    List<MediaTypeUrlProjection> findMediaUrlsByGameId(@Param("gameId") Long gameId);
 }

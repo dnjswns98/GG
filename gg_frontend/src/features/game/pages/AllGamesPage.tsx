@@ -51,7 +51,7 @@ const AllGamesPage = () => {
   const { data, isPending, isFetching } = useQuery({
     queryKey: ['games', 'all', searchParams.toString()],
     queryFn: () => gameApi.getGames({
-      size: 30,
+      size: 24,
       page,
       ...filters
     }),
@@ -81,7 +81,7 @@ const AllGamesPage = () => {
       <FilterBar />
 
       {isInitialLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 mt-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6 mt-8">
           {Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} />)}
         </div>
       ) : games.length > 0 ? (
@@ -89,7 +89,7 @@ const AllGamesPage = () => {
           {isFetching && (
             <div className="text-sm text-muted-foreground mt-4">최신 데이터를 불러오는 중입니다...</div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 mt-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6 mt-8">
             {games.map(game => (
               <GameCardWithWishlist key={game.game_id} game={game} />
             ))}

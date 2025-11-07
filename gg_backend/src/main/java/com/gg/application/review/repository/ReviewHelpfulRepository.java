@@ -13,7 +13,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
-public interface ReviewHelpfulRepository extends JpaRepository<ReviewHelpful, ReviewHelpfulId> {
+public interface ReviewHelpfulRepository extends JpaRepository<ReviewHelpful, ReviewHelpfulId>, ReviewHelpfulRepositoryCustom {
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = """

@@ -31,7 +31,8 @@ public class SecurityConfig {
 
     private static final String[] PUBLIC_ENDPOINTS = {
             "/api/auth/**", "/api/games/**", "/api/library/**"
-            ,"/api/akinator/**", "/py/**"
+            ,"/api/akinator/**", "/py/**", "/api/attribute/**",
+            "/actuator/**"
 
 //            "/manage/health", "/manage/health/**",
 //            "/manage/info", "/manage/prometheus",

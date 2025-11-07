@@ -1,8 +1,8 @@
 import { api } from '@/shared/api/client'
-import { GameDetailResponse, GameListParams, GameListResponse, GameMediaResponse } from '@/features/game/types'
+import { GameDetailResponse, GetGamesParams, GameListResponse, GameMediaResponse } from '@/features/game/types'
 
 export const gameApi = {
-  /**
+  /*
    * @param gameId - 게임 ID
    * @returns - 게임 상세 정보 
    */
@@ -15,7 +15,7 @@ export const gameApi = {
    * @param params - 필터, 정렬, 페이징 처리
    * @returns 페이징 처리된 게임 목록
    */
-  getGames: async (params?: GameListParams): Promise<GameListResponse> => {
+  getGames: async (params?: GetGamesParams): Promise<GameListResponse> => {
     const response = await api.get<GameListResponse>('/api/games', { params })
     return response.data
   },
@@ -34,4 +34,14 @@ export const gameApi = {
       return null
     }
   },
+
+  getGenres: async (): Promise<GenreAttribute[]> => {
+    const response = await api.get<GenreAttribute[]>('/api/attribute/genre');
+    return response.data;
+  },
+}
+
+export interface GenreAttribute {
+  attributeId: number;
+  attributeName: string;
 }

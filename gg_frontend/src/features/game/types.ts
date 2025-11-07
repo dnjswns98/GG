@@ -1,5 +1,6 @@
 import type { PageResponse } from '@/shared/types';
 
+
 export interface Genre {
   genre_id: number;
   genre_name: string;
@@ -54,6 +55,9 @@ export interface GameDetailResponse {
   tags: string[];
   categories: string[];
   languages: string[];
+  headerImage: string;
+  screenshots: string[];
+  movies: string[];
 }
 
 export interface GameMediaResponse {
@@ -93,43 +97,30 @@ export interface Game {
   publishers?: string[];
   supported_languages?: string[];
   screenshots?: string[];
+  movies?: string[];
 }
 
 export interface GameFilters {
   q?: string;
   sort?: 'rating' | 'price' | 'releaseDate' | 'discount' | 'like' | 'averagePlaytime2weeks' | 'averagePlaytimeForever';
   order?: 'asc' | 'desc';
-  genres?: string[];
-  categories?: string[];
-  tags?: string[];
+  genres?: number[];
+  categories?: number[];
+  tags?: number[];
+  platforms?: ('windows' | 'mac' | 'linux')[];
+  languages?: ('ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw')[];
   minPrice?: number;
   maxPrice?: number;
   minRating?: number;
   discountFrom?: number;
   releasedFrom?: string;
   releasedTo?: string;
+  onSale?: boolean; // UI 헬퍼용 (실제 API 요청엔 포함되지 않고 handleFilterChange에서 변환됨)
 }
 
 export interface GetGamesParams extends GameFilters {
   page?: number;
-  limit?: number;
-}
-
-export interface GameListParams {
-  q?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  minRating?: number;
-  discountFrom?: number;
-  releasedFrom?: string;
-  releasedTo?: string;
-  genres?: string[];
-  tags?: string[];
-  categories?: string[];
-  page?: number;
   size?: number;
-  sort?: 'rating' | 'price' | 'releaseDate' | 'discount' | 'like' | 'averagePlaytime2weeks' | 'averagePlaytimeForever';
-  order?: 'asc' | 'desc';
 }
 
 export interface GameListItem {
@@ -155,11 +146,9 @@ export interface PaginatedGames {
 
 // Chatbot types
 export interface SourceGame {
-  game_id: string;
-  name: string;
-  genres: string[];
-  score: number;
-}
+       name: string;
+       url: string;
+     }
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
@@ -199,5 +188,65 @@ export interface AkinatorQuestionResponse {
   isLastStep: boolean;
   questions: AkinatorQuestion | null;
   answer: AkinatorAnswer[] | null;
-  results: AkinatorResult[] | null;
+  result: AkinatorResult | null;
 }
+
+
+// GetPopularGamesParams 타입 정의
+export interface GetPopularGamesParams {
+  page?: number;
+  size?: number;
+  gamma?: number;
+  delta?: number;
+  beta?: number;
+}
+
+// PopularGameItem 타입 정의 (API 응답의 'items' 배열 안의 객체)
+export interface PopularGameItem {
+  gameId: number;
+  gameName: string;
+  gameInitialPrice: number;
+  gameDiscount: number;
+  gameFinalPrice: number;
+  rating: number | null; // API 명세에 따르면 0으로 되어 있으나, null이 올 수도 있으므로
+  headerImage: string;
+  genres: string[]; // genres는 배열로 되어 있습니다.
+}
+
+// PopularApiResponse 타입 정의 (GET /py/popular 전체 응답)
+export interface PopularApiResponse {
+  title: string;
+  page: number;
+  size: number;
+  total: number;
+  items: PopularGameItem[]; // 'popular_items' 대신 'items' 필드를 사용합니다.
+}
+
+export interface Attribute {
+  attributeId: number;
+  attributeName: string;
+}
+
+// Similar API 응답 아이템 타입
+export interface SimilarGameItem {
+  gameId: number;
+  gameName: string;
+  gameInitialPrice: number;
+  gameDiscount: number;
+  gameFinalPrice: number;
+  rating: number;
+  headerImage: string;
+  genres: string[];
+  explanation: string;
+}
+
+// Similar API 응답 전체 타입
+export interface SimilarApiResponse {
+  title: string;
+  page: number;
+  size: number;
+  total: number;
+  items: SimilarGameItem[];
+}
+
+
