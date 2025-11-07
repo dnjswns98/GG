@@ -7,7 +7,11 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 
   return {
-    plugins: [react()],
+    plugins: [
+      react({
+        jsxRuntime: 'automatic',
+      }),
+    ],
     resolve: {
       alias: {
         // FIX: __dirname is not defined in ES modules. Use import.meta.url instead.
