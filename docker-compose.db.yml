@@ -45,7 +45,7 @@ services:
     restart: unless-stopped
     command: redis-server --appendonly yes
     env_file:
-      - ./gg_ingester/.env
+      - .env
     environment:
       - TZ=${TZ}
     volumes:
