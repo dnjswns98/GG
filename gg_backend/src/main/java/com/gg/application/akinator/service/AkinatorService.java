@@ -1,5 +1,6 @@
 package com.gg.application.akinator.service;
 
+import com.gg.application.akinator.dto.AnswerType;
 import com.gg.application.akinator.dto.UserPreferences;
 import com.gg.application.akinator.dto.response.AkinatorResultDto;
 import com.gg.application.akinator.dto.response.AnswerDto;
@@ -156,78 +157,22 @@ public class AkinatorService {
         AkinatorResultDto.AkinatorResultDtoBuilder akinatorResultDto = AkinatorResultDto.builder();
         try {
             List<UserAnswers> userAnswers = userAnswersRepository.findByUser_UserId(userId);
-
-            Map<Integer, Consumer<UserPreferences.UserPreferencesBuilder>> answerWeightMap = Map.ofEntries(
-                    Map.entry(1, builder -> builder.multiplayer(1.0f)),
-                    Map.entry(2, builder -> builder.multiplayer(0.0f)),
-                    Map.entry(3, builder -> builder.recentRelease(1.0f)),
-                    Map.entry(4, builder -> builder.recentRelease(0.0f)),
-                    Map.entry(5, builder -> builder.platformPC(1.0f)),
-                    Map.entry(6, builder -> builder.platformConsole(1.0f)),
-                    Map.entry(7, builder -> builder.platformLinux(1.0f)),
-                    Map.entry(8, builder -> builder.platformMac(1.0f)),
-                    Map.entry(9, builder -> builder.difficultyEasy(1.0f)),
-                    Map.entry(10, builder -> builder.difficultyMedium(1.0f)),
-                    Map.entry(11, builder -> builder.difficultyHard(1.0f)),
-                    Map.entry(12, builder -> builder.playtimeShort(1.0f)),
-                    Map.entry(13, builder -> builder.playtimeMedium(1.0f)),
-                    Map.entry(14, builder -> builder.playtimeLong(1.0f)),
-                    Map.entry(15, builder -> builder.goalStory(1.0f)),
-                    Map.entry(16, builder -> builder.goalCompetition(1.0f)),
-                    Map.entry(17, builder -> builder.goalBuilding(1.0f))
-            );
-            Map<Integer, List<String>> answerGenreMap = Map.ofEntries(
-                    // 리그 오브 레전드 (LoL)
-                    Map.entry(18, List.of("대규모 멀티플레이어", "전략", "액션")),
-                    // 포트나이트
-                    Map.entry(19, List.of("액션", "슈팅", "생존", "대규모 멀티플레이어")),
-                    // 마인크래프트
-                    Map.entry(20, List.of("시뮬레이션", "샌드박스", "어드벤처")),
-                    // 오버워치
-                    Map.entry(21, List.of("액션", "슈팅", "대규모 멀티플레이어")),
-                    // 젤다의 전설: 브레스 오브 더 와일드
-                    Map.entry(22, List.of("어드벤처", "액션", "RPG")),
-                    // FIFA 시리즈
-                    Map.entry(23, List.of("스포츠", "시뮬레이션")),
-                    // 어몽 어스 (Among Us)
-                    Map.entry(24, List.of("파티 게임", "캐주얼", "대규모 멀티플레이어")),
-                    // 템페스트 (Tempest)
-                    Map.entry(25, List.of("액션", "어드벤처", "RPG")),
-                    // 포켓몬 시리즈
-                    Map.entry(26, List.of("RPG", "어드벤처")),
-                    // 월드 오브 워크래프트 (WoW)
-                    Map.entry(27, List.of("대규모 멀티플레이어", "RPG", "어드벤처"))
-            );
-
-
-            Map<Integer, List<String>> answerTagMap = Map.ofEntries(
-                    Map.entry(18, List.of("Competitive", "Multiplayer", "MOBA", "Strategy")),                        // 리그 오브 레전드
-                    Map.entry(19, List.of("Battle Royale", "Multiplayer", "Free to Play")),                         // 포트나이트
-                    Map.entry(20, List.of("Sandbox", "Survival", "Exploration", "Creative")),                     // 마인크래프트
-                    Map.entry(21, List.of("Hero Shooter", "Team-Based", "Multiplayer", "FPS")),                   // 오버워치
-                    Map.entry(22, List.of("Adventure", "Open World", "Fantasy", "Story Rich")),                    // 젤다의 전설
-                    Map.entry(23, List.of("Sports", "Simulation", "FIFA", "Multiplayer")),                        // FIFA 시리즈
-                    Map.entry(24, List.of("Social Deduction", "Party Game", "Cooperative", "Multiplayer")),     // 어몽 어스
-                    Map.entry(25, List.of("Racing", "Arcade", "Fast-Paced")),                                    // 템페스트
-                    Map.entry(26, List.of("RPG", "Adventure", "Collectathon", "Fantasy")),                     // 포켓몬 시리즈
-                    Map.entry(27, List.of("MMORPG", "RPG", "Fantasy", "Massively Multiplayer"))               // 월드 오브 워크래프트
-            );
-
             Set<String> selectedGenres = new HashSet<>();
             Set<String> selectedTags = new HashSet<>();
-
             UserPreferences.UserPreferencesBuilder userPreferencesBuilder = UserPreferences.builder();
+
             for (UserAnswers ua : userAnswers) {
-                int answerId = ua.getAnswer().getId();
+                AnswerType answerType = AnswerType.fromAnswerId(ua.getAnswer().getId());
 
                 // 사용자가 선택한 게임의 장르와 태그를 담음
-                if (answerId >= 18 && answerId <= 27) {
-                    selectedGenres.addAll(answerGenreMap.get(answerId));
-                    selectedTags.addAll(answerTagMap.get(answerId));
+                if (answerType.isGameSelection()) {
+                    selectedGenres.addAll(answerType.getGenres());
+                    selectedTags.addAll(answerType.getTags());
                 }
 
-                Consumer<UserPreferences.UserPreferencesBuilder> setter = answerWeightMap.get(answerId);
-                if (setter != null) setter.accept(userPreferencesBuilder);
+                if (answerType.getPreferenceSetter() != null) {
+                    answerType.getPreferenceSetter().accept(userPreferencesBuilder);
+                }
             }
 
             UserPreferences userPreferences = userPreferencesBuilder.build();
