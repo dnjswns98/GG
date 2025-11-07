@@ -5,7 +5,6 @@ import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
 import com.gg.application.game.entity.AttributeType;
-import com.gg.application.game.entity.Game;
 import com.gg.common.query.GameFilterPredicates;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
@@ -318,13 +317,25 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
     @Override
     public List<GameAttributes> findGamesWithAttributes(List<Long> gameIds) {
-        // 1. Game 엔티티들을 먼저 조회
-        List<Game> games = queryFactory
-                .selectFrom(game)
+        // 1. Game 필드만 선택해서 조회
+        List<Tuple> gameResults = queryFactory
+                .select(
+                        game.id,
+                        game.gameName,
+                        game.gameInitialPrice,
+                        game.headerImage,
+                        game.isWindow,
+                        game.isMac,
+                        game.isLinux,
+                        game.peakCcu,
+                        game.releaseDate,
+                        game.averagePlaytimeForever
+                )
+                .from(game)
                 .where(game.id.in(gameIds))
                 .fetch();
 
-        if (games.isEmpty()) {
+        if (gameResults.isEmpty()) {
             return List.of();
         }
 
@@ -358,17 +369,28 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             }
         }
 
-        // 4. Game과 속성을 조립
+        // 4. Game 필드와 속성을 조립
         List<GameAttributes> result = new ArrayList<>();
-        for (Game game : games) {
+        for (Tuple tuple : gameResults) {
+            Long gameId = tuple.get(game.id);
+            if (gameId == null) continue;
+
             GameAttributes gameAttributes = GameAttributes.builder()
-                    .game(game)
-                    .genres(genreMap.getOrDefault(game.getId(), List.of()))
-                    .tags(tagMap.getOrDefault(game.getId(), List.of()))
+                    .id(gameId)
+                    .gameName(tuple.get(game.gameName))
+                    .gameInitialPrice(tuple.get(game.gameInitialPrice))
+                    .headerImage(tuple.get(game.headerImage))
+                    .isWindow(tuple.get(game.isWindow))
+                    .isMac(tuple.get(game.isMac))
+                    .isLinux(tuple.get(game.isLinux))
+                    .peakCcu(tuple.get(game.peakCcu))
+                    .releaseDate(tuple.get(game.releaseDate))
+                    .averagePlaytimeForever(tuple.get(game.averagePlaytimeForever))
+                    .genres(genreMap.getOrDefault(gameId, List.of()))
+                    .tags(tagMap.getOrDefault(gameId, List.of()))
                     .build();
             result.add(gameAttributes);
         }
-
         return result;
     }
 }

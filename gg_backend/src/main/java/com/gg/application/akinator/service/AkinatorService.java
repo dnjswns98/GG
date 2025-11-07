@@ -13,9 +13,6 @@ import com.gg.application.akinator.entity.UserAnswersId;
 import com.gg.application.akinator.repository.AnswersRepository;
 import com.gg.application.akinator.repository.QuestionsRepository;
 import com.gg.application.akinator.repository.UserAnswersRepository;
-import com.gg.application.game.dto.response.GameIdNamePair;
-import com.gg.application.game.entity.AttributeType;
-import com.gg.application.game.entity.Game;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.user.entity.User;
 import jakarta.persistence.EntityManager;
@@ -201,35 +198,37 @@ public class AkinatorService {
             // 3) 점수 계산 및 상위 10개 선별
             long step3Start = System.currentTimeMillis();
             log.debug("3. 점수 계산 시작");
-            Map<Game, Float> gameScoreMap = new HashMap<>();
+            Map<Long, Float> gameScoreMap = new HashMap<>();
+            Map<Long, GameAttributes> gameAttributesMap = new HashMap<>();
+            
             for (GameAttributes gameAttr : gameAttributesList) {
-                Game game = gameAttr.getGame();
-                if (game == null) continue;
+                if (gameAttr.getId() == null) continue;
                 
                 List<String> gameGenres = gameAttr.getGenres();
                 List<String> gameTags = gameAttr.getTags();
 
                 float score = calculateGameScore(
-                        game,
+                        gameAttr,
                         userPreferences,
                         gameGenres,
                         gameTags,
                         selectedGenres,
                         selectedTags
                 );
-                gameScoreMap.put(game, score);
+                gameScoreMap.put(gameAttr.getId(), score);
+                gameAttributesMap.put(gameAttr.getId(), gameAttr);
             }
             long step3End = System.currentTimeMillis();
             log.debug("4. 점수 계산 완료 ({}초 소요)", (step3End - step3Start) / 1000.0);
 
-            List<Game> rankedGames = gameScoreMap.entrySet().stream()
-                    .sorted(Map.Entry.<Game, Float>comparingByValue().reversed())
+            List<Long> rankedGameIds = gameScoreMap.entrySet().stream()
+                    .sorted(Map.Entry.<Long, Float>comparingByValue().reversed())
                     .map(Map.Entry::getKey)
                     .limit(10)
                     .toList();
 
-            if (!rankedGames.isEmpty()) {
-                Game topGame = rankedGames.getFirst();
+            if (!rankedGameIds.isEmpty()) {
+                GameAttributes topGame = gameAttributesMap.get(rankedGameIds.getFirst());
                 return akinatorResultDto
                         .gameId(topGame.getId())
                         .gameName(topGame.getGameName())
@@ -253,14 +252,14 @@ public class AkinatorService {
     /**
      * 게임의 가중치 점수 계산
      *
-     * @param game            게임 엔티티
+     * @param gameAttributes  게임 속성 정보
      * @param userPreferences 사용자 선호도
      * @param gameGenres      게임의 장르 리스트
      * @param gameTags        게임의 태그 리스트
      * @return 총 가중치 점수
      */
     private float calculateGameScore(
-            Game game,
+            GameAttributes gameAttributes,
             UserPreferences userPreferences,
             List<String> gameGenres,
             List<String> gameTags,
@@ -270,19 +269,19 @@ public class AkinatorService {
         float totalScore = 0.0f;
 
         // 1. 플랫폼 매칭 점수 (각 플랫폼 가중치 합산)
-        float platformScore = calculatePlatformScore(game, userPreferences);
+        float platformScore = calculatePlatformScore(gameAttributes, userPreferences);
 
         // 2. 멀티플레이어 여부 점수
-        float multiplayerScore = calculateMultiplayerScore(game, userPreferences);
+        float multiplayerScore = calculateMultiplayerScore(gameAttributes, userPreferences);
 
         // 3. 최근 출시작 여부 점수
-        float recentReleaseScore = calculateRecentReleaseScore(game, userPreferences);
+        float recentReleaseScore = calculateRecentReleaseScore(gameAttributes, userPreferences);
 
         // 4. 난이도 점수
         float difficultyScore = calculateDifficultyScore(gameTags, userPreferences);
 
         // 5. 플레이타임 점수
-        float playtimeScore = calculatePlaytimeScore(game, userPreferences);
+        float playtimeScore = calculatePlaytimeScore(gameAttributes, userPreferences);
 
         // 6. 목표(goal) 점수 (태그 기반으로 판단)
         float goalScore = calculateGoalScore(gameTags, userPreferences);
@@ -303,21 +302,24 @@ public class AkinatorService {
     /**
      * 플랫폼 매칭 점수 계산
      */
-    private float calculatePlatformScore(Game game, UserPreferences prefs) {
+    private float calculatePlatformScore(GameAttributes gameAttributes, UserPreferences prefs) {
         float score = 0.0f;
 
         // PC 플랫폼
-        if (game.getIsWindow() && prefs.getPlatformPC() != null && prefs.getPlatformPC() > 0) {
+        if (gameAttributes.getIsWindow() != null && gameAttributes.getIsWindow() 
+                && prefs.getPlatformPC() != null && prefs.getPlatformPC() > 0) {
             score += prefs.getPlatformPC();
         }
 
         // Mac 플랫폼
-        if (game.getIsMac() && prefs.getPlatformMac() != null && prefs.getPlatformMac() > 0) {
+        if (gameAttributes.getIsMac() != null && gameAttributes.getIsMac() 
+                && prefs.getPlatformMac() != null && prefs.getPlatformMac() > 0) {
             score += prefs.getPlatformMac();
         }
 
         // Linux 플랫폼
-        if (game.getIsLinux() && prefs.getPlatformLinux() != null && prefs.getPlatformLinux() > 0) {
+        if (gameAttributes.getIsLinux() != null && gameAttributes.getIsLinux() 
+                && prefs.getPlatformLinux() != null && prefs.getPlatformLinux() > 0) {
             score += prefs.getPlatformLinux();
         }
 
@@ -328,11 +330,11 @@ public class AkinatorService {
      * 멀티플레이어 여부 점수 계산
      * peak_ccu (Peak Concurrent Users)가 높으면 멀티플레이어 게임으로 판단
      */
-    private float calculateMultiplayerScore(Game game, UserPreferences prefs) {
+    private float calculateMultiplayerScore(GameAttributes gameAttributes, UserPreferences prefs) {
         if (prefs.getMultiplayer() == null) return 0.0f;
 
         // peak_ccu가 1000 이상이면 멀티플레이어 게임으로 판단
-        boolean isMultiplayer = game.getPeakCcu() != null && game.getPeakCcu() >= 1000;
+        boolean isMultiplayer = gameAttributes.getPeakCcu() != null && gameAttributes.getPeakCcu() >= 1000;
 
         if (isMultiplayer && prefs.getMultiplayer() > 0) {
             return prefs.getMultiplayer();
@@ -346,13 +348,13 @@ public class AkinatorService {
     /**
      * 최근 출시작 여부 점수 계산
      */
-    private float calculateRecentReleaseScore(Game game, UserPreferences prefs) {
-        if (prefs.getRecentRelease() == null || game.getReleaseDate() == null) {
+    private float calculateRecentReleaseScore(GameAttributes gameAttributes, UserPreferences prefs) {
+        if (prefs.getRecentRelease() == null || gameAttributes.getReleaseDate() == null) {
             return 0.0f;
         }
 
         LocalDate now = LocalDate.now();
-        LocalDate releaseDate = game.getReleaseDate();
+        LocalDate releaseDate = gameAttributes.getReleaseDate();
 
         // 최근 출시작 기준: 최근 2년 이내 출시
         boolean isRecentRelease = ChronoUnit.YEARS.between(releaseDate, now) <= 2;
@@ -400,12 +402,12 @@ public class AkinatorService {
     /**
      * 플레이타임 점수 계산
      */
-    private float calculatePlaytimeScore(Game game, UserPreferences prefs) {
-        if (game.getAveragePlaytimeForever() == null) {
+    private float calculatePlaytimeScore(GameAttributes gameAttributes, UserPreferences prefs) {
+        if (gameAttributes.getAveragePlaytimeForever() == null) {
             return 0.0f;
         }
 
-        int playtime = game.getAveragePlaytimeForever();
+        int playtime = gameAttributes.getAveragePlaytimeForever();
 
         // 플레이타임 기준 정의
         // Short: 10시간 이하
