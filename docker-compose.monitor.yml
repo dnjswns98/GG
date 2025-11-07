@@ -35,3 +35,8 @@ services:
       - /dev/disk/:/dev/disk:ro
     networks:
       - edge-net
+
+networks:
+  edge-net:
+    external: true
+    name: edge-net
