@@ -1,12 +1,12 @@
 package com.gg.application.akinator.dto;
 
-import com.gg.application.akinator.dto.UserPreferences;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-
 import java.util.List;
 import java.util.function.Consumer;
 
 @Getter
+@AllArgsConstructor
 public enum AnswerType {
     // 선호도 설정 답변들 (1-17)
     MULTIPLAYER_YES(1, builder -> builder.multiplayer(1.0f)),
@@ -66,14 +66,6 @@ public enum AnswerType {
 
     AnswerType(int answerId, Consumer<UserPreferences.UserPreferencesBuilder> preferenceSetter) {
         this(answerId, preferenceSetter, List.of(), List.of());
-    }
-
-    AnswerType(int answerId, Consumer<UserPreferences.UserPreferencesBuilder> preferenceSetter,
-               List<String> genres, List<String> tags) {
-        this.answerId = answerId;
-        this.preferenceSetter = preferenceSetter;
-        this.genres = genres;
-        this.tags = tags;
     }
 
     public static AnswerType fromAnswerId(int answerId) {

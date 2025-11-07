@@ -1,6 +1,7 @@
 package com.gg.application.akinator.service;
 
 import com.gg.application.akinator.dto.AnswerType;
+import com.gg.application.akinator.dto.GameAttributes;
 import com.gg.application.akinator.dto.UserPreferences;
 import com.gg.application.akinator.dto.response.AkinatorResultDto;
 import com.gg.application.akinator.dto.response.AnswerDto;
@@ -189,30 +190,17 @@ public class AkinatorService {
                 return akinatorResultDto.build();
             }
 
-            // 2) 후보 게임 엔티티 조회
-            List<Game> candidateGames = findGamesInBatches(candidateGameIds);
+            // 2) Game과 속성을 한 번에 조회
+            Map<Long, GameAttributes> gameAttributesMap = findGamesWithAttributesInBatches(candidateGameIds);
 
-            // 3) 후보 게임들의 장르/태그 벌크 조회 후 맵핑
-            Map<Long, List<String>> gameGenresMap = findAttributesInBatches(candidateGameIds, AttributeType.genre);
-            Map<Long, List<String>> gameTagsMap = findAttributesInBatches(candidateGameIds, AttributeType.tag);
-
-            // 4) 점수 계산 및 상위 10개 선별
-            // 10개 보여줄지 한개만 보여줄지는 이후에 수정해야함
+            // 3) 점수 계산 및 상위 10개 선별
             Map<Game, Float> gameScoreMap = new HashMap<>();
-            for (Game game : candidateGames) {
-                List<String> gameGenres = gameGenresMap.getOrDefault(game.getId(), List.of());
-                List<String> gameTags = gameTagsMap.getOrDefault(game.getId(), List.of());
-
-                // test
-                boolean containsGenre = gameGenres.stream()
-                        .anyMatch(g -> selectedGenres.stream().anyMatch(sg -> sg.equalsIgnoreCase(g)));
-                boolean containsTag = gameTags.stream()
-                        .anyMatch(t -> selectedTags.stream().anyMatch(st -> st.equalsIgnoreCase(t)));
-
-                if (!containsGenre && !containsTag) {
-                    log.debug("Game '{}' (id={}) does not contain any selected genre or tag",
-                            game.getGameName(), game.getId());
-                }
+            for (GameAttributes gameAttr : gameAttributesMap.values()) {
+                Game game = gameAttr.getGame();
+                if (game == null) continue;
+                
+                List<String> gameGenres = gameAttr.getGenres();
+                List<String> gameTags = gameAttr.getTags();
 
                 float score = calculateGameScore(
                         game,
@@ -512,31 +500,15 @@ public class AkinatorService {
         return matchCount * 1.0f;
     }
 
-    public List<Game> findGamesInBatches(List<Long> candidateGameIds) {
-        List<Game> results = new ArrayList<>();
-
-        for (int i = 0; i < candidateGameIds.size(); i += BATCH_SIZE) {
-            int end = Math.min(i + BATCH_SIZE, candidateGameIds.size());
-            List<Long> batch = candidateGameIds.subList(i, end);
-
-            List<Game> batchGames = gameRepository.findAllById(batch);
-            results.addAll(batchGames);
-        }
-        log.debug("Games found: " + results.size());
-        return results;
-    }
-
-    public Map<Long, List<String>> findAttributesInBatches(List<Long> gameIds, AttributeType type) {
-        Map<Long, List<String>> results = new HashMap<>();
-
+    private Map<Long, GameAttributes> findGamesWithAttributesInBatches(List<Long> gameIds) {
+        Map<Long, GameAttributes> results = new HashMap<>();
+        
         for (int i = 0; i < gameIds.size(); i += BATCH_SIZE) {
             int end = Math.min(i + BATCH_SIZE, gameIds.size());
             List<Long> batch = gameIds.subList(i, end);
-
-            List<GameIdNamePair> batchPairs = gameRepository.findAttributeNamebyGameIdAndType(batch, type);
-            batchPairs.forEach(pair ->
-                    results.computeIfAbsent(pair.getGameId(), k -> new ArrayList<>()).add(pair.getName())
-            );
+            
+            Map<Long, GameAttributes> batchResults = gameRepository.findGamesWithAttributes(batch);
+            results.putAll(batchResults);
         }
         return results;
     }

@@ -1,9 +1,11 @@
 package com.gg.application.game.repository;
 
+import com.gg.application.akinator.dto.GameAttributes;
 import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
 import com.gg.application.game.entity.AttributeType;
+import com.gg.application.game.entity.Game;
 import com.gg.common.query.GameFilterPredicates;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
@@ -312,5 +314,55 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 .where((existsAttributeNamesIn(AttributeType.tag, tags)))
                 .distinct()
                 .fetch();
+    }
+
+    @Override
+    public Map<Long, GameAttributes> findGamesWithAttributes(List<Long> gameIds) {
+        List<Tuple> results = queryFactory
+                .select(
+                        game,
+                        attribute.type,
+                        attribute.name
+                )
+                .from(game)
+                .leftJoin(gameAttribute).on(gameAttribute.id.gameId.eq(game.id))
+                .leftJoin(gameAttribute.attribute, attribute)
+                .where(game.id.in(gameIds))
+                .fetch();
+
+        // 결과 매핑
+        Map<Long, GameAttributes> gameDataMap = new HashMap<>();
+        Map<Long, List<String>> genreMap = new HashMap<>();
+        Map<Long, List<String>> tagMap = new HashMap<>();
+
+        for (Tuple tuple : results) {
+            Game g = tuple.get(game);
+            AttributeType type = tuple.get(attribute.type);
+            String name = tuple.get(attribute.name);
+
+            if (g != null && !gameDataMap.containsKey(g.getId())) {
+                gameDataMap.put(g.getId(), GameAttributes.builder()
+                        .game(g)
+                        .genres(new ArrayList<>())
+                        .tags(new ArrayList<>())
+                        .build());
+            }
+
+            if (type != null && name != null) {
+                if (type == AttributeType.genre) {
+                    genreMap.computeIfAbsent(g.getId(), k -> new ArrayList<>()).add(name);
+                } else if (type == AttributeType.tag) {
+                    tagMap.computeIfAbsent(g.getId(), k -> new ArrayList<>()).add(name);
+                }
+            }
+        }
+
+        // 최종 매핑
+        gameDataMap.forEach((id, data) -> {
+            data.setGenres(genreMap.getOrDefault(id, List.of()));
+            data.setTags(tagMap.getOrDefault(id, List.of()));
+        });
+
+        return gameDataMap;
     }
 }
