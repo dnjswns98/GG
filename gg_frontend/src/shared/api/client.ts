@@ -9,7 +9,7 @@ export const api = axios.create({
             const value = params[key];
             if (Array.isArray(value)) {
                 // 배열인 경우: languages[]=ko 대신 languages=ko&languages=en 형태로 변환
-                value.forEach(v => searchParams.append(key, v));
+                searchParams.append(key, value.join(','));
             } else if (value !== undefined && value !== null) {
                 searchParams.append(key, value);
             }
