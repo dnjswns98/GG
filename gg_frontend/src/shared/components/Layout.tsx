@@ -4,6 +4,8 @@ import Header from '@/shared/components/Header';
 import Sidebar from '@/features/game/components/Sidebar';
 import { useQueryParams } from '@/features/game/lib/query';
 import { GameFilters } from '@/features/game/types';
+import MobileMenu from './MobileMenu'; // 모바일 메뉴 컴포넌트 임포트
+
 
 const Layout = () => {
   const location = useLocation();
@@ -13,6 +15,8 @@ const Layout = () => {
   const isWishlistPage = matchPath('/profile/:username/wishlist', location.pathname) !== null;
   // 라이브러리 페이지 조건 추가
   const isLibraryPage = matchPath('/profile/:username/library', location.pathname) !== null;
+
+  const isHomePage = location.pathname === '/';
 
   // 세 페이지 중 하나라도 해당되면 사이드바 표시
   const showSidebar = isAllGamesPage || isWishlistPage || isLibraryPage;
@@ -34,6 +38,11 @@ const Layout = () => {
       <Header
         onToggleMobileMenu={() => setMobileMenuOpen(!isMobileMenuOpen)}
       />
+      <MobileMenu
+        isOpen={isMobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+      />
+
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         {showSidebar && (
           <Sidebar
@@ -45,7 +54,7 @@ const Layout = () => {
             onMobileClose={() => setMobileMenuOpen(false)}
           />
         )}
-        <main className={`py-8 ${mainContentClass}`}>
+        <main className={`${!isHomePage ? 'py-8' : ''} ${mainContentClass}`}>
           <Outlet />
         </main>
       </div>
