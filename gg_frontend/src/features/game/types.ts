@@ -146,11 +146,9 @@ export interface PaginatedGames {
 
 // Chatbot types
 export interface SourceGame {
-  game_id: string;
-  name: string;
-  genres: string[];
-  score: number;
-}
+       name: string;
+       url: string;
+     }
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
