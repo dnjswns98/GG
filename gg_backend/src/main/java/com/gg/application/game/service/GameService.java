@@ -2,10 +2,13 @@ package com.gg.application.game.service;
 
 import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
+import com.gg.application.game.dto.response.GameIdNamePair;
 import com.gg.application.game.dto.response.GameListResponseDto;
 import com.gg.application.game.dto.response.GameMediaResponseDto;
 import com.gg.application.game.dto.response.PageResponse;
+import com.gg.application.game.dto.response.PlayerRankingResponseDto;
 import com.gg.application.game.entity.AttributeType;
+import com.gg.application.game.entity.Game;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.game.repository.MediaRepository;
 import com.gg.application.game.repository.MediaTypeUrlProjection;
@@ -19,13 +22,18 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static com.gg.application.game.entity.QAttribute.attribute;
 
@@ -34,9 +42,12 @@ import static com.gg.application.game.entity.QAttribute.attribute;
 @RequiredArgsConstructor
 public class GameService {
 
+    private static final Logger log = LoggerFactory.getLogger(GameService.class);
+
     private final GameRepository gameRepository;
     private final MediaRepository mediaRepository;
     private final UserRepository userRepository;
+    private final StringRedisTemplate redisTemplate;
     private final SortResolver sortResolver = new SortResolver();
 
     // 비로그인(guest) ⇒ 필터 적용(true)
@@ -118,6 +129,105 @@ public class GameService {
                 .screenshots(screenshots)
                 .movies(movies)
                 .build();
+    }
+
+    public List<PlayerRankingResponseDto> getPlayerRankings(String group, int limit) {
+        String key = "player_rankings:" + group;
+        log.info("Redis 키 조회 시작: key={}, limit={}", key, limit);
+        
+        Set<ZSetOperations.TypedTuple<String>> tuples;
+        try {
+            // Redis 연결 테스트
+            try {
+                redisTemplate.getConnectionFactory().getConnection().ping();
+                log.debug("Redis 연결 성공");
+            } catch (Exception e) {
+                log.error("Redis 연결 실패: {}", e.getMessage(), e);
+                return List.of();
+            }
+            
+            ZSetOperations<String, String> zSetOps = redisTemplate.opsForZSet();
+
+            // Redis에서 내림차순으로 조회 (score가 높은 순서대로)
+            tuples = zSetOps.reverseRangeWithScores(key, 0, limit - 1);
+
+            log.info("Redis 조회 결과: key={}, tuples size={}", key, tuples != null ? tuples.size() : 0);
+
+            if (tuples == null || tuples.isEmpty()) {
+                log.warn("Redis에서 데이터를 찾을 수 없습니다: key={}. Redis에 키가 존재하는지 확인하세요.", key);
+                // 디버깅: 모든 player_rankings 키 확인
+                try {
+                    Set<String> keys = redisTemplate.keys("player_rankings:*");
+                    log.info("Redis에 존재하는 player_rankings 키들: {}", keys);
+                } catch (Exception e) {
+                    log.debug("Redis 키 목록 조회 실패: {}", e.getMessage());
+                }
+                return List.of();
+            }
+        } catch (Exception e) {
+            log.error("Redis 조회 중 오류 발생: key={}, error={}", key, e.getMessage(), e);
+            return List.of();
+        }
+
+        // 게임 ID 리스트 수집
+        List<Long> gameIds = new ArrayList<>();
+        Map<Long, Integer> gameIdToPlayerCount = new HashMap<>();
+        int rank = 1;
+        for (ZSetOperations.TypedTuple<String> tuple : tuples) {
+            Long gameId = Long.parseLong(tuple.getValue());
+            Double score = tuple.getScore();
+            Integer playerCount = score != null ? score.intValue() : 0;
+            gameIds.add(gameId);
+            gameIdToPlayerCount.put(gameId, playerCount);
+        }
+
+        // DB에서 게임 정보 일괄 조회
+        List<Game> games = gameRepository.findAllById(gameIds);
+        Map<Long, Game> gameMap = new HashMap<>();
+        for (Game game : games) {
+            gameMap.put(game.getId(), game);
+        }
+
+        // genres 일괄 조회
+        List<GameIdNamePair> genrePairs = gameRepository.findAttributeNamebyGameIdAndType(gameIds, AttributeType.genre);
+        Map<Long, List<String>> gameIdToGenres = new HashMap<>();
+        for (GameIdNamePair pair : genrePairs) {
+            gameIdToGenres.computeIfAbsent(pair.getGameId(), k -> new ArrayList<>()).add(pair.getName());
+        }
+
+        // rating 일괄 조회 (각 게임마다)
+        Map<Long, Float> gameIdToRating = new HashMap<>();
+        for (Long gameId : gameIds) {
+            Float rating = gameRepository.findAvgRatingByGameId(gameId);
+            if (rating != null) {
+                gameIdToRating.put(gameId, rating);
+            }
+        }
+
+        // DTO 생성
+        List<PlayerRankingResponseDto> rankings = new ArrayList<>();
+        rank = 1;
+        for (Long gameId : gameIds) {
+            Game game = gameMap.get(gameId);
+            if (game == null) {
+                continue; // 게임이 DB에 없으면 스킵
+            }
+
+            rankings.add(PlayerRankingResponseDto.builder()
+                    .gameId(gameId)
+                    .playerCount(gameIdToPlayerCount.get(gameId))
+                    .rank(rank++)
+                    .gameName(game.getGameName())
+                    .gameInitialPrice(game.getGameInitialPrice())
+                    .gameDiscount(game.getGameDiscount())
+                    .gameFinalPrice(game.getGameFinalPrice())
+                    .rating(gameIdToRating.get(gameId))
+                    .headerImage(game.getHeaderImage())
+                    .genres(gameIdToGenres.getOrDefault(gameId, List.of()))
+                    .build());
+        }
+
+        return rankings;
     }
 
     private Map<String, List<String>> groupByType(List<Tuple> rows) {

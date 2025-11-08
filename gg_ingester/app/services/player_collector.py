@@ -10,9 +10,12 @@ from aiohttp import (
     ClientPayloadError,
 )
 
+import logging
 from app.core.config import settings
 from app.db.connection import load_game_ids, save_player_counts
 from app.redis.connection import update_ranking_cache
+
+logger = logging.getLogger(__name__)
 
 API = "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/"
 UA = "GGFetcher/1.1 (+https://goodgamefinder.xyz)"
@@ -196,7 +199,7 @@ async def collect_players(
             "total": 0,
         }
 
-    print(
+    logger.info(
         f"[{group}] 총 {total}개 처리 시작... (AIMD adaptive, start={start_conc}, max={max_conc}, window={window}, target_rlr={target_rlr*100:.2f}%)"
     )
 
@@ -241,10 +244,9 @@ async def collect_players(
             dur = t1 - t0
             rps = len(batch_results) / dur if dur > 0 else 0.0
 
-            # 진행 상황 라인
-            print(
-                f"\r[{group}] [{done}/{total}] ({pct:6.2f}%) err={err} rate={rate_hits} conc={conc} rlr={rlr*100:.2f}% rps={rps:.1f}  ",
-                end="",
+            # 진행 상황 로그
+            logger.debug(
+                f"[{group}] [{done}/{total}] ({pct:6.2f}%) err={err} rate={rate_hits} conc={conc} rlr={rlr*100:.2f}% rps={rps:.1f}"
             )
 
             # AIMD: 레이트리밋 비율이 목표보다 낮으면 동시성 증가, 높으면 감소
@@ -254,7 +256,6 @@ async def collect_players(
                 new_conc = max(int(conc * 0.6), 10)  # mult_down = 0.6
                 conc = new_conc
 
-        print()
 
     # 모든 결과 처리 (성공/실패 모두)
     # - 성공한 경우: 실제 player_count 저장
@@ -280,7 +281,7 @@ async def collect_players(
         player_zero = sum(1 for appid, pc, result, _, _, _ in results_all if result == 1 and pc == 0)
         collection_failed = sum(1 for _, _, result, _, _, _ in results_all if result != 1)
         
-        print(f"[{group}] ✅ DB 저장 완료: 총 {len(all_results)}건 모두 저장됨 (플레이어 있음 {player_exists}건, 플레이어 없음 {player_zero}건, 수집실패 {collection_failed}건)")
+        logger.info(f"[{group}] ✅ DB 저장 완료: 총 {len(all_results)}건 모두 저장됨 (플레이어 있음 {player_exists}건, 플레이어 없음 {player_zero}건, 수집실패 {collection_failed}건)")
 
     # Redis에 랭킹 캐시 업데이트 (player_count > 0인 것만)
     # Redis 실패해도 수집은 성공으로 처리
@@ -300,10 +301,10 @@ async def collect_players(
             ttl = ttl_map.get(group, 3600)
             try:
                 await update_ranking_cache(group, ranking_results, ttl=ttl)
-                print(f"[{group}] ✅ Redis 캐시 업데이트 완료: {len(ranking_results)}건 (TTL={ttl}초)")
+                logger.info(f"[{group}] ✅ Redis 캐시 업데이트 완료: {len(ranking_results)}건 (TTL={ttl}초)")
             except Exception as e:
                 # Redis 실패해도 수집은 성공으로 처리
-                print(f"[{group}] ⚠️ Redis 캐시 업데이트 실패 (수집은 성공): {e}")
+                logger.warning(f"[{group}] ⚠️ Redis 캐시 업데이트 실패 (수집은 성공): {e}")
 
     success_count = sum(1 for _, pc in all_results if pc > 0)
     return {
