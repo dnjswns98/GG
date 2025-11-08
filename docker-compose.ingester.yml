@@ -11,9 +11,6 @@ services:
     restart: unless-stopped
     networks:
       - edge-net
-    depends_on:
-      - postgres
-      - redis
 
 networks:
   edge-net:
