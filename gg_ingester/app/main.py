@@ -8,8 +8,8 @@ import logging
 from app.api.routes import router
 from app.core.config import settings
 from app.services.player_collector import collect_players
-from app.db.connection import get_pool, close_pool, check_need_full_collection
-from app.redis.connection import get_redis, close_redis, ping_redis
+from app.db.connection import get_pool, close_pool, check_need_full_collection, load_game_ids
+from app.redis.connection import get_redis, close_redis, ping_redis, update_ranking_cache
 
 # 로깅 설정
 logging.basicConfig(
@@ -59,6 +59,27 @@ async def lifespan(app: FastAPI):
             logger.info("✅ 초기 전체 수집 완료")
         except Exception as e:
             logger.error(f"❌ 초기 전체 수집 실패: {e}")
+    
+    # 첫 실행 시 all 캐시 업데이트 (전체 수집이 필요하지 않아도 실행)
+    try:
+        logger.info("🔄 첫 실행 시 Redis all 캐시 업데이트 시작...")
+        # DB에서 모든 게임의 player_count 조회
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch("""
+                SELECT game_id, player_count 
+                FROM game_players 
+                WHERE player_count > 0 
+                ORDER BY player_count DESC
+            """)
+            if rows:
+                ranking_results = [(row['game_id'], row['player_count']) for row in rows]
+                await update_ranking_cache("all", ranking_results, ttl=settings.SCHEDULE_ALL)
+                logger.info(f"✅ Redis all 캐시 업데이트 완료: {len(ranking_results)}건")
+            else:
+                logger.warning("⚠️ DB에 player_count > 0인 게임이 없습니다.")
+    except Exception as e:
+        logger.error(f"❌ Redis all 캐시 업데이트 실패: {e}")
     
     # 스케줄러 시작
     scheduler = AsyncIOScheduler()
