@@ -28,7 +28,7 @@ origins = [
 async def lifespan(app: FastAPI):
     """앱 시작/종료 시 리소스 관리"""
     # 시작 시
-    print("🚀 gg_ingester 시작 중...")
+    logger.info("🚀 gg_ingester 시작 중...")
     
     # DB/Redis 연결 초기화
     try:
@@ -121,11 +121,11 @@ async def lifespan(app: FastAPI):
     )
     
     scheduler.start()
-    print("✅ 스케줄러 시작됨")
-    print(f"  - 상위 100: {settings.SCHEDULE_TOP100}초마다")
-    print(f"  - 상위 500: {settings.SCHEDULE_TOP500}초마다")
-    print(f"  - 상위 1000: {settings.SCHEDULE_TOP1000}초마다")
-    print(f"  - 전체: {settings.SCHEDULE_ALL}초마다")
+    logger.info("✅ 스케줄러 시작됨")
+    logger.info(f"  - 상위 100: {settings.SCHEDULE_TOP100}초마다")
+    logger.info(f"  - 상위 500: {settings.SCHEDULE_TOP500}초마다")
+    logger.info(f"  - 상위 1000: {settings.SCHEDULE_TOP1000}초마다")
+    logger.info(f"  - 전체: {settings.SCHEDULE_ALL}초마다")
     
     yield
     
