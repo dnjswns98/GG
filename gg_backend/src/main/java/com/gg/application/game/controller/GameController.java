@@ -5,6 +5,7 @@ import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
 import com.gg.application.game.dto.response.GameMediaResponseDto;
 import com.gg.application.game.dto.response.PageResponse;
+import com.gg.application.game.dto.response.PlayerRankingResponseDto;
 import com.gg.application.game.service.GameService;
 import com.gg.config.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,6 +15,8 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/games")
@@ -48,5 +51,15 @@ public class GameController {
     public ResponseEntity<GameMediaResponseDto> getGameMedia(@PathVariable long gameId) {
         GameMediaResponseDto dto = gameService.getGameMedia(gameId);
         return ResponseEntity.ok(dto);
+    }
+
+    @GetMapping("/players/rankings")
+    @Operation(summary = "플레이어 수 랭킹", description = "Redis에서 플레이어 수 랭킹 조회")
+    public ResponseEntity<List<PlayerRankingResponseDto>> getPlayerRankings(
+            @Parameter(description = "랭킹 그룹 (top100|top500|top1000|all)") @RequestParam(defaultValue = "top100") String group,
+            @Parameter(description = "조회할 개수") @RequestParam(defaultValue = "100") int limit
+    ) {
+        List<PlayerRankingResponseDto> rankings = gameService.getPlayerRankings(group, limit);
+        return ResponseEntity.ok(rankings);
     }
 }
