@@ -1,6 +1,6 @@
 package com.gg.application.game.repository;
 
-import com.gg.application.akinator.dto.GameAttributes;
+import com.gg.application.akinator.dto.GameCriteria;
 import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
@@ -16,7 +16,6 @@ import com.querydsl.core.types.dsl.ComparableExpressionBase;
 import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.JPAExpressions;
-import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -499,7 +498,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
 
     @Override
-    public List<GameAttributes> findGamesWithAttributes(List<Long> gameIds) {
+    public List<GameCriteria> findGamesWithAttributes(List<Long> gameIds) {
         // 1. Game 필드만 선택해서 조회
         List<Tuple> gameResults = queryFactory
                 .select(
@@ -553,12 +552,12 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         }
 
         // 4. Game 필드와 속성을 조립
-        List<GameAttributes> result = new ArrayList<>();
+        List<GameCriteria> result = new ArrayList<>();
         for (Tuple tuple : gameResults) {
             Long gameId = tuple.get(game.id);
             if (gameId == null) continue;
 
-            GameAttributes gameAttributes = GameAttributes.builder()
+            GameCriteria gameCriteria = GameCriteria.builder()
                     .id(gameId)
                     .gameName(tuple.get(game.gameName))
                     .gameInitialPrice(tuple.get(game.gameInitialPrice))
@@ -572,7 +571,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                     .genres(genreMap.getOrDefault(gameId, List.of()))
                     .tags(tagMap.getOrDefault(gameId, List.of()))
                     .build();
-            result.add(gameAttributes);
+            result.add(gameCriteria);
         }
         return result;
     }

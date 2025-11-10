@@ -10,7 +10,7 @@ import java.util.List;
 @Setter
 @AllArgsConstructor
 @EqualsAndHashCode
-public class GameAttributes {
+public class GameCriteria {
     // Game 필드
     private Long id;
     private String gameName;
