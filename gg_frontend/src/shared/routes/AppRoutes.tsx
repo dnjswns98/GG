@@ -13,6 +13,8 @@ const AllGamesPage = lazy(() => import('@/features/game/pages/AllGamesPage'));
 const ProfilePage = lazy(() => import('@/features/profile/pages/ProfilePage'));
 const ProfileWishlistPage = lazy(() => import('@/features/profile/pages/ProfileWishlistPage'));
 const ProfileLibraryPage = lazy(() => import('@/features/profile/pages/ProfileLibraryPage'));
+const ProfileMyReviewsPage = lazy(() => import('@/features/profile/pages/ProfileMyReviewsPage'));
+const ProfileLikedReviewsPage = lazy(() => import('@/features/profile/pages/ProfileLikedReviewsPage'));
 const SettingsPage = lazy(() => import('@/features/profile/pages/SettingsPage'));
 
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
@@ -34,6 +36,8 @@ export const AppRoutes = () => (
         <Route path="/profile/:username" element={<ProfilePage />} />
         <Route path="/profile/:username/wishlist" element={<ProfileWishlistPage />} />
         <Route path="/profile/:username/library" element={<ProfileLibraryPage />} />
+        <Route path="/profile/:username/reviews" element={<ProfileMyReviewsPage />} />
+        <Route path="/profile/:username/liked-reviews" element={<ProfileLikedReviewsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/recommend" element={<RecommendPage />} />
         <Route path="/akinator" element={<AkinatorPage />} />

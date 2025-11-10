@@ -504,7 +504,10 @@ const Profile = () => {
               true,
             )}
           </Section>
-          <Section title="내가 쓴 리뷰">
+          <Section
+            title="내가 쓴 리뷰"
+            seeMoreLink={myReviews.length > 5 ? `/profile/${profileUsername}/reviews` : undefined}
+          >
             {loading ? (
               <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
             ) : myReviews.length === 0 ? (
@@ -517,7 +520,10 @@ const Profile = () => {
               </div>
             )}
           </Section>
-          <Section title="도움돼요 누른 리뷰">
+          <Section
+            title="도움돼요 누른 리뷰"
+            seeMoreLink={myLikedReviews.length > 5 ? `/profile/${profileUsername}/liked-reviews` : undefined}
+          >
             {loading ? (
               <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
             ) : myLikedReviews.length === 0 ? (
