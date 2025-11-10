@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, createContext, useContext, type ReactNode } from 'react';
 import { setAccessToken as setApiAccessToken } from '@/shared/api/client';
 import type { User } from '@/features/profile/types';
+import { userApi } from '@/features/profile/api/userApi';
 
 interface AuthContextType {
   user: User | null;
@@ -127,6 +128,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (resolvedUser) {
         setUser(resolvedUser);
         localStorage.setItem('user', JSON.stringify(resolvedUser));
+
+        // 프로필 이미지 가져오기
+        if (cookieAccessToken) {
+          try {
+            const avatarData = await userApi.getAvatar();
+            const updatedUser = { ...resolvedUser, avatarUrl: avatarData.avatarUrl };
+            setUser(updatedUser);
+            localStorage.setItem('user', JSON.stringify(updatedUser));
+          } catch (error) {
+            console.warn('Failed to fetch avatar:', error);
+          }
+        }
       }
 
     };
@@ -147,6 +160,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (finalUser) {
         setUser(finalUser);
         localStorage.setItem('user', JSON.stringify(finalUser));
+
+        // 프로필 이미지 가져오기
+        try {
+          const avatarData = await userApi.getAvatar();
+          const updatedUser = { ...finalUser, avatarUrl: avatarData.avatarUrl };
+          setUser(updatedUser);
+          localStorage.setItem('user', JSON.stringify(updatedUser));
+        } catch (error) {
+          console.warn('Failed to fetch avatar during login:', error);
+        }
       } else {
         console.warn('Unable to determine user information during login');
       }
