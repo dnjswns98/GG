@@ -12,7 +12,6 @@ import com.gg.application.game.entity.Game;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.game.repository.MediaRepository;
 import com.gg.application.game.repository.MediaTypeUrlProjection;
-import com.gg.application.user.repository.UserRepository;
 import com.gg.common.exception.NotFoundException;
 import com.gg.config.security.CustomUserDetails;
 import com.querydsl.core.Tuple;
@@ -47,7 +46,6 @@ public class GameService {
 
     private final GameRepository gameRepository;
     private final MediaRepository mediaRepository;
-    private final UserRepository userRepository;
     private final StringRedisTemplate redisTemplate;
     private final GameCacheService gameCacheService;
     private final SortResolver sortResolver = new SortResolver();
@@ -57,10 +55,10 @@ public class GameService {
     private boolean shouldApplyTagFilter(@Nullable CustomUserDetails user) {
         if (user == null) return true; // 비로그인
 
-        // 로그인 → DB에서 tag_filter_enabled 조회
-        Boolean enabled = userRepository.findTagFilterEnabledByUserId(user.getUserId()).orElse(true);
+        // 로그인 → Redis 캐시에서 tag_filter_enabled 조회
+        Boolean enabled = gameCacheService.getTagFilterEnabled(user.getUserId());
         // DB 값이 true이면 필터 적용, null 또는 false면 미적용
-        return enabled;
+        return enabled != null ? enabled : true;
     }
 
     public GameDetailResponseDto getGameDetail(long gameId) {

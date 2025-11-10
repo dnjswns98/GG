@@ -8,6 +8,7 @@ import com.gg.application.user.dto.response.UserTagFilterResponseDto;
 import com.gg.application.user.entity.User;
 import com.gg.application.user.repository.OwnedGameRepository;
 import com.gg.application.user.repository.UserRepository;
+import com.gg.application.game.service.GameCacheService;
 import com.gg.config.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.json.simple.JSONArray;
@@ -35,6 +36,7 @@ public class UserService {
     private final ReviewRepository reviewRepository;
     private final ReviewHelpfulRepository reviewHelpfulRepository;
     private final OwnedGameRepository ownedGameRepository;
+    private final GameCacheService gameCacheService;
 
     @Value("${steam.api.key}")
     private String steamApiKey;
@@ -174,12 +176,16 @@ public class UserService {
         if (user == null) {
             return new UserTagFilterResponseDto(true);
         }
-        Boolean enabled = userRepository.findTagFilterEnabledByUserId(user.getUserId()).orElse(true);
-        return UserTagFilterResponseDto.builder().enabled(enabled).build();
+        // Redis 캐시에서 조회
+        Boolean enabled = gameCacheService.getTagFilterEnabled(user.getUserId());
+        return UserTagFilterResponseDto.builder().enabled(enabled != null ? enabled : true).build();
     }
 
     public UserTagFilterResponseDto updateUserTagFilter(CustomUserDetails user, boolean enabled) {
         userRepository.updateTagFilterEnabledByUserId(user.getUserId(), enabled);
+        // 캐시 무효화 및 업데이트
+        gameCacheService.invalidateTagFilterEnabled(user.getUserId());
+        gameCacheService.setTagFilterEnabled(user.getUserId(), enabled);
         return UserTagFilterResponseDto.builder().enabled(enabled).build();
     }
 

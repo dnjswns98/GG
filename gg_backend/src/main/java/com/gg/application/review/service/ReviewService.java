@@ -185,7 +185,9 @@ public class ReviewService {
         boolean enabled = true;
         if (userId == null) enabled = true;
         else {
-            enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+            // Redis 캐시에서 조회
+            Boolean cached = gameCacheService.getTagFilterEnabled(userId);
+            enabled = cached != null ? cached : true;
         }
 
         return reviewRepository.findMyReviewFiltered(userId, gameId, enabled)
@@ -213,7 +215,9 @@ public class ReviewService {
         boolean enabled = true;
         if (userId == null) enabled = true;
         else {
-            enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+            // Redis 캐시에서 조회
+            Boolean cached = gameCacheService.getTagFilterEnabled(userId);
+            enabled = cached != null ? cached : true;
         }
 
         // 내 리뷰 목록
