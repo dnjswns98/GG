@@ -23,6 +23,10 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/shared/components/ui/pagination';
+import { useWishlist } from '@/features/profile/hooks/useWishlist';
+import { useMyReviews } from '@/features/profile/hooks/useMyReviews';
+import { useMyLikedReviews } from '@/features/profile/hooks/useMyLikedReviews';
+import { useUserSummary } from '@/features/profile/hooks/useUserSummary';
 
 // 파이 차트 색상 배열
 const CHART_COLORS = ['#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#6366f1', '#14b8a6', '#f97316'];
@@ -164,7 +168,7 @@ const renderOuterLabel = (props: PieLabelProps, chartKey: string) => {
 const Profile = () => {
   const { username } = useParams<{ username: string }>();
   const { user: authUser } = useAuth();
-  const { isGameOwned } = useLibrary();
+  const { isGameOwned, libraryGames: contextLibraryGames } = useLibrary();
   const [wishlistGames, setWishlistGames] = useState<Game[]>([]);
   const [libraryGames, setLibraryGames] = useState<Game[]>([]);
   const [myReviews, setMyReviews] = useState<MyReviewListItem[]>([]);
@@ -201,32 +205,8 @@ const Profile = () => {
       setError(null);
 
       try {
-        const fetchLibraryWithRetry = async (retries = 6, delayMs = 1200) => {
-          for (let attempt = 0; attempt < retries; attempt += 1) {
-            const libraryData = await userApi.getLibrary();
-            if (libraryData.length > 0 || attempt === retries - 1) {
-              return libraryData;
-            }
-            await new Promise((resolve) => setTimeout(resolve, delayMs));
-          }
-          return [];
-        };
-
-        const [wishlistData, libraryData, reviewsData, likedReviewsData, summaryData] = await Promise.all([
-          userApi.getWishlist(),
-          fetchLibraryWithRetry(),
-          reviewApi.getMyReviews(0, 5),
-          reviewApi.getMyHelpfulReviews(0, 5),
-          userApi.getUserSummary(),
-        ]);
-
-        setWishlistGames(wishlistData.map(wishlistItemToGame));
-        setLibraryGames(libraryData.map(libraryItemToGame));
-        setMyReviews(reviewsData.content || []);
-        setMyReviewsTotalPages(reviewsData.totalPages || 0);
-        setMyLikedReviews(likedReviewsData.content || []);
-        setLikedReviewsTotalPages(likedReviewsData.totalPages || 0);
-        setUserSummary(summaryData);
+        // 위시리스트/리뷰/요약은 React Query 훅으로 대체하여 중복 호출 방지
+        setLibraryGames(contextLibraryGames.map(libraryItemToGame));
       } catch (err) {
         console.error(err);
         setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
@@ -235,41 +215,38 @@ const Profile = () => {
       }
     };
     fetchProfileData();
-  }, [authUser, username]);
+  }, [authUser, username, contextLibraryGames]);
 
-  // 내 리뷰 페이지네이션 전용 useEffect
+  // React Query 훅을 사용해 데이터 구독 (중복 호출 방지 + staleTime 적용)
+  const { wishlist, isLoading: wishlistLoading } = useWishlist();
+  const { data: myReviewsPageData, isLoading: myReviewsLoading } = useMyReviews(myReviewsPage, 5);
+  const { data: likedReviewsPageData, isLoading: likedReviewsLoading } = useMyLikedReviews(likedReviewsPage, 5);
+  const { data: userSummaryData, isLoading: summaryLoading } = useUserSummary();
+
+  // 훅 데이터가 갱신되면 화면 상태 반영
   useEffect(() => {
-    if (!authUser) return;
+    setWishlistGames(wishlist.map(wishlistItemToGame));
+  }, [wishlist]);
 
-    const fetchMyReviews = async () => {
-      try {
-        const reviewsData = await reviewApi.getMyReviews(myReviewsPage, 5);
-        setMyReviews(reviewsData.content || []);
-        setMyReviewsTotalPages(reviewsData.totalPages || 0);
-      } catch (err) {
-        console.error('Failed to fetch my reviews:', err);
-      }
-    };
-
-    fetchMyReviews();
-  }, [myReviewsPage, authUser]);
-
-  // 도움돼요 리뷰 페이지네이션 전용 useEffect
   useEffect(() => {
-    if (!authUser) return;
+    if (myReviewsPageData) {
+      setMyReviews(myReviewsPageData.content || []);
+      setMyReviewsTotalPages(myReviewsPageData.totalPages || 0);
+    }
+  }, [myReviewsPageData]);
 
-    const fetchLikedReviews = async () => {
-      try {
-        const likedReviewsData = await reviewApi.getMyHelpfulReviews(likedReviewsPage, 5);
-        setMyLikedReviews(likedReviewsData.content || []);
-        setLikedReviewsTotalPages(likedReviewsData.totalPages || 0);
-      } catch (err) {
-        console.error('Failed to fetch liked reviews:', err);
-      }
-    };
+  useEffect(() => {
+    if (likedReviewsPageData) {
+      setMyLikedReviews(likedReviewsPageData.content || []);
+      setLikedReviewsTotalPages(likedReviewsPageData.totalPages || 0);
+    }
+  }, [likedReviewsPageData]);
 
-    fetchLikedReviews();
-  }, [likedReviewsPage, authUser]);
+  useEffect(() => {
+    if (userSummaryData) {
+      setUserSummary(userSummaryData);
+    }
+  }, [userSummaryData]);
 
   /**
    * 리뷰 페이지 변경 핸들러
