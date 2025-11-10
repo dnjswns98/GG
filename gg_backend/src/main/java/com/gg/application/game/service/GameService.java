@@ -19,6 +19,7 @@ import com.querydsl.core.Tuple;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -135,10 +136,15 @@ public class GameService {
                 .build();
     }
 
-    public List<PlayerRankingResponseDto> getPlayerRankings(String group, int limit) {
-        String key = "player_rankings:" + group;
-        log.info("Redis 키 조회 시작: key={}, limit={}", key, limit);
+    public PageResponse<PlayerRankingResponseDto> getPlayerRankings(String group, int page, int size) {
+        int p = page < 0 ? 0 : page;
+        int s = size < 1 ? 20 : Math.min(size, 100);
         
+        String key = "player_rankings:" + group;
+        log.info("Redis 키 조회 시작: key={}, page={}, size={}", key, p, s);
+        
+        // Redis에서 전체 개수 조회
+        Long totalElements = 0L;
         Set<ZSetOperations.TypedTuple<String>> tuples;
         try {
             // Redis 연결 테스트
@@ -147,17 +153,14 @@ public class GameService {
                 log.debug("Redis 연결 성공");
             } catch (Exception e) {
                 log.error("Redis 연결 실패: {}", e.getMessage(), e);
-                return List.of();
+                return createEmptyPageResponse(p, s);
             }
             
             ZSetOperations<String, String> zSetOps = redisTemplate.opsForZSet();
 
-            // Redis에서 내림차순으로 조회 (score가 높은 순서대로)
-            tuples = zSetOps.reverseRangeWithScores(key, 0, limit - 1);
-
-            log.info("Redis 조회 결과: key={}, tuples size={}", key, tuples != null ? tuples.size() : 0);
-
-            if (tuples == null || tuples.isEmpty()) {
+            // 전체 개수 조회
+            totalElements = zSetOps.zCard(key);
+            if (totalElements == null || totalElements == 0) {
                 log.warn("Redis에서 데이터를 찾을 수 없습니다: key={}. Redis에 키가 존재하는지 확인하세요.", key);
                 // 디버깅: 모든 player_rankings 키 확인
                 try {
@@ -166,11 +169,24 @@ public class GameService {
                 } catch (Exception e) {
                     log.debug("Redis 키 목록 조회 실패: {}", e.getMessage());
                 }
-                return List.of();
+                return createEmptyPageResponse(p, s);
+            }
+
+            // 페이지네이션 범위 계산
+            long start = (long) p * s;
+            long end = start + s - 1;
+            
+            // Redis에서 페이지네이션 범위만 조회 (score가 높은 순서대로)
+            tuples = zSetOps.reverseRangeWithScores(key, start, end);
+
+            log.info("Redis 조회 결과: key={}, totalElements={}, tuples size={}", key, totalElements, tuples != null ? tuples.size() : 0);
+
+            if (tuples == null || tuples.isEmpty()) {
+                return createEmptyPageResponse(p, s);
             }
         } catch (Exception e) {
             log.error("Redis 조회 중 오류 발생: key={}, error={}", key, e.getMessage(), e);
-            return List.of();
+            return createEmptyPageResponse(p, s);
         }
 
         // 게임 ID 리스트 수집
@@ -225,7 +241,7 @@ public class GameService {
 
         // DTO 생성
         List<PlayerRankingResponseDto> rankings = new ArrayList<>();
-        int rank = 1;
+        int rank = (int) ((long) p * s) + 1; // 페이지네이션에 맞는 rank 계산
         for (Long gameId : gameIds) {
             Game game = gameMap.get(gameId);
             if (game == null) {
@@ -246,7 +262,18 @@ public class GameService {
                     .build());
         }
 
-        return rankings;
+        // Page 객체 생성
+        Pageable pageable = PageRequest.of(p, s);
+        Page<PlayerRankingResponseDto> resultPage = new PageImpl<>(rankings, pageable, totalElements);
+        
+        // PageResponse로 변환 (sort와 order는 랭킹이므로 고정)
+        return PageResponse.of(resultPage, "playerCount", "desc");
+    }
+
+    private PageResponse<PlayerRankingResponseDto> createEmptyPageResponse(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<PlayerRankingResponseDto> emptyPage = new PageImpl<>(List.of(), pageable, 0);
+        return PageResponse.of(emptyPage, "playerCount", "desc");
     }
 
     private Map<String, List<String>> groupByType(List<Tuple> rows) {

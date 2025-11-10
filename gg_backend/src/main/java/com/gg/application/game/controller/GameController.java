@@ -16,8 +16,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/games")
 @RequiredArgsConstructor
@@ -55,11 +53,12 @@ public class GameController {
 
     @GetMapping("/players/rankings")
     @Operation(summary = "플레이어 수 랭킹", description = "Redis에서 플레이어 수 랭킹 조회")
-    public ResponseEntity<List<PlayerRankingResponseDto>> getPlayerRankings(
+    public ResponseEntity<PageResponse<PlayerRankingResponseDto>> getPlayerRankings(
             @Parameter(description = "랭킹 그룹 (top100|top500|top1000|all)") @RequestParam(defaultValue = "top100") String group,
-            @Parameter(description = "조회할 개수") @RequestParam(defaultValue = "100") int limit
+            @Parameter(description = "페이지(0-base)") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") int size
     ) {
-        List<PlayerRankingResponseDto> rankings = gameService.getPlayerRankings(group, limit);
+        PageResponse<PlayerRankingResponseDto> rankings = gameService.getPlayerRankings(group, page, size);
         return ResponseEntity.ok(rankings);
     }
 }
