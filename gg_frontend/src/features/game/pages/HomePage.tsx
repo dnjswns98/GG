@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Game, GameListItem } from '@/features/game/types';
+import { Game, GameListItem, PlayerRankingGameItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
-import { getPopularGames, getRecommendedGames } from '@/features/game/api/recommendationApi';
+import { getRecommendedGames } from '@/features/game/api/recommendationApi';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
+import GameRankingList from '@/features/game/components/GameRankingList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import { Button } from '@/shared/components/ui/button';
 import { MessageSquare } from 'lucide-react';
@@ -41,6 +42,32 @@ const gameListItemToGame = (item: GameListItem): Game => ({
   is_deleted: false,
 });
 
+const playerRankingItemToGame = (item: PlayerRankingGameItem): Game => ({
+  game_id: item.gameId,
+  game_name: item.gameName,
+  header_image: item.headerImage ?? '',
+  game_initial_price: item.gameInitialPrice,
+  game_discount: item.gameDiscount,
+  game_final_price: item.gameFinalPrice,
+  rating: item.rating,
+  genres: item.genres,
+  release_date: '',
+  game_description: '',
+  positive: 0,
+  negative: 0,
+  is_window: false,
+  is_mac: false,
+  is_linux: false,
+  average_playtime_2weeks: 0,
+  average_playtime_forever: 0,
+  peak_ccu: item.playerCount,
+  like_count: 0,
+  created_at: '',
+  updated_at: '',
+  is_deleted: false,
+});
+
+
 /**
  * 홈페이지 컴포넌트입니다.
  */
@@ -54,19 +81,13 @@ const Home = () => {
     [searchParams],
   );
 
-  const popularQueryParams = {
-    page: 1,
-    size: 8,
-    ...filters,
-  };
-
   const {
     data: popularData,
     isPending: isPopularPending,
     isFetching: isPopularFetching,
   } = useQuery({
-    queryKey: ['games', 'home', 'py-popular', searchParams.toString()],
-    queryFn: () => getPopularGames(popularQueryParams),
+    queryKey: ['games', 'rankings', 'home'],
+    queryFn: () => gameApi.getPlayerRankings({ group: 'top100', limit: 8 }),
     placeholderData: keepPreviousData,
   });
 
@@ -89,7 +110,7 @@ const Home = () => {
     enabled: isLoggedIn && !!user?.user_id,
   });
 
-  const popularGames = getSafeList<GameListItem>(popularData).map(gameListItemToGame);
+  const popularGames = getSafeList<PlayerRankingGameItem>(popularData).map(playerRankingItemToGame);
   const newGames = getSafeList<GameListItem>(newReleasesData).map(gameListItemToGame);
   const recommendedGames = getSafeList<GameListItem>(recommendedData).map(gameListItemToGame);
 
@@ -159,10 +180,11 @@ const Home = () => {
           </Section>
         )}
         
-        <Section title="인기 게임" seeMoreLink={`/search?sort=averagePlaytime2weeks`}>
-          {renderGameGrid(popularGames, loadingPopular)}
+        <Section title="최다 플레이 게임" seeMoreLink={`/game/rankings`}>
+          {/* 기존 renderGameGrid 대신 GameRankingList 사용 */}
+          <GameRankingList games={popularGames} isLoading={loadingPopular} />
         </Section>
-        
+
         <Section title="신규 출시" seeMoreLink={`/search?sort=releaseDate`}>
           {renderGameGrid(newGames, loadingNew)}
         </Section>

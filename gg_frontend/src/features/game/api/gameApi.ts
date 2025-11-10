@@ -1,5 +1,5 @@
 import { api } from '@/shared/api/client'
-import { GameDetailResponse, GetGamesParams, GameListResponse, GameMediaResponse } from '@/features/game/types'
+import { GameDetailResponse, GetGamesParams, GameListResponse, GameMediaResponse, GetPlayerRankingsParams, PlayerRankingApiResponse } from '@/features/game/types'
 
 export const gameApi = {
   /*
@@ -17,6 +17,15 @@ export const gameApi = {
    */
   getGames: async (params?: GetGamesParams): Promise<GameListResponse> => {
     const response = await api.get<GameListResponse>('/api/games', { params })
+    return response.data
+  },
+
+  /**
+   * @param params - 랭킹 그룹, 조회할 개수
+   * @returns 플레이어 수 랭킹
+   */
+  getPlayerRankings: async (params?: GetPlayerRankingsParams): Promise<PlayerRankingApiResponse> => {
+    const response = await api.get<PlayerRankingApiResponse>('/api/games/players/rankings', { params })
     return response.data
   },
 
