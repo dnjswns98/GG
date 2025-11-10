@@ -29,13 +29,7 @@ public class GameFilterPredicates {
                 .having(gameAttribute.attribute.id.countDistinct().eq(2L)) // ★ Long 비교
                 .exists();
 
-        BooleanExpression nameContainsBadWords =
-                game.gameName.containsIgnoreCase("sex")
-                        .or(game.gameName.containsIgnoreCase("hentai"))
-                        .or(game.gameName.containsIgnoreCase("ero"))
-                        .or(game.gameName.containsIgnoreCase("girl"));
-
-        return excludeTwoTags.or(nameContainsBadWords).not();
+        return excludeTwoTags.or(badNamePredicate(game)).not();
     }
 
     /** 외부 FROM이 Review 등이고, 게임 id 경로만 있을 때 사용 */
@@ -53,21 +47,23 @@ public class GameFilterPredicates {
                 .having(gameAttribute.attribute.id.countDistinct().eq(2L))
                 .exists();
 
-        BooleanExpression nameMatches = JPAExpressions
+        BooleanExpression badNameExists = JPAExpressions
                 .selectOne()
                 .from(game)
-                .where(
-                        game.id.eq(outerGameId)
-                                .and(
-                                        game.gameName.containsIgnoreCase("sex")
-                                                .or(game.gameName.containsIgnoreCase("hentai"))
-                                                .or(game.gameName.containsIgnoreCase("ero"))
-                                                .or(game.gameName.containsIgnoreCase("girl"))
-                                                .or(game.gameName.containsIgnoreCase("pretty"))
-                                )
-                )
+                .where(game.id.eq(outerGameId).and(badNamePredicate(game)))
                 .exists();
 
-        return excludeTwoTags.or(nameMatches).not();
+        return excludeTwoTags.or(badNameExists).not();
+    }
+
+    /** 🔹 금칙어 조건 생성 공용 메서드 */
+    private BooleanExpression badNamePredicate(QGame g) {
+        return g.gameName.containsIgnoreCase("sex")
+                .or(g.gameName.containsIgnoreCase("hentai"))
+                .or(g.gameName.containsIgnoreCase("ero"))
+                .or(g.gameName.containsIgnoreCase("girl"))
+                .or(g.gameName.containsIgnoreCase("pretty"))
+                .or(g.gameName.containsIgnoreCase("dominatrixes"))
+                .or(g.gameName.containsIgnoreCase("live2d"));
     }
 }
