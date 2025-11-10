@@ -52,10 +52,11 @@ public class User {
     private String avatarUrl;
 
     @Builder
-    public User(Long steamId, String userName, String avatarUrl) {
+    public User(Long steamId, String userName, String avatarUrl, Boolean tag) {
         this.steamId = steamId;
         this.userName = userName;
         this.avatarUrl = avatarUrl;
+        this.tagFilterEnabled = tag;
     }
 
     /**
@@ -86,6 +87,10 @@ public class User {
      */
     public void updateUserName(String newName) {
         this.userName = newName;
+    }
+
+    public void updateAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
     }
 
     public void updateRefreshToken(String refreshToken) {
