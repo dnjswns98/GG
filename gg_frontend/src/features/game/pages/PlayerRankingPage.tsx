@@ -1,6 +1,4 @@
-// src/pages/PlayerRankingPage.tsx (또는 해당 파일 경로)
-
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Game, PlayerRankingGameItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
@@ -12,14 +10,13 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 type RankingGroup = 'top100' | 'top500' | 'top1000' | 'all';
 
-const rankingGroups: { id: RankingGroup; label: string; limit?: number }[] = [
-  { id: 'top100', label: 'Top 100', limit: 100 },
-  { id: 'top500', label: 'Top 500', limit: 500 },
-  { id: 'top1000', label: 'Top 1000', limit: 1000 },
+const rankingGroups: { id: RankingGroup; label: string }[] = [
+  { id: 'top100', label: 'Top 100' },
+  { id: 'top500', label: 'Top 500' },
+  { id: 'top1000', label: 'Top 1000' },
   { id: 'all', label: '전체' },
 ];
 
-// PlayerRankingGameItem을 Game 타입으로 변환하는 함수 (peak_ccu에 playerCount 매핑)
 const playerRankingItemToGame = (item: PlayerRankingGameItem): Game => ({
   game_id: item.gameId,
   game_name: item.gameName,
@@ -38,7 +35,7 @@ const playerRankingItemToGame = (item: PlayerRankingGameItem): Game => ({
   is_linux: false,
   average_playtime_2weeks: 0,
   average_playtime_forever: 0,
-  peak_ccu: item.playerCount, // 중요: playerCount를 peak_ccu로 사용
+  peak_ccu: item.playerCount,
   like_count: 0,
   created_at: '',
   updated_at: '',
@@ -54,34 +51,25 @@ const PlayerRankingPage = () => {
     setPage(0);
   }, [selectedGroup]);
 
+  const pageSize = 100;
+
   const { data, isPending, isFetching } = useQuery({
-    queryKey: ['games', 'rankings', selectedGroup],
+    queryKey: ['games', 'rankings', selectedGroup, page],
     queryFn: () => {
-      const groupInfo = rankingGroups.find(g => g.id === selectedGroup);
       return gameApi.getPlayerRankings({
         group: selectedGroup,
-        limit: groupInfo?.limit,
+        page: page,
+        size: pageSize,
       });
     },
   });
 
-  const allGames = getSafeList<PlayerRankingGameItem>(data).map(playerRankingItemToGame);
+  const games = getSafeList<PlayerRankingGameItem>(data?.content).map(playerRankingItemToGame);
   const isInitialLoading = !data && isPending;
 
-  const pageSize = 100;
-  const paginatableGroups: RankingGroup[] = ['top500', 'top1000', 'all'];
-  const needsPagination = paginatableGroups.includes(selectedGroup);
-
-  const paginatedGames = useMemo(() => {
-    if (needsPagination) {
-      const start = page * pageSize;
-      const end = start + pageSize;
-      return allGames.slice(start, end);
-    }
-    return allGames;
-  }, [allGames, page, selectedGroup, needsPagination]);
-
-  const totalPages = needsPagination ? Math.ceil(allGames.length / pageSize) : 1;
+  const totalPages = data?.totalPages ?? 0;
+  const hasNext = data?.hasNext ?? false;
+  const hasPrevious = data?.hasPrevious ?? false;
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -112,21 +100,21 @@ const PlayerRankingPage = () => {
         </div>
       )}
 
-      {paginatedGames.length > 0 || isInitialLoading ? (
-        <GameRankingList games={paginatedGames} isLoading={isInitialLoading} />
+      {games.length > 0 || isInitialLoading ? (
+        <GameRankingList games={games} isLoading={isInitialLoading} />
       ) : (
         <div className="mt-8">
           <EmptyState message={'랭킹 정보를 불러올 수 없습니다.'} />
         </div>
       )}
 
-      {needsPagination && totalPages > 1 && (
+      {totalPages > 1 && (
         <div className="flex justify-center items-center gap-2 mt-6">
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setPage(p => Math.max(0, p - 1))}
-            disabled={page === 0}
+            onClick={() => setPage(p => p - 1)}
+            disabled={!hasPrevious}
           >
             <ChevronLeft className="w-4 h-4 mr-1" />
             이전
@@ -137,8 +125,8 @@ const PlayerRankingPage = () => {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
-            disabled={page >= totalPages - 1}
+            onClick={() => setPage(p => p + 1)}
+            disabled={!hasNext}
           >
             다음
             <ChevronRight className="w-4 h-4 ml-1" />
