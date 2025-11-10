@@ -29,6 +29,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static java.lang.Math.abs;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -290,12 +292,39 @@ public class AkinatorService {
         // 8. 태그 매칭 보너스 점수
         float tagBonusScore = calculateTagBonusScore(gameTags, selectedTags);
 
+        // 9. 가격 점수
+        float priceScore = calculatePriceScore(gameCriteria, userPreferences);
         totalScore = platformScore + multiplayerScore + recentReleaseScore +
                 difficultyScore + playtimeScore + goalScore +
                 genreBonusScore + tagBonusScore;
 
         return totalScore;
     }
+
+    /**
+     * 유저가 선호하는 게임가격 계산
+     * */
+    private float calculatePriceScore(GameCriteria gameCriteria, UserPreferences userPreferences) {
+        if (gameCriteria.getGameInitialPrice() == null || userPreferences.getGamePrice() == null || userPreferences.getGamePrice() == 0) {
+            return 0.0f;
+        }
+
+        float priceGap = Math.abs(gameCriteria.getGameInitialPrice() - userPreferences.getGamePrice());
+        float priceRatio = priceGap / userPreferences.getGamePrice();
+        float score;
+
+        if (priceRatio <= 0.1) {
+            score = 1.0f;
+        }else if (priceRatio <= 0.3) {
+            score = 0.8f;
+        } else if (priceRatio <= 0.7) {
+            score = 0.2f;
+        } else {
+            score = 0.0f;
+        }
+        return score;
+    }
+
 
     /**
      * 플랫폼 매칭 점수 계산
@@ -377,11 +406,15 @@ public class AkinatorService {
 
         // 태그에서 난이도 관련 키워드 확인
         for (String tag : gameTags) {
-//            log.debug("tag : {}", tag);
-            if (tag.equalsIgnoreCase("Casual")) isEasy = true;
-            if (tag.equalsIgnoreCase("Difficult") || tag.equalsIgnoreCase("Unforgiving") || tag.equalsIgnoreCase("Perma Death"))
+            if (tag.equalsIgnoreCase("Casual")) {
+                isEasy = true;
+            } else if (tag.equalsIgnoreCase("Difficult") ||
+                    tag.equalsIgnoreCase("Unforgiving") ||
+                    tag.equalsIgnoreCase("Perma Death")) {
                 isHard = true;
-            else isMedium = true;
+            } else {
+                isMedium = true;
+            }
         }
 
         if (isEasy && prefs.getDifficultyEasy() != null && prefs.getDifficultyEasy() > 0) {
@@ -399,6 +432,10 @@ public class AkinatorService {
 
     /**
      * 플레이타임 점수 계산
+     * 플레이타임 기준 정의
+     * Short: 10시간 이하
+     * Medium: 10-50시간
+     * Long: 50시간 이상
      */
     private float calculatePlaytimeScore(GameCriteria gameCriteria, UserPreferences prefs) {
         if (gameCriteria.getAveragePlaytimeForever() == null) {
@@ -407,10 +444,6 @@ public class AkinatorService {
 
         int playtime = gameCriteria.getAveragePlaytimeForever();
 
-        // 플레이타임 기준 정의
-        // Short: 10시간 이하
-        // Medium: 10-50시간
-        // Long: 50시간 이상
         boolean isShort = playtime <= 10;
         boolean isMedium = playtime > 10 && playtime <= 50;
         boolean isLong = playtime > 50;

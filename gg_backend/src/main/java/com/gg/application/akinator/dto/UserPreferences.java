@@ -47,4 +47,7 @@ public class UserPreferences {
     Float goalStory;
     Float goalCompetition;
     Float goalBuilding;
+
+    // 게임 가격
+    Float gamePrice;
 }
