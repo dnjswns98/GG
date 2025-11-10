@@ -181,7 +181,7 @@ public class AkinatorService {
                     new ArrayList<>(selectedTags)
             );
             long step1End = System.currentTimeMillis();
-            log.debug("1. 후보 게임 ID 조회 완료: {}개 ({}초 소요)", 
+            log.debug("1. 후보 게임 ID 조회 완료: {}개 ({}초 소요)",
                     candidateGameIds.size(), (step1End - step1Start) / 1000.0);
 
             if (candidateGameIds.isEmpty()) {
@@ -192,7 +192,7 @@ public class AkinatorService {
             long step2Start = System.currentTimeMillis();
             List<GameCriteria> gameCriteriaList = gameRepository.findGamesWithAttributes(candidateGameIds);
             long step2End = System.currentTimeMillis();
-            log.debug("2. GameAttributes 조회 완료: {}개 ({}초 소요)", 
+            log.debug("2. GameAttributes 조회 완료: {}개 ({}초 소요)",
                     gameCriteriaList.size(), (step2End - step2Start) / 1000.0);
 
             // 3) 점수 계산 및 상위 10개 선별
@@ -200,18 +200,13 @@ public class AkinatorService {
             log.debug("3. 점수 계산 시작");
             Map<Long, Float> gameScoreMap = new HashMap<>();
             Map<Long, GameCriteria> gameAttributesMap = new HashMap<>();
-            
+
             for (GameCriteria gameAttr : gameCriteriaList) {
                 if (gameAttr.getId() == null) continue;
-                
-                List<String> gameGenres = gameAttr.getGenres();
-                List<String> gameTags = gameAttr.getTags();
 
                 float score = calculateGameScore(
                         gameAttr,
                         userPreferences,
-                        gameGenres,
-                        gameTags,
                         selectedGenres,
                         selectedTags
                 );
@@ -221,14 +216,13 @@ public class AkinatorService {
             long step3End = System.currentTimeMillis();
             log.debug("4. 점수 계산 완료 ({}초 소요)", (step3End - step3Start) / 1000.0);
 
-            List<Long> rankedGameIds = gameScoreMap.entrySet().stream()
-                    .sorted(Map.Entry.<Long, Float>comparingByValue().reversed())
-                    .map(Map.Entry::getKey)
-                    .limit(10)
-                    .toList();
+            Optional<Map.Entry<Long, Float>> rankedGame = gameScoreMap.entrySet()
+                    .stream()
+                    .max(Map.Entry.comparingByValue());
 
-            if (!rankedGameIds.isEmpty()) {
-                GameCriteria topGame = gameAttributesMap.get(rankedGameIds.getFirst());
+            if (rankedGame.isPresent()) {
+                Long bestGameId = rankedGame.get().getKey();
+                GameCriteria topGame = gameAttributesMap.get(bestGameId);
                 return akinatorResultDto
                         .gameId(topGame.getId())
                         .gameName(topGame.getGameName())
@@ -239,9 +233,9 @@ public class AkinatorService {
             return akinatorResultDto.build();
         } finally {
             long endTime = System.currentTimeMillis();
-            log.debug("timeDiff  : {} 초", (endTime - start)/1000.0);
+            log.debug("timeDiff  : {} 초", (endTime - start) / 1000.0);
             // 캐시 정리
-            if(getCache(userId) != null){
+            if (getCache(userId) != null) {
                 cacheManager.getCache("questions").evict("akinator" + userId);
             }
             // 유저 응답정보 db 정리
@@ -252,17 +246,15 @@ public class AkinatorService {
     /**
      * 게임의 가중치 점수 계산
      *
-     * @param gameCriteria  게임 속성 정보
+     * @param gameCriteria    게임 속성 정보
      * @param userPreferences 사용자 선호도
-     * @param gameGenres      게임의 장르 리스트
-     * @param gameTags        게임의 태그 리스트
+     * @param selectedTags    게임의 태그 리스트
+     * @param selectedGenres  게임의 장르 리스트
      * @return 총 가중치 점수
      */
     private float calculateGameScore(
             GameCriteria gameCriteria,
             UserPreferences userPreferences,
-            List<String> gameGenres,
-            List<String> gameTags,
             Set<String> selectedGenres,
             Set<String> selectedTags
     ) {
@@ -278,32 +270,33 @@ public class AkinatorService {
         float recentReleaseScore = calculateRecentReleaseScore(gameCriteria, userPreferences);
 
         // 4. 난이도 점수
-        float difficultyScore = calculateDifficultyScore(gameTags, userPreferences);
+        float difficultyScore = calculateDifficultyScore(gameCriteria.getTags(), userPreferences);
 
         // 5. 플레이타임 점수
         float playtimeScore = calculatePlaytimeScore(gameCriteria, userPreferences);
 
         // 6. 목표(goal) 점수 (태그 기반으로 판단)
-        float goalScore = calculateGoalScore(gameTags, userPreferences);
+        float goalScore = calculateGoalScore(gameCriteria.getTags(), userPreferences);
 
         // 7. 장르 매칭 보너스 점수
-        float genreBonusScore = calculateGenreBonusScore(gameGenres, selectedGenres);
+        float genreBonusScore = calculateGenreBonusScore(gameCriteria.getGenres(), selectedGenres);
 
         // 8. 태그 매칭 보너스 점수
-        float tagBonusScore = calculateTagBonusScore(gameTags, selectedTags);
+        float tagBonusScore = calculateTagBonusScore(gameCriteria.getTags(), selectedTags);
 
         // 9. 가격 점수
         float priceScore = calculatePriceScore(gameCriteria, userPreferences);
         totalScore = platformScore + multiplayerScore + recentReleaseScore +
                 difficultyScore + playtimeScore + goalScore +
-                genreBonusScore + tagBonusScore;
+                genreBonusScore + tagBonusScore + priceScore;
 
         return totalScore;
     }
 
     /**
      * 유저가 선호하는 게임가격 계산
-     * */
+     *
+     */
     private float calculatePriceScore(GameCriteria gameCriteria, UserPreferences userPreferences) {
         if (gameCriteria.getGameInitialPrice() == null || userPreferences.getGamePrice() == null || userPreferences.getGamePrice() == 0) {
             return 0.0f;
@@ -315,7 +308,7 @@ public class AkinatorService {
 
         if (priceRatio <= 0.1) {
             score = 1.0f;
-        }else if (priceRatio <= 0.3) {
+        } else if (priceRatio <= 0.3) {
             score = 0.8f;
         } else if (priceRatio <= 0.7) {
             score = 0.2f;
@@ -472,7 +465,7 @@ public class AkinatorService {
         boolean hasCompetition = false;
         boolean hasBuilding = false;
         // 스토리 관련 태그
-        for(String tag : gameTags) {
+        for (String tag : gameTags) {
             String lowerTag = tag.toLowerCase();
 
             if (!hasStory && (lowerTag.contains("story") || lowerTag.contains("narrative") || lowerTag.contains("campaign"))) {
