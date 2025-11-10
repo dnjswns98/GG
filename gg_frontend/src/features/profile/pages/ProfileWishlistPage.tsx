@@ -6,7 +6,6 @@ import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
-import { userApi } from '@/features/profile/api/userApi';
 import { wishlistItemToGame } from '@/features/profile/lib/userGameMappers';
 import { useWishlist } from '@/features/profile/hooks/useWishlist';
 

@@ -62,7 +62,7 @@ const GameRankingList = ({ games, isLoading }: GameRankingListProps) => {
         {games.map((game, index) => (
           <div
             key={game.game_id}
-            onClick={() => navigate(`/games/${game.game_id}`)}
+            onClick={() => navigate(`/game/${game.game_id}`)}
             className="grid grid-cols-[auto_1fr_auto_auto] gap-x-2 sm:gap-x-4 items-center px-2 sm:px-4 py-2 hover:bg-accent/50 rounded-lg cursor-pointer transition-colors group"
           >
             <div className="w-8 text-center font-bold text-lg text-muted-foreground group-hover:text-foreground">
