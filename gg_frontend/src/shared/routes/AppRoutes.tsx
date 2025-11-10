@@ -9,6 +9,7 @@ const GameDetailPage = lazy(() => import('@/features/game/pages/GameDetailPage')
 const RecommendPage = lazy(() => import('@/features/game/pages/RecommendPage'));
 const AkinatorPage = lazy(() => import('@/features/game/pages/AkinatorPage'));
 const AllGamesPage = lazy(() => import('@/features/game/pages/AllGamesPage'));
+const PlayerRankingPage = lazy(() => import('@/features/game/pages/PlayerRankingPage'));
 
 const ProfilePage = lazy(() => import('@/features/profile/pages/ProfilePage'));
 const ProfileWishlistPage = lazy(() => import('@/features/profile/pages/ProfileWishlistPage'));
@@ -38,6 +39,7 @@ export const AppRoutes = () => (
         <Route path="/recommend" element={<RecommendPage />} />
         <Route path="/akinator" element={<AkinatorPage />} />
         <Route path="/all-games" element={<AllGamesPage />} />
+        <Route path="/game/rankings" element={<PlayerRankingPage />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
