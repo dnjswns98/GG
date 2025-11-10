@@ -8,6 +8,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,12 +134,18 @@ public class GameCacheService {
                     dbRatings.put(gameId, rating);
                 }
                 
-                // 결과에 추가 및 Redis에 일괄 저장
+                // 결과에 추가
                 for (Long gameId : dbBatch) {
                     Float rating = dbRatings.getOrDefault(gameId, 0.0f);
                     result.put(gameId, rating);
-                    setRating(gameId, rating);
                 }
+                
+                // 배치 단위로 Redis에 일괄 저장
+                Map<Long, Float> batchToCache = new HashMap<>();
+                for (Long gameId : dbBatch) {
+                    batchToCache.put(gameId, dbRatings.getOrDefault(gameId, 0.0f));
+                }
+                setRatingsBatch(batchToCache);
             }
         }
 
@@ -219,6 +226,7 @@ public class GameCacheService {
 
     /**
      * 여러 게임의 평점을 Redis에 일괄 저장합니다.
+     * Redis Pipeline을 사용하여 네트워크 왕복을 최소화합니다.
      *
      * @param ratings 게임 ID를 키로 하는 평점 맵
      */
@@ -226,81 +234,35 @@ public class GameCacheService {
         if (ratings == null || ratings.isEmpty()) return;
 
         try {
-            // 배치 단위로 일괄 저장 (각각 setRating 호출)
-            // Redis의 Pipeline 효과는 내부적으로 처리됨
+            // Redis Pipeline을 사용하여 일괄 저장
+            // StringRedisTemplate의 executePipelined는 내부적으로 Pipeline을 사용하여 네트워크 왕복을 최소화
+            redisTemplate.executePipelined((org.springframework.data.redis.core.RedisCallback<Object>) connection -> {
+                for (Map.Entry<Long, Float> entry : ratings.entrySet()) {
+                    String key = CACHE_KEY_PREFIX + entry.getKey();
+                    String value = entry.getValue() != null ? String.valueOf(entry.getValue()) : "0.0";
+                    
+                    // StringRedisTemplate을 사용하므로 문자열로 저장
+                    byte[] keyBytes = key.getBytes(StandardCharsets.UTF_8);
+                    byte[] valueBytes = value.getBytes(StandardCharsets.UTF_8);
+                    
+                    // setEx를 사용하여 TTL과 함께 저장
+                    // deprecated이지만 Pipeline 내에서는 이 방법이 가장 효율적
+                    @SuppressWarnings("deprecation")
+                    org.springframework.data.redis.connection.RedisConnection redisConn = 
+                            (org.springframework.data.redis.connection.RedisConnection) connection;
+                    redisConn.setEx(keyBytes, CACHE_TTL_HOURS * 3600, valueBytes);
+                }
+                return null;
+            });
+        } catch (Exception e) {
+            log.error("평점 일괄 캐시 저장 실패: count={}", ratings.size(), e);
+            // Pipeline 실패 시 개별 저장으로 폴백
             for (Map.Entry<Long, Float> entry : ratings.entrySet()) {
                 setRating(entry.getKey(), entry.getValue());
             }
-        } catch (Exception e) {
-            log.error("평점 일괄 캐시 저장 실패: count={}", ratings.size(), e);
         }
     }
 
-    /**
-     * 모든 게임의 평점을 일괄 캐싱합니다.
-     * 애플리케이션 시작 시 호출됩니다.
-     */
-    @Transactional(readOnly = true)
-    public void cacheAllRatings() {
-        log.info("전체 게임 평점 캐싱 시작...");
-
-        try {
-            // 모든 게임 ID 조회
-            List<Long> allGameIds = gameRepository.findAll().stream()
-                    .map(game -> game.getId())
-                    .toList();
-
-            if (allGameIds.isEmpty()) {
-                log.warn("캐싱할 게임이 없습니다.");
-                return;
-            }
-
-            log.info("캐싱 대상 게임 수: {}", allGameIds.size());
-
-            // 배치 단위로 처리 (메모리 효율성)
-            int batchSize = 1000;
-            int totalBatches = (allGameIds.size() + batchSize - 1) / batchSize;
-            int cachedCount = 0;
-
-            for (int i = 0; i < allGameIds.size(); i += batchSize) {
-                int end = Math.min(i + batchSize, allGameIds.size());
-                List<Long> batch = allGameIds.subList(i, end);
-                int batchNumber = (i / batchSize) + 1;
-
-                // DB에서 배치 단위로 일괄 조회
-                List<Object[]> ratings = gameRepository.findAvgRatingsByGameIds(batch);
-                Map<Long, Float> batchRatings = new HashMap<>();
-                
-                // 조회 결과를 맵으로 변환
-                for (Object[] row : ratings) {
-                    Long gameId = ((Number) row[0]).longValue();
-                    Float rating = row[1] != null ? ((Number) row[1]).floatValue() : 0.0f;
-                    batchRatings.put(gameId, rating);
-                }
-                
-                // 배치에 포함된 모든 게임 ID에 대해 rating 설정 (없으면 0.0)
-                for (Long gameId : batch) {
-                    if (!batchRatings.containsKey(gameId)) {
-                        batchRatings.put(gameId, 0.0f);
-                    }
-                }
-                
-                // Redis에 일괄 저장 (Pipeline 사용)
-                setRatingsBatch(batchRatings);
-                cachedCount += batchRatings.size();
-
-                if (batchNumber % 10 == 0 || batchNumber == totalBatches) {
-                    log.info("평점 캐싱 진행 중: {}/{} 배치 완료 ({}건 캐싱됨)", 
-                            batchNumber, totalBatches, cachedCount);
-                }
-            }
-
-            log.info("전체 게임 평점 캐싱 완료: 총 {}건", cachedCount);
-        } catch (Exception e) {
-            log.error("전체 게임 평점 캐싱 중 오류 발생", e);
-            throw e;
-        }
-    }
 
     /**
      * 필터 조건을 기반으로 캐시 키를 생성합니다.
