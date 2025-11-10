@@ -175,14 +175,35 @@ public class GameService {
 
         // 게임 ID 리스트 수집
         List<Long> gameIds = new ArrayList<>();
-        Map<Long, Integer> gameIdToPlayerCount = new HashMap<>();
-        int rank = 1;
         for (ZSetOperations.TypedTuple<String> tuple : tuples) {
             Long gameId = Long.parseLong(tuple.getValue());
-            Double score = tuple.getScore();
-            Integer playerCount = score != null ? score.intValue() : 0;
             gameIds.add(gameId);
-            gameIdToPlayerCount.put(gameId, playerCount);
+        }
+
+        // Redis에서 개별 게임의 player_count 일괄 조회
+        Map<Long, Integer> gameIdToPlayerCount = new HashMap<>();
+        if (!gameIds.isEmpty()) {
+            List<String> playerCountKeys = gameIds.stream()
+                    .map(gameId -> "game_player_count:" + gameId)
+                    .toList();
+            List<String> cachedValues = redisTemplate.opsForValue().multiGet(playerCountKeys);
+            
+            for (int i = 0; i < gameIds.size(); i++) {
+                Long gameId = gameIds.get(i);
+                String cached = cachedValues != null && i < cachedValues.size() ? cachedValues.get(i) : null;
+                if (cached != null) {
+                    try {
+                        gameIdToPlayerCount.put(gameId, Integer.parseInt(cached));
+                    } catch (NumberFormatException e) {
+                        log.warn("캐시된 player_count 파싱 실패: gameId={}, cached={}", gameId, cached);
+                        gameIdToPlayerCount.put(gameId, 0);
+                    }
+                } else {
+                    // 캐시에 없으면 0으로 처리 (gg_ingester가 아직 캐싱하지 않았을 수 있음)
+                    log.debug("Redis에 player_count 캐시 없음: gameId={}", gameId);
+                    gameIdToPlayerCount.put(gameId, 0);
+                }
+            }
         }
 
         // DB에서 게임 정보 일괄 조회
@@ -204,7 +225,7 @@ public class GameService {
 
         // DTO 생성
         List<PlayerRankingResponseDto> rankings = new ArrayList<>();
-        rank = 1;
+        int rank = 1;
         for (Long gameId : gameIds) {
             Game game = gameMap.get(gameId);
             if (game == null) {
