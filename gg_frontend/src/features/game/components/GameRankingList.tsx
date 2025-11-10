@@ -15,20 +15,10 @@ const GameRankingList = ({ games, isLoading }: GameRankingListProps) => {
   const formatNumber = (num: number) => new Intl.NumberFormat('ko-KR').format(num);
 
   const renderPrice = (game: Game) => {
-    if (!game.game_final_price) {
+    if (game.game_initial_price === 0 || game.game_initial_price === null) {
       return <span className="text-blue-400 font-medium">무료 플레이</span>;
     }
-    return (
-      <div className="flex flex-col items-end">
-        {game.game_discount > 0 && (
-          <div className="flex items-center gap-1 text-xs">
-            <span className="bg-green-600 text-white px-1 rounded">-{game.game_discount}%</span>
-            <span className="text-muted-foreground line-through">₩ {formatNumber(game.game_initial_price)}</span>
-          </div>
-        )}
-        <span>₩ {formatNumber(game.game_final_price)}</span>
-      </div>
-    );
+    return <span>₩ {formatNumber(game.game_initial_price)}</span>;
   };
 
   if (isLoading) {
