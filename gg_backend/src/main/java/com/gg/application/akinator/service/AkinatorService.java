@@ -502,11 +502,14 @@ public class AkinatorService {
             return 0.0f;
         }
 
+        Set<String> lowerSelectedGenres = selectedGenres.stream()
+                .map(String::toLowerCase)
+                .collect(Collectors.toSet());
+
         // 선택한 장르와 게임 장르가 일치하는 개수
         long matchCount = gameGenres.stream()
                 .map(String::toLowerCase)
-                .filter(genre -> selectedGenres.stream()
-                        .anyMatch(selected -> selected.toLowerCase().equals(genre)))
+                .filter(lowerSelectedGenres::contains)
                 .count();
 
         if (matchCount == 0) return 0.0f;
@@ -523,10 +526,13 @@ public class AkinatorService {
             return 0.0f;
         }
 
+        Set<String> lowerSelectedTags = selectedTags.stream()
+                .map(String::toLowerCase)
+                .collect(Collectors.toSet());
+
         long matchCount = gameTags.stream()
                 .map(String::toLowerCase)
-                .filter(tag -> selectedTags.stream()
-                        .anyMatch(selected -> selected.toLowerCase().equals(tag)))
+                .filter(lowerSelectedTags::contains)
                 .count();
 
         if (matchCount == 0) return 0.0f;
