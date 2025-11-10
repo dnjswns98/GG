@@ -149,26 +149,17 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         if (total == null) {
             // 캐시에 없으면 계산
             if (needsRating && req.getMinRating() != null) {
-                // minRating 필터가 있는 경우: 캐시에서 rating 조회 후 필터링
-                // 먼저 모든 게임 ID 조회
-                List<Long> allGameIds = queryFactory
-                        .select(game.id)
+                // minRating 필터가 있는 경우: DB에서 rating 서브쿼리로 필터링
+                BooleanBuilder countWhere = new BooleanBuilder(where);
+                // rating 서브쿼리를 사용하여 minRating 이상인 게임만 카운트
+                NumberExpression<Float> ratingSubquery = avgRating();
+                countWhere.and(ratingSubquery.goe(req.getMinRating()));
+                
+                total = queryFactory
+                        .select(game.id.count())
                         .from(game)
-                        .where(where)
-                        .fetch();
-                
-                // 캐시에서 rating 일괄 조회
-                Map<Long, Float> ratingsMap = gameCacheService.getRatings(allGameIds);
-                
-                // minRating 이상인 게임만 필터링
-                List<Long> filteredGameIds = allGameIds.stream()
-                        .filter(gameId -> {
-                            Float rating = ratingsMap.getOrDefault(gameId, 0.0f);
-                            return rating >= req.getMinRating();
-                        })
-                        .toList();
-                
-                total = (long) filteredGameIds.size();
+                        .where(countWhere)
+                        .fetchOne();
             } else {
                 total = queryFactory
                         .select(game.id.count())
@@ -189,34 +180,48 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         }
 
         // 2) 페이지 대상 id 목록
-        // rating 정렬인 경우 캐시에서 rating을 조회하여 정렬
+        // rating 정렬/필터인 경우 DB에서 rating 서브쿼리로 처리
         List<Long> pageIds;
-        if (needsRating && isRatingSort(pageable.getSort())) {
-            // rating 정렬인 경우: 모든 게임 ID 조회 후 캐시에서 rating 조회하여 정렬
-            List<Long> allGameIds = queryFactory
-                    .select(game.id)
-                    .from(game)
-                    .where(where)
-                    .fetch();
+        if (needsRating) {
+            // rating 정렬 또는 minRating 필터가 있는 경우: DB에서 rating 서브쿼리로 처리
+            BooleanBuilder pageWhere = new BooleanBuilder(where);
             
-            // 캐시에서 rating 일괄 조회
-            Map<Long, Float> ratingsMap = gameCacheService.getRatings(allGameIds);
+            // minRating 필터가 있으면 WHERE 조건에 추가
+            if (req.getMinRating() != null) {
+                NumberExpression<Float> ratingSubquery = avgRating();
+                pageWhere.and(ratingSubquery.goe(req.getMinRating()));
+            }
             
-            // rating 기준으로 정렬
-            Sort.Order ratingOrder = pageable.getSort().getOrderFor("rating");
-            boolean isAsc = ratingOrder != null && ratingOrder.isAscending();
-            pageIds = allGameIds.stream()
-                    .sorted((id1, id2) -> {
-                        Float r1 = ratingsMap.getOrDefault(id1, 0.0f);
-                        Float r2 = ratingsMap.getOrDefault(id2, 0.0f);
-                        int compare = Float.compare(r1, r2);
-                        return isAsc ? compare : -compare;
-                    })
-                    .skip(pageable.getOffset())
-                    .limit(pageable.getPageSize())
-                    .toList();
+            // rating 정렬인 경우 서브쿼리로 정렬
+            if (isRatingSort(pageable.getSort())) {
+                NumberExpression<Float> ratingSubquery = avgRating();
+                Sort.Order ratingOrder = pageable.getSort().getOrderFor("rating");
+                boolean isAsc = ratingOrder != null && ratingOrder.isAscending();
+                
+                pageIds = queryFactory
+                        .select(game.id)
+                        .from(game)
+                        .where(pageWhere)
+                        .orderBy(new OrderSpecifier<>(
+                                isAsc ? Order.ASC : Order.DESC,
+                                ratingSubquery
+                        ))
+                        .offset(pageable.getOffset())
+                        .limit(pageable.getPageSize())
+                        .fetch();
+            } else {
+                // rating 필터만 있고 정렬은 아닌 경우: 기존 정렬 사용
+                pageIds = queryFactory
+                        .select(game.id)
+                        .from(game)
+                        .where(pageWhere)
+                        .orderBy(resolveOrder(pageable.getSort()))
+                        .offset(pageable.getOffset())
+                        .limit(pageable.getPageSize())
+                        .fetch();
+            }
         } else {
-            // rating 정렬이 아닌 경우: 기존 방식 사용
+            // rating 정렬/필터가 아닌 경우: 기존 방식 사용
             pageIds = queryFactory
                     .select(game.id)
                     .from(game)
@@ -232,19 +237,49 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         }
 
         // 3) 게임 기본 정보 조회 (rating은 캐시에서 조회)
-        List<Tuple> baseRows = queryFactory
-                .select(
-                        game.id,
-                        game.gameName,
-                        game.gameInitialPrice,
-                        game.gameDiscount,
-                        game.gameFinalPrice,
-                        game.headerImage
-                )
-                .from(game)
-                .where(game.id.in(pageIds))
-                .orderBy(resolveOrder(pageable.getSort()))
-                .fetch();
+        // rating 정렬인 경우 이미 정렬된 pageIds를 사용하므로 orderBy는 pageIds 순서 유지
+        List<Tuple> baseRows;
+        if (needsRating && isRatingSort(pageable.getSort())) {
+            // rating 정렬인 경우: pageIds 순서 유지 (이미 정렬됨)
+            baseRows = queryFactory
+                    .select(
+                            game.id,
+                            game.gameName,
+                            game.gameInitialPrice,
+                            game.gameDiscount,
+                            game.gameFinalPrice,
+                            game.headerImage
+                    )
+                    .from(game)
+                    .where(game.id.in(pageIds))
+                    .fetch();
+            
+            // pageIds 순서대로 정렬
+            Map<Long, Tuple> rowMap = baseRows.stream()
+                    .collect(Collectors.toMap(
+                            row -> row.get(game.id),
+                            row -> row
+                    ));
+            baseRows = pageIds.stream()
+                    .map(rowMap::get)
+                    .filter(Objects::nonNull)
+                    .toList();
+        } else {
+            // rating 정렬이 아닌 경우: 기존 정렬 사용
+            baseRows = queryFactory
+                    .select(
+                            game.id,
+                            game.gameName,
+                            game.gameInitialPrice,
+                            game.gameDiscount,
+                            game.gameFinalPrice,
+                            game.headerImage
+                    )
+                    .from(game)
+                    .where(game.id.in(pageIds))
+                    .orderBy(resolveOrder(pageable.getSort()))
+                    .fetch();
+        }
 
         // 4) genres 조회 - IN 절로 한 번에 조회 (최적화)
         Map<Long, List<String>> genresMap = fetchGenresByGameIds(pageIds);
