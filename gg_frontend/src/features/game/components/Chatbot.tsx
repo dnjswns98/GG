@@ -129,12 +129,28 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
         ))}
 
         {loading && (
-          <div className="flex justify-start">
-            <div className="bg-muted text-foreground rounded-lg p-3">
-              <p className="text-sm">답변을 생성하고 있습니다...</p>
-            </div>
-          </div>
-        )}
+       <div className="flex justify-start">
+         <div className="bg-muted text-foreground rounded-lg p-3">
+           <div className="flex items-center gap-2">
+             <span className="text-sm">답변을 생성하고 있습니다</span>
+             <div className="flex gap-1 items-center">
+               <span
+                 className="w-2 h-2 bg-violet-400 rounded-full animate-bounce"
+                 style={{ animationDelay: '0s' }}
+               ></span>
+               <span
+                 className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"
+                 style={{ animationDelay: '0.15s' }}
+               ></span>
+               <span
+                 className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce"
+                 style={{ animationDelay: '0.3s' }}
+               ></span>
+             </div>
+           </div>
+         </div>
+       </div>
+     )}
 
         <div ref={messagesEndRef} />
       </div>
