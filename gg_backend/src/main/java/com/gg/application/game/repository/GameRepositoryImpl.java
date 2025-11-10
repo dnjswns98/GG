@@ -110,7 +110,8 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                         game.averagePlaytime2weeks.as("averagePlaytime2weeks"),
                         game.averagePlaytimeForever.as("averagePlaytimeForever"),
                         game.peakCcu.as("peakCcu"),
-                        avgRating().as("rating"),
+                        // rating은 캐시에서 조회하므로 서브쿼리 제거
+                        Expressions.numberTemplate(Float.class, "0.0").as("rating"),
                         game.likeCount.as("likeCount"),
                         game.headerImage.as("headerImage")
                 ))
@@ -118,6 +119,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 .where(game.id.eq(gameId))
                 .fetchOne();
 
+        // rating은 GameService에서 캐시에서 조회하여 설정
         return Optional.ofNullable(dto);
     }
 

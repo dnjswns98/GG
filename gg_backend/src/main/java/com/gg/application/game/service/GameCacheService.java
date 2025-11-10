@@ -134,16 +134,12 @@ public class GameCacheService {
                     dbRatings.put(gameId, rating);
                 }
                 
-                // 결과에 추가
+                // 결과에 추가 및 배치 단위로 Redis에 일괄 저장
+                Map<Long, Float> batchToCache = new HashMap<>();
                 for (Long gameId : dbBatch) {
                     Float rating = dbRatings.getOrDefault(gameId, 0.0f);
                     result.put(gameId, rating);
-                }
-                
-                // 배치 단위로 Redis에 일괄 저장
-                Map<Long, Float> batchToCache = new HashMap<>();
-                for (Long gameId : dbBatch) {
-                    batchToCache.put(gameId, dbRatings.getOrDefault(gameId, 0.0f));
+                    batchToCache.put(gameId, rating);
                 }
                 setRatingsBatch(batchToCache);
             }
