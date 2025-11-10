@@ -1,11 +1,9 @@
 package com.gg.common.query;
 
 import com.gg.application.game.entity.QGame;
-import com.gg.application.game.entity.QGameAttribute;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.JPAExpressions;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
 
 import static com.gg.application.game.entity.QGame.game;
@@ -15,19 +13,20 @@ import static com.gg.application.game.entity.QGameAttribute.gameAttribute;
 public class GameFilterPredicates {
 
     // 128661, 128634, 128708 모두 가진 게임을 제외
+    // 최적화: 상관 서브쿼리를 IN 서브쿼리로 변경하여 성능 개선
     public BooleanExpression excludeGamesHavingAllThreeTags(Boolean applyFilter) {
         if (Boolean.FALSE.equals(applyFilter)) return null;
 
-        BooleanExpression excludeTwoTags = JPAExpressions
-                .selectOne()
-                .from(gameAttribute)
-                .where(
-                        gameAttribute.game.id.eq(game.id) // 외부 쿼리와 상관 서브쿼리
-                                .and(gameAttribute.attribute.id.in(128661, 128634, 128708))
-                )
-                .groupBy(gameAttribute.game.id) // ★ 게임 단위로 그룹핑
-                .having(gameAttribute.attribute.id.countDistinct().eq(2L)) // ★ Long 비교
-                .exists();
+        // IN 서브쿼리를 사용하여 성능 최적화
+        // 상관 서브쿼리 대신 비상관 서브쿼리로 변경하여 한 번만 실행
+        BooleanExpression excludeTwoTags = game.id.in(
+                JPAExpressions
+                        .select(gameAttribute.game.id)
+                        .from(gameAttribute)
+                        .where(gameAttribute.attribute.id.in(128661, 128634, 128708))
+                        .groupBy(gameAttribute.game.id)
+                        .having(gameAttribute.attribute.id.countDistinct().eq(2L))
+        );
 
         return excludeTwoTags.or(badNamePredicate(game)).not();
     }
