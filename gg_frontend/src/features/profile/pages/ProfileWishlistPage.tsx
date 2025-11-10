@@ -6,8 +6,8 @@ import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
-import { userApi } from '@/features/profile/api/userApi';
 import { wishlistItemToGame } from '@/features/profile/lib/userGameMappers';
+import { useWishlist } from '@/features/profile/hooks/useWishlist';
 
 /**
  * 사용자가 '위시리스트'에 담은 모든 게임을 표시하는 페이지 컴포넌트입니다.
@@ -21,9 +21,10 @@ const ProfileWishlist = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
+  const { wishlist, isLoading: wishlistLoading } = useWishlist();
 
   useEffect(() => {
-    const fetchWishlist = async () => {
+    const init = async () => {
       if (!user) {
         setIsAuthChecked(true);
         setLoading(false);
@@ -38,22 +39,16 @@ const ProfileWishlist = () => {
         return;
       }
 
-      setLoading(true);
-      setError(null);
-
-      try {
-        const wishlist = await userApi.getWishlist();
-        setGames(wishlist.map(wishlistItemToGame));
-      } catch (err) {
-        console.error(err);
-        setError('위시리스트를 불러오는 중 문제가 발생했습니다.');
-      } finally {
-        setLoading(false);
-      }
+      setLoading(false);
     };
 
-    fetchWishlist();
+    init();
   }, [user, username]);
+
+  // React Query 위시리스트 훅 데이터 반영
+  useEffect(() => {
+    setGames(wishlist.map(wishlistItemToGame));
+  }, [wishlist]);
 
   if (!isAuthChecked) {
     return (
@@ -71,7 +66,7 @@ const ProfileWishlist = () => {
     return <EmptyState message={error} />;
   }
 
-  if (loading && games.length === 0) {
+  if ((loading || wishlistLoading) && games.length === 0) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6">
         {Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} />)}

@@ -12,13 +12,13 @@ import com.gg.application.game.entity.Game;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.game.repository.MediaRepository;
 import com.gg.application.game.repository.MediaTypeUrlProjection;
-import com.gg.application.user.repository.UserRepository;
 import com.gg.common.exception.NotFoundException;
 import com.gg.config.security.CustomUserDetails;
 import com.querydsl.core.Tuple;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -46,8 +46,8 @@ public class GameService {
 
     private final GameRepository gameRepository;
     private final MediaRepository mediaRepository;
-    private final UserRepository userRepository;
     private final StringRedisTemplate redisTemplate;
+    private final GameCacheService gameCacheService;
     private final SortResolver sortResolver = new SortResolver();
 
     // 비로그인(guest) ⇒ 필터 적용(true)
@@ -55,10 +55,10 @@ public class GameService {
     private boolean shouldApplyTagFilter(@Nullable CustomUserDetails user) {
         if (user == null) return true; // 비로그인
 
-        // 로그인 → DB에서 tag_filter_enabled 조회
-        Boolean enabled = userRepository.findTagFilterEnabledByUserId(user.getUserId()).orElse(true);
+        // 로그인 → Redis 캐시에서 tag_filter_enabled 조회
+        Boolean enabled = gameCacheService.getTagFilterEnabled(user.getUserId());
         // DB 값이 true이면 필터 적용, null 또는 false면 미적용
-        return enabled;
+        return enabled != null ? enabled : true;
     }
 
     public GameDetailResponseDto getGameDetail(long gameId) {
@@ -83,6 +83,9 @@ public class GameService {
         if (screenshots.isEmpty()) screenshots = null;
         if (movies.isEmpty()) movies = null;
 
+        // rating은 캐시에서 조회
+        Float rating = gameCacheService.getRating(gameId);
+        
         // DTO 새로 생성 (모든 필드 + attributes 채워서)
         return new GameDetailResponseDto(
                 dto.getGameId(), dto.getGameName(), dto.getReleaseDate(),
@@ -90,7 +93,7 @@ public class GameService {
                 dto.getGameDescription(), dto.getPositive(), dto.getNegative(),
                 dto.getIsWindow(), dto.getIsMac(), dto.getIsLinux(),
                 dto.getAveragePlaytime2weeks(), dto.getAveragePlaytimeForever(),
-                dto.getPeakCcu(), dto.getRating(), dto.getLikeCount(),
+                dto.getPeakCcu(), rating, dto.getLikeCount(),
                 byType.getOrDefault("developer", List.of()),
                 byType.getOrDefault("publisher", List.of()),
                 byType.getOrDefault("genre", List.of()),
@@ -131,54 +134,77 @@ public class GameService {
                 .build();
     }
 
-    public List<PlayerRankingResponseDto> getPlayerRankings(String group, int limit) {
-        String key = "player_rankings:" + group;
-        log.info("Redis 키 조회 시작: key={}, limit={}", key, limit);
+    public PageResponse<PlayerRankingResponseDto> getPlayerRankings(String group, int page, int size) {
+        int p = page < 0 ? 0 : page;
+        int s = size < 1 ? 20 : Math.min(size, 100);
         
-        Set<ZSetOperations.TypedTuple<String>> tuples;
+        String key = "player_rankings:" + group;
+        log.info("Redis 키 조회 시작: key={}, page={}, size={}", key, p, s);
+        
+        // Redis에서 전체 개수 조회
+        Long totalElements = 0L;
+        Set<String> gameIdStrings;
         try {
-            // Redis 연결 테스트
-            try {
-                redisTemplate.getConnectionFactory().getConnection().ping();
-                log.debug("Redis 연결 성공");
-            } catch (Exception e) {
-                log.error("Redis 연결 실패: {}", e.getMessage(), e);
-                return List.of();
-            }
-            
             ZSetOperations<String, String> zSetOps = redisTemplate.opsForZSet();
 
-            // Redis에서 내림차순으로 조회 (score가 높은 순서대로)
-            tuples = zSetOps.reverseRangeWithScores(key, 0, limit - 1);
-
-            log.info("Redis 조회 결과: key={}, tuples size={}", key, tuples != null ? tuples.size() : 0);
-
-            if (tuples == null || tuples.isEmpty()) {
+            // 전체 개수 조회
+            totalElements = zSetOps.zCard(key);
+            if (totalElements == null || totalElements == 0) {
                 log.warn("Redis에서 데이터를 찾을 수 없습니다: key={}. Redis에 키가 존재하는지 확인하세요.", key);
-                // 디버깅: 모든 player_rankings 키 확인
-                try {
-                    Set<String> keys = redisTemplate.keys("player_rankings:*");
-                    log.info("Redis에 존재하는 player_rankings 키들: {}", keys);
-                } catch (Exception e) {
-                    log.debug("Redis 키 목록 조회 실패: {}", e.getMessage());
-                }
-                return List.of();
+                return createEmptyPageResponse(p, s);
+            }
+
+            // 페이지네이션 범위 계산
+            long start = (long) p * s;
+            long end = start + s - 1;
+            
+            // Redis에서 페이지네이션 범위만 조회 (score는 사용하지 않음, 캐시에서 조회)
+            gameIdStrings = zSetOps.reverseRange(key, start, end);
+
+            log.info("Redis 조회 결과: key={}, totalElements={}, gameIds size={}", key, totalElements, gameIdStrings != null ? gameIdStrings.size() : 0);
+
+            if (gameIdStrings == null || gameIdStrings.isEmpty()) {
+                return createEmptyPageResponse(p, s);
             }
         } catch (Exception e) {
             log.error("Redis 조회 중 오류 발생: key={}, error={}", key, e.getMessage(), e);
-            return List.of();
+            return createEmptyPageResponse(p, s);
         }
 
         // 게임 ID 리스트 수집
         List<Long> gameIds = new ArrayList<>();
+        for (String gameIdString : gameIdStrings) {
+            try {
+                gameIds.add(Long.parseLong(gameIdString));
+            } catch (NumberFormatException e) {
+                log.warn("게임 ID 파싱 실패: gameIdString={}", gameIdString);
+            }
+        }
+
+        // Redis에서 개별 게임의 player_count 일괄 조회
         Map<Long, Integer> gameIdToPlayerCount = new HashMap<>();
-        int rank = 1;
-        for (ZSetOperations.TypedTuple<String> tuple : tuples) {
-            Long gameId = Long.parseLong(tuple.getValue());
-            Double score = tuple.getScore();
-            Integer playerCount = score != null ? score.intValue() : 0;
-            gameIds.add(gameId);
-            gameIdToPlayerCount.put(gameId, playerCount);
+        if (!gameIds.isEmpty()) {
+            List<String> playerCountKeys = gameIds.stream()
+                    .map(gameId -> "game_player_count:" + gameId)
+                    .toList();
+            List<String> cachedValues = redisTemplate.opsForValue().multiGet(playerCountKeys);
+            
+            for (int i = 0; i < gameIds.size(); i++) {
+                Long gameId = gameIds.get(i);
+                String cached = cachedValues != null && i < cachedValues.size() ? cachedValues.get(i) : null;
+                if (cached != null) {
+                    try {
+                        gameIdToPlayerCount.put(gameId, Integer.parseInt(cached));
+                    } catch (NumberFormatException e) {
+                        log.warn("캐시된 player_count 파싱 실패: gameId={}, cached={}", gameId, cached);
+                        gameIdToPlayerCount.put(gameId, 0);
+                    }
+                } else {
+                    // 캐시에 없으면 0으로 처리 (gg_ingester가 아직 캐싱하지 않았을 수 있음)
+                    log.debug("Redis에 player_count 캐시 없음: gameId={}", gameId);
+                    gameIdToPlayerCount.put(gameId, 0);
+                }
+            }
         }
 
         // DB에서 게임 정보 일괄 조회
@@ -195,18 +221,12 @@ public class GameService {
             gameIdToGenres.computeIfAbsent(pair.getGameId(), k -> new ArrayList<>()).add(pair.getName());
         }
 
-        // rating 일괄 조회 (각 게임마다)
-        Map<Long, Float> gameIdToRating = new HashMap<>();
-        for (Long gameId : gameIds) {
-            Float rating = gameRepository.findAvgRatingByGameId(gameId);
-            if (rating != null) {
-                gameIdToRating.put(gameId, rating);
-            }
-        }
+        // rating 일괄 조회 (캐시 사용)
+        Map<Long, Float> gameIdToRating = gameCacheService.getRatings(gameIds);
 
         // DTO 생성
         List<PlayerRankingResponseDto> rankings = new ArrayList<>();
-        rank = 1;
+        int rank = (int) ((long) p * s) + 1; // 페이지네이션에 맞는 rank 계산
         for (Long gameId : gameIds) {
             Game game = gameMap.get(gameId);
             if (game == null) {
@@ -227,7 +247,18 @@ public class GameService {
                     .build());
         }
 
-        return rankings;
+        // Page 객체 생성
+        Pageable pageable = PageRequest.of(p, s);
+        Page<PlayerRankingResponseDto> resultPage = new PageImpl<>(rankings, pageable, totalElements);
+        
+        // PageResponse로 변환 (sort와 order는 랭킹이므로 고정)
+        return PageResponse.of(resultPage, "playerCount", "desc");
+    }
+
+    private PageResponse<PlayerRankingResponseDto> createEmptyPageResponse(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<PlayerRankingResponseDto> emptyPage = new PageImpl<>(List.of(), pageable, 0);
+        return PageResponse.of(emptyPage, "playerCount", "desc");
     }
 
     private Map<String, List<String>> groupByType(List<Tuple> rows) {

@@ -98,6 +98,7 @@ export interface Game {
   supported_languages?: string[];
   screenshots?: string[];
   movies?: string[];
+  rank?: number;
 }
 
 export interface GameFilters {
@@ -249,4 +250,24 @@ export interface SimilarApiResponse {
   items: SimilarGameItem[];
 }
 
+export interface PlayerRankingGameItem {
+  gameId: number;
+  playerCount: number;
+  rank: number;
+  gameName: string;
+  gameInitialPrice: number;
+  gameDiscount: number;
+  gameFinalPrice: number;
+  rating: number;
+  headerImage: string;
+  genres: string[];
+}
+
+export type PlayerRankingApiResponse = PageResponse<PlayerRankingGameItem>;
+
+export interface GetPlayerRankingsParams {
+  group?: 'top100' | 'top500' | 'top1000' | 'all';
+  page?: number;
+  size?: number;
+}
 
