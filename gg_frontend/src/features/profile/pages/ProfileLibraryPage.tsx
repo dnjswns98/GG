@@ -86,7 +86,7 @@ const ProfileLibrary = () => {
                 key={game.game_id}
                 game={game}
                 isOwned={true}
-                showOwnedInsteadOfPrice={true}
+                showPlaytime
               />
             ))}
           </div>
