@@ -1,5 +1,6 @@
 package com.gg.application.game.repository;
 
+import com.gg.application.akinator.dto.GameCriteria;
 import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
@@ -17,6 +18,7 @@ public interface GameRepositoryCustom {
     Optional<GameDetailResponseDto> findGameBase(long gameId);
     List<Tuple> findAttributes(long gameId);
     List<Long> findGameIdsByGenresAndTags(List<String> genres, List<String> tags);
+    List<GameCriteria> findGamesWithAttributes(List<Long> gameIds);
     Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter);
     Set<Long> findAllowedAppIdsExcludingThreeTags(Set<Long> appIds, boolean applyFilter);
 }

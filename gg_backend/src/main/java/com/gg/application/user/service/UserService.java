@@ -2,6 +2,7 @@ package com.gg.application.user.service;
 
 import com.gg.application.review.repository.ReviewHelpfulRepository;
 import com.gg.application.review.repository.ReviewRepository;
+import com.gg.application.user.dto.response.UserAvatarResponseDto;
 import com.gg.application.user.dto.response.UserSummaryResponseDto;
 import com.gg.application.user.dto.response.UserTagFilterResponseDto;
 import com.gg.application.user.entity.User;
@@ -43,31 +44,34 @@ public class UserService {
     /**
      * 유저가 존재하면 반환 / 삭제된 계정이면 복구 / 없으면 Steam API로 이름 가져와 신규 생성 후 저장
      */
+    @Transactional
     public User findOrCreateBySteamId(Long steamId) throws IOException, ParseException {
-        // 1) 활성 유저 우선 반환
-        Optional<User> active = userRepository.findBySteamIdAndIsDeletedFalse(steamId);
-        if (active.isPresent()) {
-            return active.get();
-        }
+        String[] userDetails = getUserNameAndAvatarFromSteam(steamId);
+        String name = userDetails[0];
+        String avatarUrl = userDetails[1];
 
-        // 2) 삭제된 계정 조회
-        Optional<User> any = userRepository.findBySteamId(steamId);
-        if (any.isPresent()) {
-            User u = any.get();
-            if (u.isDeleted()) {
-                // 복구 시 닉네임 갱신(원하면 유지도 가능)
-                String name = getUserNameFromSteam(steamId);
-                u.reactivate(name);
+        Optional<User> existing = userRepository.findBySteamId(steamId);
+        if (existing.isPresent()) {
+            User user = existing.get();
+
+            if (user.isDeleted()) {
+                // 삭제된 계정이면 복구 + 정보 갱신
+                user.reactivate(name, avatarUrl);
+            } else {
+                // 활성 계정이면 닉네임과 아바타 갱신
+                user.updateUserName(name);
+                user.updateAvatarUrl(avatarUrl);
             }
-            return u;
+            return userRepository.save(user);
         }
 
-        // 3) 신규 생성
-        String name = getUserNameFromSteam(steamId);
+        // 신규 생성
         return userRepository.save(
                 User.builder()
                         .steamId(steamId)
-                        .userName(name)
+                        .userName(userDetails[0])
+                        .avatarUrl(userDetails[1])
+                        .tag(true)
                         .build()
         );
     }
@@ -76,7 +80,7 @@ public class UserService {
      * Steam API에서 유저 이름 가져오기
      */
     @Transactional(readOnly = true)
-    public String getUserNameFromSteam(Long steamId) throws IOException, ParseException {
+    public String[] getUserNameAndAvatarFromSteam(Long steamId) throws IOException, ParseException {
         String urlStr = PLAYER_SUMMARIES_BASE_URL
                 + "?key=" + steamApiKey
                 + "&steamids=" + steamId;
@@ -97,7 +101,10 @@ public class UserService {
         }
 
         JSONObject player = (JSONObject) players.get(0);
-        return String.valueOf(player.get("personaname"));
+        String userName = String.valueOf(player.get("personaname"));
+        String avatarUrl = String.valueOf(player.get("avatarfull")); // 아바타 URL
+
+        return new String[]{userName, avatarUrl};
     }
 
     private static String read(HttpURLConnection conn, boolean ok) throws IOException {
@@ -174,5 +181,11 @@ public class UserService {
     public UserTagFilterResponseDto updateUserTagFilter(CustomUserDetails user, boolean enabled) {
         userRepository.updateTagFilterEnabledByUserId(user.getUserId(), enabled);
         return UserTagFilterResponseDto.builder().enabled(enabled).build();
+    }
+
+    @Transactional(readOnly = true)
+    public UserAvatarResponseDto getAvatar(Integer userId) {
+        String avatarUrl = userRepository.findAvatarUrlByUserId(userId);
+        return new UserAvatarResponseDto(avatarUrl);
     }
 }
