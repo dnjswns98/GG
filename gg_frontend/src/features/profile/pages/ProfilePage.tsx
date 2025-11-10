@@ -172,7 +172,6 @@ const Profile = () => {
   const [userSummary, setUserSummary] = useState<UserSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isSyncingLibrary, setIsSyncingLibrary] = useState(false);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [activeChartTab, setActiveChartTab] = useState<'owned' | 'total' | 'recent'>('owned');
   const [myReviewsPage, setMyReviewsPage] = useState(0);
@@ -202,11 +201,7 @@ const Profile = () => {
       setError(null);
 
       try {
-        setIsSyncingLibrary(true);
-        await userApi.syncLibrary().catch(() => undefined);
-        setIsSyncingLibrary(false);
-
-        const fetchLibraryWithRetry = async (retries = 3, delayMs = 700) => {
+        const fetchLibraryWithRetry = async (retries = 6, delayMs = 1200) => {
           for (let attempt = 0; attempt < retries; attempt += 1) {
             const libraryData = await userApi.getLibrary();
             if (libraryData.length > 0 || attempt === retries - 1) {
@@ -237,7 +232,6 @@ const Profile = () => {
         setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
       } finally {
         setLoading(false);
-        setIsSyncingLibrary(false);
       }
     };
     fetchProfileData();
@@ -381,11 +375,6 @@ const Profile = () => {
         libraryCount={libraryGames.length}
         userSummary={userSummary || undefined}
       />
-      {isSyncingLibrary && (
-        <p className="mt-4 text-sm text-muted-foreground">
-          스팀 라이브러리를 최신화하는 중입니다. 잠시만 기다려주세요.
-        </p>
-      )}
       <div className="mt-12">
         {userSummary && userSummary.ownedGenreRatio.length > 0 && (
           <Section title="활동 통계">
