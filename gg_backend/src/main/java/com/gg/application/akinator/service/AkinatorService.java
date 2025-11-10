@@ -1,5 +1,7 @@
 package com.gg.application.akinator.service;
 
+import com.gg.application.akinator.dto.AnswerType;
+import com.gg.application.akinator.dto.GameCriteria;
 import com.gg.application.akinator.dto.UserPreferences;
 import com.gg.application.akinator.dto.response.AkinatorResultDto;
 import com.gg.application.akinator.dto.response.AnswerDto;
@@ -11,9 +13,6 @@ import com.gg.application.akinator.entity.UserAnswersId;
 import com.gg.application.akinator.repository.AnswersRepository;
 import com.gg.application.akinator.repository.QuestionsRepository;
 import com.gg.application.akinator.repository.UserAnswersRepository;
-import com.gg.application.game.dto.response.GameIdNamePair;
-import com.gg.application.game.entity.AttributeType;
-import com.gg.application.game.entity.Game;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.user.entity.User;
 import jakarta.persistence.EntityManager;
@@ -26,10 +25,8 @@ import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Service
@@ -48,7 +45,6 @@ public class AkinatorService {
     private final UserAnswersRepository userAnswersRepository;
     private final GameRepository gameRepository;
 
-    private static final Integer BATCH_SIZE = 1000;
     /**
      * 사용자가 API 호출 시 질문, 선택지 리스트를 리턴
      *
@@ -156,138 +152,81 @@ public class AkinatorService {
         AkinatorResultDto.AkinatorResultDtoBuilder akinatorResultDto = AkinatorResultDto.builder();
         try {
             List<UserAnswers> userAnswers = userAnswersRepository.findByUser_UserId(userId);
-
-            Map<Integer, Consumer<UserPreferences.UserPreferencesBuilder>> answerWeightMap = Map.ofEntries(
-                    Map.entry(1, builder -> builder.multiplayer(1.0f)),
-                    Map.entry(2, builder -> builder.multiplayer(0.0f)),
-                    Map.entry(3, builder -> builder.recentRelease(1.0f)),
-                    Map.entry(4, builder -> builder.recentRelease(0.0f)),
-                    Map.entry(5, builder -> builder.platformPC(1.0f)),
-                    Map.entry(6, builder -> builder.platformConsole(1.0f)),
-                    Map.entry(7, builder -> builder.platformLinux(1.0f)),
-                    Map.entry(8, builder -> builder.platformMac(1.0f)),
-                    Map.entry(9, builder -> builder.difficultyEasy(1.0f)),
-                    Map.entry(10, builder -> builder.difficultyMedium(1.0f)),
-                    Map.entry(11, builder -> builder.difficultyHard(1.0f)),
-                    Map.entry(12, builder -> builder.playtimeShort(1.0f)),
-                    Map.entry(13, builder -> builder.playtimeMedium(1.0f)),
-                    Map.entry(14, builder -> builder.playtimeLong(1.0f)),
-                    Map.entry(15, builder -> builder.goalStory(1.0f)),
-                    Map.entry(16, builder -> builder.goalCompetition(1.0f)),
-                    Map.entry(17, builder -> builder.goalBuilding(1.0f))
-            );
-            Map<Integer, List<String>> answerGenreMap = Map.ofEntries(
-                    // 리그 오브 레전드 (LoL)
-                    Map.entry(18, List.of("대규모 멀티플레이어", "전략", "액션")),
-                    // 포트나이트
-                    Map.entry(19, List.of("액션", "슈팅", "생존", "대규모 멀티플레이어")),
-                    // 마인크래프트
-                    Map.entry(20, List.of("시뮬레이션", "샌드박스", "어드벤처")),
-                    // 오버워치
-                    Map.entry(21, List.of("액션", "슈팅", "대규모 멀티플레이어")),
-                    // 젤다의 전설: 브레스 오브 더 와일드
-                    Map.entry(22, List.of("어드벤처", "액션", "RPG")),
-                    // FIFA 시리즈
-                    Map.entry(23, List.of("스포츠", "시뮬레이션")),
-                    // 어몽 어스 (Among Us)
-                    Map.entry(24, List.of("파티 게임", "캐주얼", "대규모 멀티플레이어")),
-                    // 템페스트 (Tempest)
-                    Map.entry(25, List.of("액션", "어드벤처", "RPG")),
-                    // 포켓몬 시리즈
-                    Map.entry(26, List.of("RPG", "어드벤처")),
-                    // 월드 오브 워크래프트 (WoW)
-                    Map.entry(27, List.of("대규모 멀티플레이어", "RPG", "어드벤처"))
-            );
-
-
-            Map<Integer, List<String>> answerTagMap = Map.ofEntries(
-                    Map.entry(18, List.of("Competitive", "Multiplayer", "MOBA", "Strategy")),                        // 리그 오브 레전드
-                    Map.entry(19, List.of("Battle Royale", "Multiplayer", "Free to Play")),                         // 포트나이트
-                    Map.entry(20, List.of("Sandbox", "Survival", "Exploration", "Creative")),                     // 마인크래프트
-                    Map.entry(21, List.of("Hero Shooter", "Team-Based", "Multiplayer", "FPS")),                   // 오버워치
-                    Map.entry(22, List.of("Adventure", "Open World", "Fantasy", "Story Rich")),                    // 젤다의 전설
-                    Map.entry(23, List.of("Sports", "Simulation", "FIFA", "Multiplayer")),                        // FIFA 시리즈
-                    Map.entry(24, List.of("Social Deduction", "Party Game", "Cooperative", "Multiplayer")),     // 어몽 어스
-                    Map.entry(25, List.of("Racing", "Arcade", "Fast-Paced")),                                    // 템페스트
-                    Map.entry(26, List.of("RPG", "Adventure", "Collectathon", "Fantasy")),                     // 포켓몬 시리즈
-                    Map.entry(27, List.of("MMORPG", "RPG", "Fantasy", "Massively Multiplayer"))               // 월드 오브 워크래프트
-            );
-
             Set<String> selectedGenres = new HashSet<>();
             Set<String> selectedTags = new HashSet<>();
-
             UserPreferences.UserPreferencesBuilder userPreferencesBuilder = UserPreferences.builder();
+
             for (UserAnswers ua : userAnswers) {
-                int answerId = ua.getAnswer().getId();
+                AnswerType answerType = AnswerType.fromAnswerId(ua.getAnswer().getId());
 
                 // 사용자가 선택한 게임의 장르와 태그를 담음
-                if (answerId >= 18 && answerId <= 27) {
-                    selectedGenres.addAll(answerGenreMap.get(answerId));
-                    selectedTags.addAll(answerTagMap.get(answerId));
+                if (answerType.isGameSelection()) {
+                    selectedGenres.addAll(answerType.getGenres());
+                    selectedTags.addAll(answerType.getTags());
                 }
 
-                Consumer<UserPreferences.UserPreferencesBuilder> setter = answerWeightMap.get(answerId);
-                if (setter != null) setter.accept(userPreferencesBuilder);
+                if (answerType.getPreferenceSetter() != null) {
+                    answerType.getPreferenceSetter().accept(userPreferencesBuilder);
+                }
             }
 
             UserPreferences userPreferences = userPreferencesBuilder.build();
 
             // 1) 후보 게임 ID 조회 (장르/태그 기반)
+            long step1Start = System.currentTimeMillis();
             List<Long> candidateGameIds = gameRepository.findGameIdsByGenresAndTags(
                     new ArrayList<>(selectedGenres),
                     new ArrayList<>(selectedTags)
             );
-
-            log.debug("candidateGameIds = {}", candidateGameIds.toArray().length);
+            long step1End = System.currentTimeMillis();
+            log.debug("1. 후보 게임 ID 조회 완료: {}개 ({}초 소요)", 
+                    candidateGameIds.size(), (step1End - step1Start) / 1000.0);
 
             if (candidateGameIds.isEmpty()) {
                 return akinatorResultDto.build();
             }
 
-            // 2) 후보 게임 엔티티 조회
-            List<Game> candidateGames = findGamesInBatches(candidateGameIds);
+            // 2) Game과 속성을 한 번에 조회
+            long step2Start = System.currentTimeMillis();
+            List<GameCriteria> gameCriteriaList = gameRepository.findGamesWithAttributes(candidateGameIds);
+            long step2End = System.currentTimeMillis();
+            log.debug("2. GameAttributes 조회 완료: {}개 ({}초 소요)", 
+                    gameCriteriaList.size(), (step2End - step2Start) / 1000.0);
 
-            // 3) 후보 게임들의 장르/태그 벌크 조회 후 맵핑
-            Map<Long, List<String>> gameGenresMap = findAttributesInBatches(candidateGameIds, AttributeType.genre);
-            Map<Long, List<String>> gameTagsMap = findAttributesInBatches(candidateGameIds, AttributeType.tag);
-
-            // 4) 점수 계산 및 상위 10개 선별
-            // 10개 보여줄지 한개만 보여줄지는 이후에 수정해야함
-            Map<Game, Float> gameScoreMap = new HashMap<>();
-            for (Game game : candidateGames) {
-                List<String> gameGenres = gameGenresMap.getOrDefault(game.getId(), List.of());
-                List<String> gameTags = gameTagsMap.getOrDefault(game.getId(), List.of());
-
-                // test
-                boolean containsGenre = gameGenres.stream()
-                        .anyMatch(g -> selectedGenres.stream().anyMatch(sg -> sg.equalsIgnoreCase(g)));
-                boolean containsTag = gameTags.stream()
-                        .anyMatch(t -> selectedTags.stream().anyMatch(st -> st.equalsIgnoreCase(t)));
-
-                if (!containsGenre && !containsTag) {
-                    log.debug("Game '{}' (id={}) does not contain any selected genre or tag",
-                            game.getGameName(), game.getId());
-                }
+            // 3) 점수 계산 및 상위 10개 선별
+            long step3Start = System.currentTimeMillis();
+            log.debug("3. 점수 계산 시작");
+            Map<Long, Float> gameScoreMap = new HashMap<>();
+            Map<Long, GameCriteria> gameAttributesMap = new HashMap<>();
+            
+            for (GameCriteria gameAttr : gameCriteriaList) {
+                if (gameAttr.getId() == null) continue;
+                
+                List<String> gameGenres = gameAttr.getGenres();
+                List<String> gameTags = gameAttr.getTags();
 
                 float score = calculateGameScore(
-                        game,
+                        gameAttr,
                         userPreferences,
                         gameGenres,
                         gameTags,
                         selectedGenres,
                         selectedTags
                 );
-                gameScoreMap.put(game, score);
+                gameScoreMap.put(gameAttr.getId(), score);
+                gameAttributesMap.put(gameAttr.getId(), gameAttr);
             }
+            long step3End = System.currentTimeMillis();
+            log.debug("4. 점수 계산 완료 ({}초 소요)", (step3End - step3Start) / 1000.0);
 
-            List<Game> rankedGames = gameScoreMap.entrySet().stream()
-                    .sorted(Map.Entry.<Game, Float>comparingByValue().reversed())
+            List<Long> rankedGameIds = gameScoreMap.entrySet().stream()
+                    .sorted(Map.Entry.<Long, Float>comparingByValue().reversed())
                     .map(Map.Entry::getKey)
                     .limit(10)
                     .toList();
 
-            if (!rankedGames.isEmpty()) {
-                Game topGame = rankedGames.getFirst();
+            if (!rankedGameIds.isEmpty()) {
+                GameCriteria topGame = gameAttributesMap.get(rankedGameIds.getFirst());
                 return akinatorResultDto
                         .gameId(topGame.getId())
                         .gameName(topGame.getGameName())
@@ -298,7 +237,7 @@ public class AkinatorService {
             return akinatorResultDto.build();
         } finally {
             long endTime = System.currentTimeMillis();
-            log.debug("timeDiff  : {}", endTime - start);
+            log.debug("timeDiff  : {} 초", (endTime - start)/1000.0);
             // 캐시 정리
             if(getCache(userId) != null){
                 cacheManager.getCache("questions").evict("akinator" + userId);
@@ -311,14 +250,14 @@ public class AkinatorService {
     /**
      * 게임의 가중치 점수 계산
      *
-     * @param game            게임 엔티티
+     * @param gameCriteria  게임 속성 정보
      * @param userPreferences 사용자 선호도
      * @param gameGenres      게임의 장르 리스트
      * @param gameTags        게임의 태그 리스트
      * @return 총 가중치 점수
      */
     private float calculateGameScore(
-            Game game,
+            GameCriteria gameCriteria,
             UserPreferences userPreferences,
             List<String> gameGenres,
             List<String> gameTags,
@@ -328,19 +267,19 @@ public class AkinatorService {
         float totalScore = 0.0f;
 
         // 1. 플랫폼 매칭 점수 (각 플랫폼 가중치 합산)
-        float platformScore = calculatePlatformScore(game, userPreferences);
+        float platformScore = calculatePlatformScore(gameCriteria, userPreferences);
 
         // 2. 멀티플레이어 여부 점수
-        float multiplayerScore = calculateMultiplayerScore(game, userPreferences);
+        float multiplayerScore = calculateMultiplayerScore(gameCriteria, userPreferences);
 
         // 3. 최근 출시작 여부 점수
-        float recentReleaseScore = calculateRecentReleaseScore(game, userPreferences);
+        float recentReleaseScore = calculateRecentReleaseScore(gameCriteria, userPreferences);
 
         // 4. 난이도 점수
         float difficultyScore = calculateDifficultyScore(gameTags, userPreferences);
 
         // 5. 플레이타임 점수
-        float playtimeScore = calculatePlaytimeScore(game, userPreferences);
+        float playtimeScore = calculatePlaytimeScore(gameCriteria, userPreferences);
 
         // 6. 목표(goal) 점수 (태그 기반으로 판단)
         float goalScore = calculateGoalScore(gameTags, userPreferences);
@@ -361,21 +300,24 @@ public class AkinatorService {
     /**
      * 플랫폼 매칭 점수 계산
      */
-    private float calculatePlatformScore(Game game, UserPreferences prefs) {
+    private float calculatePlatformScore(GameCriteria gameCriteria, UserPreferences prefs) {
         float score = 0.0f;
 
         // PC 플랫폼
-        if (game.getIsWindow() && prefs.getPlatformPC() != null && prefs.getPlatformPC() > 0) {
+        if (gameCriteria.getIsWindow() != null && gameCriteria.getIsWindow()
+                && prefs.getPlatformPC() != null && prefs.getPlatformPC() > 0) {
             score += prefs.getPlatformPC();
         }
 
         // Mac 플랫폼
-        if (game.getIsMac() && prefs.getPlatformMac() != null && prefs.getPlatformMac() > 0) {
+        if (gameCriteria.getIsMac() != null && gameCriteria.getIsMac()
+                && prefs.getPlatformMac() != null && prefs.getPlatformMac() > 0) {
             score += prefs.getPlatformMac();
         }
 
         // Linux 플랫폼
-        if (game.getIsLinux() && prefs.getPlatformLinux() != null && prefs.getPlatformLinux() > 0) {
+        if (gameCriteria.getIsLinux() != null && gameCriteria.getIsLinux()
+                && prefs.getPlatformLinux() != null && prefs.getPlatformLinux() > 0) {
             score += prefs.getPlatformLinux();
         }
 
@@ -386,11 +328,11 @@ public class AkinatorService {
      * 멀티플레이어 여부 점수 계산
      * peak_ccu (Peak Concurrent Users)가 높으면 멀티플레이어 게임으로 판단
      */
-    private float calculateMultiplayerScore(Game game, UserPreferences prefs) {
+    private float calculateMultiplayerScore(GameCriteria gameCriteria, UserPreferences prefs) {
         if (prefs.getMultiplayer() == null) return 0.0f;
 
         // peak_ccu가 1000 이상이면 멀티플레이어 게임으로 판단
-        boolean isMultiplayer = game.getPeakCcu() != null && game.getPeakCcu() >= 1000;
+        boolean isMultiplayer = gameCriteria.getPeakCcu() != null && gameCriteria.getPeakCcu() >= 1000;
 
         if (isMultiplayer && prefs.getMultiplayer() > 0) {
             return prefs.getMultiplayer();
@@ -404,13 +346,13 @@ public class AkinatorService {
     /**
      * 최근 출시작 여부 점수 계산
      */
-    private float calculateRecentReleaseScore(Game game, UserPreferences prefs) {
-        if (prefs.getRecentRelease() == null || game.getReleaseDate() == null) {
+    private float calculateRecentReleaseScore(GameCriteria gameCriteria, UserPreferences prefs) {
+        if (prefs.getRecentRelease() == null || gameCriteria.getReleaseDate() == null) {
             return 0.0f;
         }
 
         LocalDate now = LocalDate.now();
-        LocalDate releaseDate = game.getReleaseDate();
+        LocalDate releaseDate = gameCriteria.getReleaseDate();
 
         // 최근 출시작 기준: 최근 2년 이내 출시
         boolean isRecentRelease = ChronoUnit.YEARS.between(releaseDate, now) <= 2;
@@ -458,12 +400,12 @@ public class AkinatorService {
     /**
      * 플레이타임 점수 계산
      */
-    private float calculatePlaytimeScore(Game game, UserPreferences prefs) {
-        if (game.getAveragePlaytimeForever() == null) {
+    private float calculatePlaytimeScore(GameCriteria gameCriteria, UserPreferences prefs) {
+        if (gameCriteria.getAveragePlaytimeForever() == null) {
             return 0.0f;
         }
 
-        int playtime = game.getAveragePlaytimeForever();
+        int playtime = gameCriteria.getAveragePlaytimeForever();
 
         // 플레이타임 기준 정의
         // Short: 10시간 이하
@@ -565,35 +507,6 @@ public class AkinatorService {
 
         // 태그는 장르보다 가중치 낮게
         return matchCount * 1.0f;
-    }
-
-    public List<Game> findGamesInBatches(List<Long> candidateGameIds) {
-        List<Game> results = new ArrayList<>();
-
-        for (int i = 0; i < candidateGameIds.size(); i += BATCH_SIZE) {
-            int end = Math.min(i + BATCH_SIZE, candidateGameIds.size());
-            List<Long> batch = candidateGameIds.subList(i, end);
-
-            List<Game> batchGames = gameRepository.findAllById(batch);
-            results.addAll(batchGames);
-        }
-        log.debug("Games found: " + results.size());
-        return results;
-    }
-
-    public Map<Long, List<String>> findAttributesInBatches(List<Long> gameIds, AttributeType type) {
-        Map<Long, List<String>> results = new HashMap<>();
-
-        for (int i = 0; i < gameIds.size(); i += BATCH_SIZE) {
-            int end = Math.min(i + BATCH_SIZE, gameIds.size());
-            List<Long> batch = gameIds.subList(i, end);
-
-            List<GameIdNamePair> batchPairs = gameRepository.findAttributeNamebyGameIdAndType(batch, type);
-            batchPairs.forEach(pair ->
-                    results.computeIfAbsent(pair.getGameId(), k -> new ArrayList<>()).add(pair.getName())
-            );
-        }
-        return results;
     }
 
 }

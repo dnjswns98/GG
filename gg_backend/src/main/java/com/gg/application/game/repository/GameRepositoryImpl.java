@@ -1,5 +1,6 @@
 package com.gg.application.game.repository;
 
+import com.gg.application.akinator.dto.GameCriteria;
 import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
@@ -31,6 +32,7 @@ import static com.gg.application.game.entity.QGame.game;
 import static com.gg.application.game.entity.QGameAttribute.gameAttribute;
 import static com.gg.application.game.entity.QAttribute.attribute;
 import static com.gg.application.review.entity.QReview.review;
+
 
 @Repository
 @Transactional(readOnly=true)
@@ -113,10 +115,10 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     @Override
     public Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter) {
         BooleanBuilder where = buildWhereClause(req, applyFilter);
-        
+
         // rating이 필요한지 확인 (WHERE 조건에 사용되거나 정렬에 사용되는 경우)
         boolean needsRating = req.getMinRating() != null || isRatingSort(pageable.getSort());
-        
+
         // 1) total count - rating이 필요없으면 서브쿼리 없이 계산
         Long total;
         if (needsRating && req.getMinRating() != null) {
@@ -174,7 +176,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                     .from(game)
                     .leftJoin(review).on(review.game.id.eq(game.id))
                     .where(game.id.in(pageIds))
-                    .groupBy(game.id, game.gameName, game.gameInitialPrice, 
+                    .groupBy(game.id, game.gameName, game.gameInitialPrice,
                             game.gameDiscount, game.gameFinalPrice, game.headerImage)
                     .orderBy(resolveOrder(pageable.getSort()))
                     .fetch();
@@ -220,7 +222,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                             }
                         }
                     }
-                    
+
                     return GameListResponseDto.builder()
                             .gameId(gameId)
                             .gameName(row.get(game.gameName))
@@ -239,7 +241,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
     private BooleanBuilder buildWhereClause(GameListRequestDto req, boolean applyFilter) {
         BooleanBuilder where = new BooleanBuilder();
-        
+
         where.and(gameFilterPredicates.excludeGamesHavingAllThreeTags(applyFilter));
 
         // 기본 필터 조건
@@ -295,7 +297,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         if (req.getCategories() != null && !req.getCategories().isEmpty()) {
             where.and(existsAttributeIn(AttributeType.category, req.getCategories()));
         }
-        
+
         return where;
     }
 
@@ -303,7 +305,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         if (gameIds.isEmpty()) {
             return Map.of();
         }
-        
+
         List<Tuple> genreRows = queryFactory
                 .select(gameAttribute.id.gameId, attribute.name)
                 .from(gameAttribute)
@@ -494,4 +496,83 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         return result;
     }
 
+
+    @Override
+    public List<GameCriteria> findGamesWithAttributes(List<Long> gameIds) {
+        // 1. Game 필드만 선택해서 조회
+        List<Tuple> gameResults = queryFactory
+                .select(
+                        game.id,
+                        game.gameName,
+                        game.gameInitialPrice,
+                        game.headerImage,
+                        game.isWindow,
+                        game.isMac,
+                        game.isLinux,
+                        game.peakCcu,
+                        game.releaseDate,
+                        game.averagePlaytimeForever
+                )
+                .from(game)
+                .where(game.id.in(gameIds))
+                .fetch();
+
+        if (gameResults.isEmpty()) {
+            return List.of();
+        }
+
+        // 2. 속성(장르/태그)만 별도로 조회
+        List<Tuple> attributeResults = queryFactory
+                .select(
+                        gameAttribute.id.gameId,
+                        attribute.type,
+                        attribute.name
+                )
+                .from(gameAttribute)
+                .innerJoin(gameAttribute.attribute, attribute)
+                .where(gameAttribute.id.gameId.in(gameIds).and(attribute.type.in(AttributeType.genre, AttributeType.tag)))
+                .fetch();
+
+        // 3. 속성을 게임별로 그룹화
+        Map<Long, List<String>> genreMap = new HashMap<>();
+        Map<Long, List<String>> tagMap = new HashMap<>();
+
+        for (Tuple tuple : attributeResults) {
+            Long gameId = tuple.get(gameAttribute.id.gameId);
+            AttributeType type = tuple.get(attribute.type);
+            String name = tuple.get(attribute.name);
+
+            if (gameId == null || type == null || name == null) continue;
+
+            if (type == AttributeType.genre) {
+                genreMap.computeIfAbsent(gameId, k -> new ArrayList<>()).add(name);
+            } else if (type == AttributeType.tag) {
+                tagMap.computeIfAbsent(gameId, k -> new ArrayList<>()).add(name);
+            }
+        }
+
+        // 4. Game 필드와 속성을 조립
+        List<GameCriteria> result = new ArrayList<>();
+        for (Tuple tuple : gameResults) {
+            Long gameId = tuple.get(game.id);
+            if (gameId == null) continue;
+
+            GameCriteria gameCriteria = GameCriteria.builder()
+                    .id(gameId)
+                    .gameName(tuple.get(game.gameName))
+                    .gameInitialPrice(tuple.get(game.gameInitialPrice))
+                    .headerImage(tuple.get(game.headerImage))
+                    .isWindow(tuple.get(game.isWindow))
+                    .isMac(tuple.get(game.isMac))
+                    .isLinux(tuple.get(game.isLinux))
+                    .peakCcu(tuple.get(game.peakCcu))
+                    .releaseDate(tuple.get(game.releaseDate))
+                    .averagePlaytimeForever(tuple.get(game.averagePlaytimeForever))
+                    .genres(genreMap.getOrDefault(gameId, List.of()))
+                    .tags(tagMap.getOrDefault(gameId, List.of()))
+                    .build();
+            result.add(gameCriteria);
+        }
+        return result;
+    }
 }
