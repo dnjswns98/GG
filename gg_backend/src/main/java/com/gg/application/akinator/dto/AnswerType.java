@@ -2,8 +2,14 @@ package com.gg.application.akinator.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Getter
 @AllArgsConstructor
@@ -68,13 +74,12 @@ public enum AnswerType {
         this(answerId, preferenceSetter, List.of(), List.of());
     }
 
+    private static final Map<Integer, AnswerType> ANSWER_TYPE_MAP =
+            Arrays.stream(AnswerType.values())
+                    .collect(Collectors.toMap(AnswerType::getAnswerId, Function.identity()));
+
     public static AnswerType fromAnswerId(int answerId) {
-        for (AnswerType type : values()) {
-            if (type.answerId == answerId) {
-                return type;
-            }
-        }
-        return null;
+        return ANSWER_TYPE_MAP.get(answerId);
     }
 
     public boolean isGameSelection() {

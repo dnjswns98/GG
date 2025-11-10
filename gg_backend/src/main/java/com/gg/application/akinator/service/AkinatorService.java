@@ -393,22 +393,16 @@ public class AkinatorService {
      */
     private float calculateDifficultyScore(List<String> gameTags, UserPreferences prefs) {
         float score = 0.0f;
-        boolean isEasy = false;
-        boolean isMedium = false;
-        boolean isHard = false;
 
-        // 태그에서 난이도 관련 키워드 확인
-        for (String tag : gameTags) {
-            if (tag.equalsIgnoreCase("Casual")) {
-                isEasy = true;
-            } else if (tag.equalsIgnoreCase("Difficult") ||
-                    tag.equalsIgnoreCase("Unforgiving") ||
-                    tag.equalsIgnoreCase("Perma Death")) {
-                isHard = true;
-            } else {
-                isMedium = true;
-            }
-        }
+        Set<String> lowerTags = gameTags.stream()
+                .map(String::toLowerCase)
+                .collect(Collectors.toSet());
+
+        boolean isEasy = lowerTags.contains("casual");
+        boolean isHard = lowerTags.contains("difficult")
+                || lowerTags.contains("unforgiving")
+                || lowerTags.contains("perma death");
+        boolean isMedium = !(isEasy || isHard) && !lowerTags.isEmpty();
 
         if (isEasy && prefs.getDifficultyEasy() != null && prefs.getDifficultyEasy() > 0) {
             score += prefs.getDifficultyEasy();
