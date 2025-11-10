@@ -5,6 +5,8 @@ import Sidebar from '@/features/game/components/Sidebar';
 import { useQueryParams } from '@/features/game/lib/query';
 import { GameFilters } from '@/features/game/types';
 import MobileMenu from './MobileMenu'; // 모바일 메뉴 컴포넌트 임포트
+import { Button } from './ui/button';
+import { Filter } from 'lucide-react';
 
 
 const Layout = () => {
@@ -24,6 +26,7 @@ const Layout = () => {
   const { filters, setFilters } = useQueryParams();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isFilterSidebarOpen, setFilterSidebarOpen] = useState(false);
 
   const handleFilterChange = (newFilters: GameFilters) => {
     setFilters(newFilters);
@@ -45,14 +48,22 @@ const Layout = () => {
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         {showSidebar && (
-          <Sidebar
-            filters={filters}
-            onFilterChange={handleFilterChange}
-            isCollapsed={isSidebarCollapsed}
-            onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-            isMobileOpen={isMobileMenuOpen}
-            onMobileClose={() => setMobileMenuOpen(false)}
-          />
+          <>
+            <div className="md:hidden mt-4">
+              <Button onClick={() => setFilterSidebarOpen(true)} variant="outline" className="w-full">
+                <Filter className="w-4 h-4 mr-2" />
+                필터
+              </Button>
+            </div>
+            <Sidebar
+              filters={filters}
+              onFilterChange={handleFilterChange}
+              isCollapsed={isSidebarCollapsed}
+              onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              isMobileOpen={isFilterSidebarOpen}
+              onMobileClose={() => setFilterSidebarOpen(false)}
+            />
+          </>
         )}
         <main className={`${!isHomePage ? 'py-8' : ''} ${mainContentClass}`}>
           <Outlet />

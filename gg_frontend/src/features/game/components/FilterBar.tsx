@@ -38,13 +38,13 @@ const FilterBar = () => {
   const currentOrder = searchParams.get('order') || 'desc';
 
   return (
-    <div className="bg-surface p-4 rounded-lg my-8 flex flex-col gap-3 md:flex-row md:items-center md:justify-end shadow-soft">
+    <div className="bg-surface p-4 rounded-lg my-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-soft">
       <div className="flex items-center gap-2">
-        <span className="text-muted text-sm">정렬 기준</span>
+        <span className="text-muted text-sm shrink-0">정렬 기준</span>
         <select
           onChange={handleSortChange}
           value={currentSort}
-          className="p-2 bg-background border border-lines rounded-md text-text-primary focus:outline-none focus:border-accent hover:border-accent transition-colors"
+          className="p-2 bg-background border border-lines rounded-md text-text-primary focus:outline-none focus:border-accent hover:border-accent transition-colors w-full sm:w-auto"
         >
           <option value="rating" className="bg-surface text-text-primary">평점순</option>
           <option value="price" className="bg-surface text-text-primary">가격순</option>
@@ -57,7 +57,7 @@ const FilterBar = () => {
         type="button"
         variant="outline"
         onClick={toggleOrder}
-        className="flex items-center gap-2"
+        className="flex items-center gap-2 shrink-0"
       >
         {currentOrder === 'asc' ? (
           <>
