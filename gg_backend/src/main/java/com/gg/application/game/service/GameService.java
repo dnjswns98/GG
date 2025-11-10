@@ -12,7 +12,6 @@ import com.gg.application.game.entity.Game;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.game.repository.MediaRepository;
 import com.gg.application.game.repository.MediaTypeUrlProjection;
-import com.gg.application.user.repository.UserRepository;
 import com.gg.common.exception.NotFoundException;
 import com.gg.config.security.CustomUserDetails;
 import com.querydsl.core.Tuple;
@@ -47,7 +46,6 @@ public class GameService {
 
     private final GameRepository gameRepository;
     private final MediaRepository mediaRepository;
-    private final UserRepository userRepository;
     private final StringRedisTemplate redisTemplate;
     private final GameCacheService gameCacheService;
     private final SortResolver sortResolver = new SortResolver();
@@ -57,10 +55,10 @@ public class GameService {
     private boolean shouldApplyTagFilter(@Nullable CustomUserDetails user) {
         if (user == null) return true; // 비로그인
 
-        // 로그인 → DB에서 tag_filter_enabled 조회
-        Boolean enabled = userRepository.findTagFilterEnabledByUserId(user.getUserId()).orElse(true);
+        // 로그인 → Redis 캐시에서 tag_filter_enabled 조회
+        Boolean enabled = gameCacheService.getTagFilterEnabled(user.getUserId());
         // DB 값이 true이면 필터 적용, null 또는 false면 미적용
-        return enabled;
+        return enabled != null ? enabled : true;
     }
 
     public GameDetailResponseDto getGameDetail(long gameId) {
@@ -145,30 +143,14 @@ public class GameService {
         
         // Redis에서 전체 개수 조회
         Long totalElements = 0L;
-        Set<ZSetOperations.TypedTuple<String>> tuples;
+        Set<String> gameIdStrings;
         try {
-            // Redis 연결 테스트
-            try {
-                redisTemplate.getConnectionFactory().getConnection().ping();
-                log.debug("Redis 연결 성공");
-            } catch (Exception e) {
-                log.error("Redis 연결 실패: {}", e.getMessage(), e);
-                return createEmptyPageResponse(p, s);
-            }
-            
             ZSetOperations<String, String> zSetOps = redisTemplate.opsForZSet();
 
             // 전체 개수 조회
             totalElements = zSetOps.zCard(key);
             if (totalElements == null || totalElements == 0) {
                 log.warn("Redis에서 데이터를 찾을 수 없습니다: key={}. Redis에 키가 존재하는지 확인하세요.", key);
-                // 디버깅: 모든 player_rankings 키 확인
-                try {
-                    Set<String> keys = redisTemplate.keys("player_rankings:*");
-                    log.info("Redis에 존재하는 player_rankings 키들: {}", keys);
-                } catch (Exception e) {
-                    log.debug("Redis 키 목록 조회 실패: {}", e.getMessage());
-                }
                 return createEmptyPageResponse(p, s);
             }
 
@@ -176,12 +158,12 @@ public class GameService {
             long start = (long) p * s;
             long end = start + s - 1;
             
-            // Redis에서 페이지네이션 범위만 조회 (score가 높은 순서대로)
-            tuples = zSetOps.reverseRangeWithScores(key, start, end);
+            // Redis에서 페이지네이션 범위만 조회 (score는 사용하지 않음, 캐시에서 조회)
+            gameIdStrings = zSetOps.reverseRange(key, start, end);
 
-            log.info("Redis 조회 결과: key={}, totalElements={}, tuples size={}", key, totalElements, tuples != null ? tuples.size() : 0);
+            log.info("Redis 조회 결과: key={}, totalElements={}, gameIds size={}", key, totalElements, gameIdStrings != null ? gameIdStrings.size() : 0);
 
-            if (tuples == null || tuples.isEmpty()) {
+            if (gameIdStrings == null || gameIdStrings.isEmpty()) {
                 return createEmptyPageResponse(p, s);
             }
         } catch (Exception e) {
@@ -191,9 +173,12 @@ public class GameService {
 
         // 게임 ID 리스트 수집
         List<Long> gameIds = new ArrayList<>();
-        for (ZSetOperations.TypedTuple<String> tuple : tuples) {
-            Long gameId = Long.parseLong(tuple.getValue());
-            gameIds.add(gameId);
+        for (String gameIdString : gameIdStrings) {
+            try {
+                gameIds.add(Long.parseLong(gameIdString));
+            } catch (NumberFormatException e) {
+                log.warn("게임 ID 파싱 실패: gameIdString={}", gameIdString);
+            }
         }
 
         // Redis에서 개별 게임의 player_count 일괄 조회

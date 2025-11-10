@@ -9,6 +9,7 @@ import com.gg.application.user.dto.request.OwnedGameRequestDto;
 import com.gg.application.user.dto.response.OwnedGameListResponseDto;
 import com.gg.application.user.repository.OwnedGameRepository;
 import com.gg.application.user.repository.UserRepository;
+import com.gg.application.game.service.GameCacheService;
 import com.gg.common.steam.SteamApiClient;
 import com.gg.config.security.CustomUserDetails;
 import jakarta.persistence.EntityNotFoundException;
@@ -34,6 +35,7 @@ public class OwnedGameService {
     private final GameRepository gameRepository;
     private final OwnedGameRepository ownedGameRepository;
     private final SteamApiClient steamApiClient;
+    private final GameCacheService gameCacheService;
 
     @Transactional(readOnly = true)
     public List<OwnedGameListResponseDto> getOwnedGames(CustomUserDetails userDetails) {
@@ -111,7 +113,9 @@ public class OwnedGameService {
                     .map(OwnedGameRequestDto::getGameId)
                     .collect(Collectors.toSet());
 
-            Boolean enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+            // Redis 캐시에서 조회
+            Boolean cached = gameCacheService.getTagFilterEnabled(userId);
+            Boolean enabled = cached != null ? cached : true;
 
             Set<Long> allowedAppIds = gameRepository.findAllowedAppIdsExcludingThreeTags(appIds, enabled);
             if (allowedAppIds.isEmpty()) return;
@@ -149,7 +153,9 @@ public class OwnedGameService {
         // games 존재하는 appId만 허용
         var appIds = list.stream().map(OwnedGameRequestDto::getGameId).collect(Collectors.toSet());
 
-        boolean enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+        // Redis 캐시에서 조회
+        Boolean cached = gameCacheService.getTagFilterEnabled(userId);
+        boolean enabled = cached != null ? cached : true;
 
         Set<Long> allowedAppIds = gameRepository.findAllowedAppIdsExcludingThreeTags(appIds, enabled);
         if (allowedAppIds.isEmpty()) return;
