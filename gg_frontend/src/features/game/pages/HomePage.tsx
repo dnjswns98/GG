@@ -65,6 +65,7 @@ const playerRankingItemToGame = (item: PlayerRankingGameItem): Game => ({
   created_at: '',
   updated_at: '',
   is_deleted: false,
+  rank: item.rank,
 });
 
 
