@@ -38,6 +38,7 @@ type PieLabelProps = {
   fill?: string;
   percent?: number; // 0~1
   payload?: any;
+  hours?: number; // 시간 데이터
 };
 
 // 공통 캐시 키
@@ -101,7 +102,7 @@ const calculateAdjustedYPositions = (
 };
 
 const renderOuterLabel = (props: PieLabelProps, chartKey: string) => {
-  const { cx, cy, midAngle, outerRadius, name, value, index, fill, percent } = props;
+  const { cx, cy, midAngle, outerRadius, name, value, index, fill, percent, hours } = props;
 
   const isSmall = typeof percent === 'number' ? percent < 0.05 : value < 5;
   const labelRadius = isSmall ? outerRadius + 50 : outerRadius + 35;
@@ -123,10 +124,12 @@ const renderOuterLabel = (props: PieLabelProps, chartKey: string) => {
   const fontSize = isSmall ? 14 : 16;
   const fontWeight: 'normal' | 'bold' = isSmall ? 'normal' : 'bold';
 
-  const pctText =
-    typeof percent === 'number'
+  // hours가 있으면 시간으로, 없으면 % 로 표시
+  const labelText = typeof hours === 'number'
+    ? `${hours}시간`
+    : (typeof percent === 'number'
       ? `${(percent * 100).toFixed(1).replace(/\.0$/, '')}%`
-      : `${value}%`;
+      : `${value}%`);
 
   return (
     <g>
@@ -140,7 +143,7 @@ const renderOuterLabel = (props: PieLabelProps, chartKey: string) => {
         fontSize={fontSize}
         fontWeight={fontWeight}
       >
-        {`${name} ${pctText}`}
+        {`${name} ${labelText}`}
       </text>
     </g>
   );
@@ -417,14 +420,14 @@ const Profile = () => {
                           cx="50%"
                           cy="50%"
                           outerRadius={150}
-                          label={(p) => renderOuterLabel(p as PieLabelProps, key)}
+                          label={(p) => renderOuterLabel({ ...(p as PieLabelProps), hours: (p as any).hours }, key)}
                           labelLine={false}
                         >
                           {totalData.map((_, index) => (
                             <Cell key={`cell-total-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                           ))}
                         </Pie>
-                        <Tooltip formatter={(v: number, n: string, item: any) => [`${v}% (${item?.payload?.hours ?? 0}시간)`, n]} />
+                        <Tooltip formatter={(v: number, n: string) => [`${v}%`, n]} />
                         <Legend />
                       </PieChart>
                     </ResponsiveContainer>
@@ -458,14 +461,14 @@ const Profile = () => {
                           cx="50%"
                           cy="50%"
                           outerRadius={150}
-                          label={(p) => renderOuterLabel(p as PieLabelProps, key)}
+                          label={(p) => renderOuterLabel({ ...(p as PieLabelProps), hours: (p as any).hours }, key)}
                           labelLine={false}
                         >
                           {recentData.map((_, index) => (
                             <Cell key={`cell-recent-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                           ))}
                         </Pie>
-                        <Tooltip formatter={(v: number, n: string, item: any) => [`${v}% (${item?.payload?.hours ?? 0}시간)`, n]} />
+                        <Tooltip formatter={(v: number, n: string) => [`${v}%`, n]} />
                         <Legend />
                       </PieChart>
                     </ResponsiveContainer>
