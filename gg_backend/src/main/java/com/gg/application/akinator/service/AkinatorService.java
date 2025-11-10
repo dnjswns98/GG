@@ -153,7 +153,7 @@ public class AkinatorService {
         log.debug("start time : {}", start);
         AkinatorResultDto.AkinatorResultDtoBuilder akinatorResultDto = AkinatorResultDto.builder();
         try {
-            List<UserAnswers> userAnswers = userAnswersRepository.findByUser_UserId(userId);
+            List<UserAnswers> userAnswers = userAnswersRepository.findAllByUser_UserId(userId);
             Set<String> selectedGenres = new HashSet<>();
             Set<String> selectedTags = new HashSet<>();
             UserPreferences.UserPreferencesBuilder userPreferencesBuilder = UserPreferences.builder();
