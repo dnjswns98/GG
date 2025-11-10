@@ -34,7 +34,7 @@ const FilterBar = () => {
     setSearchParams(newParams);
   };
 
-  const currentSort = searchParams.get('sort') || 'averagePlaytime2weeks';
+  const currentSort = searchParams.get('sort') || 'rating';
   const currentOrder = searchParams.get('order') || 'desc';
 
   return (
@@ -46,7 +46,6 @@ const FilterBar = () => {
           value={currentSort}
           className="p-2 bg-background border border-lines rounded-md text-text-primary focus:outline-none focus:border-accent hover:border-accent transition-colors"
         >
-          <option value="averagePlaytime2weeks" className="bg-surface text-text-primary">인기순</option>
           <option value="rating" className="bg-surface text-text-primary">평점순</option>
           <option value="price" className="bg-surface text-text-primary">가격순</option>
           <option value="releaseDate" className="bg-surface text-text-primary">출시일순</option>
