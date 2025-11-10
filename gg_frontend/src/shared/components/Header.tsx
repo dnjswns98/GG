@@ -92,7 +92,7 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
           </Link>
           <Link
             to="/game/rankings"
-            className={isActive('/games/rankings') ? activeLinkClass : inactiveLinkClass}
+            className={isActive('/game/rankings') ? activeLinkClass : inactiveLinkClass}
             aria-label="랭킹 페이지로 이동"
           >
             랭킹
