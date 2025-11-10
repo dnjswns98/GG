@@ -1,3 +1,0 @@
-[mcp_servers.framer]
-command = "npx"
-args = ["-y", "mcp-remote", "https://mcp.unframer.co/sse?id=f91f8d5fbc6a7360358fc3497bc2988465fb654d0c8b38fb621c7ba49c68cf86&secret=AEpKQHNX30dl1piwOSQpr5ee2bXd3MH0", "--transport", "sse-only"]
