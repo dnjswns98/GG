@@ -5,8 +5,10 @@ import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
 import com.gg.application.game.entity.AttributeType;
+import com.gg.application.game.service.GameCacheService;
 import com.gg.common.query.GameFilterPredicates;
 import com.querydsl.core.BooleanBuilder;
+import org.springframework.context.annotation.Lazy;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Order;
 import com.querydsl.core.types.OrderSpecifier;
@@ -17,13 +19,17 @@ import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
-import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.security.MessageDigest;
+import java.nio.charset.StandardCharsets;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -36,11 +42,24 @@ import static com.gg.application.review.entity.QReview.review;
 
 @Repository
 @Transactional(readOnly=true)
-@RequiredArgsConstructor
 public class GameRepositoryImpl implements GameRepositoryCustom {
+
+    private static final Logger log = LoggerFactory.getLogger(GameRepositoryImpl.class);
 
     private final JPAQueryFactory queryFactory;
     private final GameFilterPredicates gameFilterPredicates;
+    @Lazy
+    private final GameCacheService gameCacheService;
+
+    public GameRepositoryImpl(
+            JPAQueryFactory queryFactory,
+            GameFilterPredicates gameFilterPredicates,
+            @Lazy GameCacheService gameCacheService
+    ) {
+        this.queryFactory = queryFactory;
+        this.gameFilterPredicates = gameFilterPredicates;
+        this.gameCacheService = gameCacheService;
+    }
 
     @Override
     public NumberExpression<Float> avgRating() {
@@ -119,25 +138,47 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         // rating이 필요한지 확인 (WHERE 조건에 사용되거나 정렬에 사용되는 경우)
         boolean needsRating = req.getMinRating() != null || isRatingSort(pageable.getSort());
 
-        // 1) total count - rating이 필요없으면 서브쿼리 없이 계산
-        Long total;
-        if (needsRating && req.getMinRating() != null) {
-            // minRating 필터가 있는 경우: GROUP BY + HAVING 사용
-            List<Long> gameIds = queryFactory
-                    .select(game.id)
-                    .from(game)
-                    .leftJoin(review).on(review.game.id.eq(game.id))
-                    .where(where)
-                    .groupBy(game.id)
-                    .having(avgRating().goe(req.getMinRating()))
-                    .fetch();
-            total = (long) gameIds.size();
-        } else {
-            total = queryFactory
-                    .select(game.id.count())
-                    .from(game)
-                    .where(where)
-                    .fetchOne();
+        // 필터 조건 기반 캐시 키 생성 (정렬은 count에 영향 없으므로 제외)
+        String filterHash = generateFilterHash(req, applyFilter, needsRating);
+
+        // 1) total count - 캐시에서 먼저 확인
+        Long total = gameCacheService.getCachedCount(filterHash);
+
+        if (total == null) {
+            // 캐시에 없으면 계산
+            if (needsRating && req.getMinRating() != null) {
+                // minRating 필터가 있는 경우: 캐시에서 rating 조회 후 필터링
+                // 먼저 모든 게임 ID 조회
+                List<Long> allGameIds = queryFactory
+                        .select(game.id)
+                        .from(game)
+                        .where(where)
+                        .fetch();
+                
+                // 캐시에서 rating 일괄 조회
+                Map<Long, Float> ratingsMap = gameCacheService.getRatings(allGameIds);
+                
+                // minRating 이상인 게임만 필터링
+                List<Long> filteredGameIds = allGameIds.stream()
+                        .filter(gameId -> {
+                            Float rating = ratingsMap.getOrDefault(gameId, 0.0f);
+                            return rating >= req.getMinRating();
+                        })
+                        .toList();
+                
+                total = (long) filteredGameIds.size();
+            } else {
+                total = queryFactory
+                        .select(game.id.count())
+                        .from(game)
+                        .where(where)
+                        .fetchOne();
+            }
+
+            // 계산한 count를 캐시에 저장
+            if (total != null) {
+                gameCacheService.setCachedCount(filterHash, total);
+            }
         }
 
         long totalCount = (total == null ? 0L : total);
@@ -145,83 +186,79 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             return Page.empty(pageable);
         }
 
-        // 2) 페이지 대상 id 목록 (rating 정렬이 아닐 때는 서브쿼리 없이)
-        List<Long> pageIds = queryFactory
-                .select(game.id)
-                .from(game)
-                .where(where)
-                .orderBy(resolveOrder(pageable.getSort()))
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
+        // 2) 페이지 대상 id 목록
+        // rating 정렬인 경우 캐시에서 rating을 조회하여 정렬
+        List<Long> pageIds;
+        if (needsRating && isRatingSort(pageable.getSort())) {
+            // rating 정렬인 경우: 모든 게임 ID 조회 후 캐시에서 rating 조회하여 정렬
+            List<Long> allGameIds = queryFactory
+                    .select(game.id)
+                    .from(game)
+                    .where(where)
+                    .fetch();
+            
+            // 캐시에서 rating 일괄 조회
+            Map<Long, Float> ratingsMap = gameCacheService.getRatings(allGameIds);
+            
+            // rating 기준으로 정렬
+            Sort.Order ratingOrder = pageable.getSort().getOrderFor("rating");
+            boolean isAsc = ratingOrder != null && ratingOrder.isAscending();
+            pageIds = allGameIds.stream()
+                    .sorted((id1, id2) -> {
+                        Float r1 = ratingsMap.getOrDefault(id1, 0.0f);
+                        Float r2 = ratingsMap.getOrDefault(id2, 0.0f);
+                        int compare = Float.compare(r1, r2);
+                        return isAsc ? compare : -compare;
+                    })
+                    .skip(pageable.getOffset())
+                    .limit(pageable.getPageSize())
+                    .toList();
+        } else {
+            // rating 정렬이 아닌 경우: 기존 방식 사용
+            pageIds = queryFactory
+                    .select(game.id)
+                    .from(game)
+                    .where(where)
+                    .orderBy(resolveOrder(pageable.getSort()))
+                    .offset(pageable.getOffset())
+                    .limit(pageable.getPageSize())
+                    .fetch();
+        }
 
         if (pageIds.isEmpty()) {
             return Page.empty(pageable);
         }
 
-        // 3) 게임 기본 정보 조회 (rating이 필요한 경우에만 서브쿼리 포함)
-        NumberExpression<Float> ratingExpr = needsRating ? avgRating() : null;
-        List<Tuple> baseRows;
-        if (needsRating) {
-            baseRows = queryFactory
-                    .select(
-                            game.id,
-                            game.gameName,
-                            game.gameInitialPrice,
-                            game.gameDiscount,
-                            game.gameFinalPrice,
-                            ratingExpr.as("rating"),
-                            game.headerImage
-                    )
-                    .from(game)
-                    .leftJoin(review).on(review.game.id.eq(game.id))
-                    .where(game.id.in(pageIds))
-                    .groupBy(game.id, game.gameName, game.gameInitialPrice,
-                            game.gameDiscount, game.gameFinalPrice, game.headerImage)
-                    .orderBy(resolveOrder(pageable.getSort()))
-                    .fetch();
-        } else {
-            baseRows = queryFactory
-                    .select(
-                            game.id,
-                            game.gameName,
-                            game.gameInitialPrice,
-                            game.gameDiscount,
-                            game.gameFinalPrice,
-                            Expressions.constant(0.0f),
-                            game.headerImage
-                    )
-                    .from(game)
-                    .where(game.id.in(pageIds))
-                    .orderBy(resolveOrder(pageable.getSort()))
-                    .fetch();
-        }
+        // 3) 게임 기본 정보 조회 (rating은 캐시에서 조회)
+        List<Tuple> baseRows = queryFactory
+                .select(
+                        game.id,
+                        game.gameName,
+                        game.gameInitialPrice,
+                        game.gameDiscount,
+                        game.gameFinalPrice,
+                        game.headerImage
+                )
+                .from(game)
+                .where(game.id.in(pageIds))
+                .orderBy(resolveOrder(pageable.getSort()))
+                .fetch();
 
         // 4) genres 조회 - IN 절로 한 번에 조회 (최적화)
         Map<Long, List<String>> genresMap = fetchGenresByGameIds(pageIds);
 
-        // 5) DTO 리스트 생성
+        // 5) rating 조회 - 캐시에서 일괄 조회
+        Map<Long, Float> ratingsMap = needsRating 
+                ? gameCacheService.getRatings(pageIds)
+                : new HashMap<>();
+
+        // 6) DTO 리스트 생성
         List<GameListResponseDto> content = baseRows.stream()
                 .map(row -> {
                     Long gameId = row.get(game.id);
-                    Float rating = 0.0f;
-                    if (needsRating && ratingExpr != null) {
-                        // rating은 항상 인덱스 5에 있음 (select 절의 6번째 컬럼)
-                        // PostgreSQL의 cast(... as float)가 문자열로 반환될 수 있으므로
-                        // Object로 받아서 타입 확인 후 Float로 변환
-                        Object ratingObj = row.get(5, Object.class);
-                        if (ratingObj != null) {
-                            if (ratingObj instanceof Number) {
-                                rating = ((Number) ratingObj).floatValue();
-                            } else if (ratingObj instanceof String) {
-                                try {
-                                    rating = Float.parseFloat((String) ratingObj);
-                                } catch (NumberFormatException e) {
-                                    rating = 0.0f;
-                                }
-                            }
-                        }
-                    }
+                    Float rating = needsRating 
+                            ? ratingsMap.getOrDefault(gameId, 0.0f)
+                            : 0.0f;
 
                     return GameListResponseDto.builder()
                             .gameId(gameId)
@@ -229,7 +266,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                             .gameInitialPrice(row.get(game.gameInitialPrice))
                             .gameDiscount(row.get(game.gameDiscount))
                             .gameFinalPrice(row.get(game.gameFinalPrice))
-                            .rating(Optional.ofNullable(rating).orElse(0.0f))
+                            .rating(rating)
                             .headerImage(row.get(game.headerImage))
                             .genres(genresMap.getOrDefault(gameId, List.of()))
                             .build();
@@ -494,6 +531,66 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             }
         }
         return result;
+    }
+
+    /**
+     * 필터 조건을 기반으로 캐시 키용 해시를 생성합니다.
+     *
+     * @param req 필터 요청 DTO
+     * @param applyFilter 태그 필터 적용 여부
+     * @param needsRating rating 필요 여부
+     * @return 필터 조건의 해시값
+     */
+    private String generateFilterHash(GameListRequestDto req, boolean applyFilter, boolean needsRating) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            sb.append("filter:");
+            sb.append("applyFilter=").append(applyFilter).append(";");
+            sb.append("needsRating=").append(needsRating).append(";");
+            
+            if (req.getQ() != null) sb.append("q=").append(req.getQ()).append(";");
+            if (req.getMinPrice() != null) sb.append("minPrice=").append(req.getMinPrice()).append(";");
+            if (req.getMaxPrice() != null) sb.append("maxPrice=").append(req.getMaxPrice()).append(";");
+            if (req.getMinRating() != null) sb.append("minRating=").append(req.getMinRating()).append(";");
+            if (req.getDiscountFrom() != null) sb.append("discountFrom=").append(req.getDiscountFrom()).append(";");
+            if (req.getReleasedFrom() != null) sb.append("releasedFrom=").append(req.getReleasedFrom()).append(";");
+            if (req.getReleasedTo() != null) sb.append("releasedTo=").append(req.getReleasedTo()).append(";");
+            
+            if (req.getPlatforms() != null && !req.getPlatforms().isEmpty()) {
+                sb.append("platforms=").append(String.join(",", req.getPlatforms().stream().sorted().toList())).append(";");
+            }
+            if (req.getLanguages() != null && !req.getLanguages().isEmpty()) {
+                sb.append("languages=").append(String.join(",", req.getLanguages().stream().sorted().toList())).append(";");
+            }
+            if (req.getGenres() != null && !req.getGenres().isEmpty()) {
+                sb.append("genres=").append(req.getGenres().stream().sorted().map(String::valueOf).collect(Collectors.joining(","))).append(";");
+            }
+            if (req.getTags() != null && !req.getTags().isEmpty()) {
+                sb.append("tags=").append(req.getTags().stream().sorted().map(String::valueOf).collect(Collectors.joining(","))).append(";");
+            }
+            if (req.getCategories() != null && !req.getCategories().isEmpty()) {
+                sb.append("categories=").append(req.getCategories().stream().sorted().map(String::valueOf).collect(Collectors.joining(","))).append(";");
+            }
+
+            // SHA-256 해시 생성
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(sb.toString().getBytes(StandardCharsets.UTF_8));
+            
+            // 16진수 문자열로 변환 (처음 16자만 사용)
+            StringBuilder hexString = new StringBuilder();
+            for (int i = 0; i < 8; i++) {
+                String hex = Integer.toHexString(0xff & hash[i]);
+                if (hex.length() == 1) {
+                    hexString.append('0');
+                }
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (Exception e) {
+            log.error("필터 해시 생성 실패", e);
+            // 실패 시 타임스탬프 기반 키 사용 (캐시 효과 없음)
+            return "fallback_" + System.currentTimeMillis();
+        }
     }
 
 

@@ -16,6 +16,7 @@ import com.gg.application.user.entity.OwnedGame;
 import com.gg.application.user.entity.User;
 import com.gg.application.user.repository.OwnedGameRepository;
 import com.gg.application.user.repository.UserRepository;
+import com.gg.application.game.service.GameCacheService;
 import com.gg.common.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
@@ -39,6 +40,7 @@ public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final OwnedGameRepository ownedGameRepository;
     private final ReviewHelpfulRepository reviewHelpfulRepository;
+    private final GameCacheService gameCacheService;
 
     @Transactional
     public void createReview(Long gameId, Integer userId, ReviewRequestDto req) {
@@ -72,6 +74,9 @@ public class ReviewService {
 
         Review review = Review.of(user, game, req.getContent(), req.getRating(), playtimeHours);
         reviewRepository.save(review);
+
+        // 평점 캐시 갱신
+        gameCacheService.refreshRating(gameId);
     }
 
     @Transactional
@@ -83,9 +88,14 @@ public class ReviewService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "삭제 권한이 없습니다.");
         }
 
+        Long gameId = review.getGame().getId();
+
         reviewHelpfulRepository.deleteAllByReviewId(reviewId);
 
         reviewRepository.delete(review);
+
+        // 평점 캐시 갱신
+        gameCacheService.refreshRating(gameId);
     }
 
     @Transactional
@@ -108,7 +118,16 @@ public class ReviewService {
 
         float playtimeHours = Math.round((ownedGame.getPlaytimeForever() / 60f) * 10f) / 10f;
 
+        // 평점이 변경되었는지 확인
+        boolean ratingChanged = req.getRating() != null && 
+                !req.getRating().equals(review.getRating());
+
         review.update(req.getContent(), req.getRating(), playtimeHours);
+
+        // 평점이 변경되었으면 캐시 갱신
+        if (ratingChanged) {
+            gameCacheService.refreshRating(gameId);
+        }
     }
 
     @Transactional(readOnly = true)

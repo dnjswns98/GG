@@ -24,6 +24,14 @@ public interface GameRepository extends JpaRepository<Game, Long>, GameRepositor
     """)
     Float findAvgRatingByGameId(@Param("gameId") Long gameId);
 
+    @Query("""
+        select r.game.id as gameId, cast(round(coalesce(avg(r.rating), 0), 1) as float) as rating
+        from Review r
+        where r.game.id in :gameIds
+        group by r.game.id
+    """)
+    List<Object[]> findAvgRatingsByGameIds(@Param("gameIds") List<Long> gameIds);
+
     @Query("select new com.gg.application.game.dto.response.GameIdNamePair(ga.id.gameId, a.name) " +
             "from GameAttribute ga " +
             "join Attribute a on a.id = ga.id.attributeId " +
