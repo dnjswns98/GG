@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { Game } from '@/features/game/types';
@@ -15,6 +15,14 @@ import { wishlistItemToGame, libraryItemToGame } from '@/features/profile/lib/us
 import MyReviewCard from '@/features/profile/components/MyReviewCard';
 import MyLikedReviewCard from '@/features/profile/components/MyLikedReviewCard';
 import type { MyReviewListItem, MyLikedReviewItem, UserSummary } from '@/features/profile/types';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/shared/components/ui/pagination';
 
 // 파이 차트 색상 배열
 const CHART_COLORS = ['#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#6366f1', '#14b8a6', '#f97316'];
@@ -167,6 +175,12 @@ const Profile = () => {
   const [isSyncingLibrary, setIsSyncingLibrary] = useState(false);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [activeChartTab, setActiveChartTab] = useState<'owned' | 'total' | 'recent'>('owned');
+  const [myReviewsPage, setMyReviewsPage] = useState(0);
+  const [myReviewsTotalPages, setMyReviewsTotalPages] = useState(0);
+  const [likedReviewsPage, setLikedReviewsPage] = useState(0);
+  const [likedReviewsTotalPages, setLikedReviewsTotalPages] = useState(0);
+  const myReviewsRef = useRef<HTMLDivElement>(null);
+  const likedReviewsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const fetchProfileData = async () => {
@@ -214,7 +228,9 @@ const Profile = () => {
         setWishlistGames(wishlistData.map(wishlistItemToGame));
         setLibraryGames(libraryData.map(libraryItemToGame));
         setMyReviews(reviewsData.content || []);
+        setMyReviewsTotalPages(reviewsData.totalPages || 0);
         setMyLikedReviews(likedReviewsData.content || []);
+        setLikedReviewsTotalPages(likedReviewsData.totalPages || 0);
         setUserSummary(summaryData);
       } catch (err) {
         console.error(err);
@@ -226,6 +242,57 @@ const Profile = () => {
     };
     fetchProfileData();
   }, [authUser, username]);
+
+  // 내 리뷰 페이지네이션 전용 useEffect
+  useEffect(() => {
+    if (!authUser) return;
+
+    const fetchMyReviews = async () => {
+      try {
+        const reviewsData = await reviewApi.getMyReviews(myReviewsPage, 5);
+        setMyReviews(reviewsData.content || []);
+        setMyReviewsTotalPages(reviewsData.totalPages || 0);
+      } catch (err) {
+        console.error('Failed to fetch my reviews:', err);
+      }
+    };
+
+    fetchMyReviews();
+  }, [myReviewsPage, authUser]);
+
+  // 도움돼요 리뷰 페이지네이션 전용 useEffect
+  useEffect(() => {
+    if (!authUser) return;
+
+    const fetchLikedReviews = async () => {
+      try {
+        const likedReviewsData = await reviewApi.getMyHelpfulReviews(likedReviewsPage, 5);
+        setMyLikedReviews(likedReviewsData.content || []);
+        setLikedReviewsTotalPages(likedReviewsData.totalPages || 0);
+      } catch (err) {
+        console.error('Failed to fetch liked reviews:', err);
+      }
+    };
+
+    fetchLikedReviews();
+  }, [likedReviewsPage, authUser]);
+
+  /**
+   * 리뷰 페이지 변경 핸들러
+   */
+  const handleMyReviewsPageChange = (newPage: number) => {
+    setMyReviewsPage(newPage);
+    setTimeout(() => {
+      myReviewsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
+
+  const handleLikedReviewsPageChange = (newPage: number) => {
+    setLikedReviewsPage(newPage);
+    setTimeout(() => {
+      likedReviewsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
 
   /**
    * 게임 그리드를 렌더링하는 헬퍼 함수입니다.
@@ -504,38 +571,98 @@ const Profile = () => {
               true,
             )}
           </Section>
-          <Section
-            title="내가 쓴 리뷰"
-            seeMoreLink={myReviews.length > 5 ? `/profile/${profileUsername}/reviews` : undefined}
-          >
-            {loading ? (
-              <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
-            ) : myReviews.length === 0 ? (
-              <EmptyState message="아직 작성한 리뷰가 없습니다." />
-            ) : (
-              <div className="space-y-3">
-                {myReviews.map((review) => (
-                  <MyReviewCard key={review.reviewId} review={review} />
-                ))}
-              </div>
-            )}
-          </Section>
-          <Section
-            title="도움돼요 누른 리뷰"
-            seeMoreLink={myLikedReviews.length > 5 ? `/profile/${profileUsername}/liked-reviews` : undefined}
-          >
-            {loading ? (
-              <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
-            ) : myLikedReviews.length === 0 ? (
-              <EmptyState message="아직 도움돼요를 누른 리뷰가 없습니다." />
-            ) : (
-              <div className="space-y-3">
-                {myLikedReviews.map((review) => (
-                  <MyLikedReviewCard key={review.reviewId} review={review} />
-                ))}
-              </div>
-            )}
-          </Section>
+          <div ref={myReviewsRef}>
+            <Section title="내가 쓴 리뷰">
+              {loading ? (
+                <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
+              ) : myReviews.length === 0 ? (
+                <EmptyState message="아직 작성한 리뷰가 없습니다." />
+              ) : (
+                <>
+                  <div className="space-y-3">
+                    {myReviews.map((review) => (
+                      <MyReviewCard key={review.reviewId} review={review} />
+                    ))}
+                  </div>
+                  {myReviewsTotalPages > 1 && (
+                    <Pagination className="mt-6">
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious
+                            onClick={() => handleMyReviewsPageChange(Math.max(0, myReviewsPage - 1))}
+                            className={myReviewsPage === 0 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                          />
+                        </PaginationItem>
+                        {Array.from({ length: myReviewsTotalPages }, (_, i) => (
+                          <PaginationItem key={i}>
+                            <PaginationLink
+                              onClick={() => handleMyReviewsPageChange(i)}
+                              isActive={myReviewsPage === i}
+                              className="cursor-pointer"
+                            >
+                              {i + 1}
+                            </PaginationLink>
+                          </PaginationItem>
+                        ))}
+                        <PaginationItem>
+                          <PaginationNext
+                            onClick={() => handleMyReviewsPageChange(Math.min(myReviewsTotalPages - 1, myReviewsPage + 1))}
+                            className={myReviewsPage >= myReviewsTotalPages - 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  )}
+                </>
+              )}
+            </Section>
+          </div>
+          <div ref={likedReviewsRef}>
+            <Section title="도움돼요 누른 리뷰">
+              {loading ? (
+                <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
+              ) : myLikedReviews.length === 0 ? (
+                <EmptyState message="아직 도움돼요를 누른 리뷰가 없습니다." />
+              ) : (
+                <>
+                  <div className="space-y-3">
+                    {myLikedReviews.map((review) => (
+                      <MyLikedReviewCard key={review.reviewId} review={review} />
+                    ))}
+                  </div>
+                  {likedReviewsTotalPages > 1 && (
+                    <Pagination className="mt-6">
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious
+                            onClick={() => handleLikedReviewsPageChange(Math.max(0, likedReviewsPage - 1))}
+                            className={likedReviewsPage === 0 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                          />
+                        </PaginationItem>
+                        {Array.from({ length: likedReviewsTotalPages }, (_, i) => (
+                          <PaginationItem key={i}>
+                            <PaginationLink
+                              onClick={() => handleLikedReviewsPageChange(i)}
+                              isActive={likedReviewsPage === i}
+                              className="cursor-pointer"
+                            >
+                              {i + 1}
+                            </PaginationLink>
+                          </PaginationItem>
+                        ))}
+                        <PaginationItem>
+                          <PaginationNext
+                            onClick={() => handleLikedReviewsPageChange(Math.min(likedReviewsTotalPages - 1, likedReviewsPage + 1))}
+                            className={likedReviewsPage >= likedReviewsTotalPages - 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  )}
+                </>
+              )}
+            </Section>
+          </div>
         </div>
       </div>
     </div>
