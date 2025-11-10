@@ -74,7 +74,7 @@ async def lifespan(app: FastAPI):
             """)
             if rows:
                 ranking_results = [(row['game_id'], row['player_count']) for row in rows]
-                await update_ranking_cache("all", ranking_results, ttl=settings.SCHEDULE_ALL)
+                await update_ranking_cache(ranking_results, ttl=settings.SCHEDULE_ALL, replace=True)
                 logger.info(f"✅ Redis all 캐시 업데이트 완료: {len(ranking_results)}건")
             else:
                 logger.warning("⚠️ DB에 player_count > 0인 게임이 없습니다.")

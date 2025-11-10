@@ -148,16 +148,16 @@ async def ping_redis() -> bool:
         logger.error(f"Redis ping 실패: {e}")
         return False
 
-async def update_ranking_cache(group: str, rankings: list[tuple[int, int]], ttl: int = 3600):
+async def update_ranking_cache(rankings: list[tuple[int, int]], ttl: int = 3600, replace: bool = False):
     """
-    Redis에 랭킹 캐시 업데이트 (재시도 로직 포함)
-    - Sorted Set에 랭킹 저장
+    Redis에 통합 랭킹 캐시 업데이트 (재시도 로직 포함)
+    - Sorted Set(player_rankings)에 통합 저장
     - 개별 게임의 player_count도 별도로 캐싱
-    
+
     Args:
-        group: 랭킹 그룹 (top100, top500, top1000, all)
         rankings: (game_id, player_count) 리스트
         ttl: 캐시 TTL (초)
+        replace: True이면 기존 랭킹을 삭제 후 전체 갱신
     """
     max_retries = 3
     retry_delay = 1.0
@@ -165,10 +165,10 @@ async def update_ranking_cache(group: str, rankings: list[tuple[int, int]], ttl:
     for attempt in range(max_retries):
         try:
             redis = await get_redis()
-            key = f"player_rankings:{group}"
-            
-            # 기존 데이터 삭제
-            await redis.delete(key)
+            key = "player_rankings"
+
+            if replace:
+                await redis.delete(key)
             
             # Sorted Set에 추가 (score = player_count, member = game_id)
             # 개별 게임의 player_count도 별도로 캐싱
@@ -180,7 +180,8 @@ async def update_ranking_cache(group: str, rankings: list[tuple[int, int]], ttl:
                     # 개별 게임의 player_count 캐싱
                     player_count_key = f"game_player_count:{game_id}"
                     pipe.setex(player_count_key, ttl, str(player_count))
-                pipe.expire(key, ttl)
+                if ttl > 0:
+                    pipe.expire(key, ttl)
                 await pipe.execute()
             
             return
@@ -198,7 +199,7 @@ async def update_ranking_cache(group: str, rankings: list[tuple[int, int]], ttl:
                 logger.error(f"Redis 캐시 업데이트 최종 실패: {e}")
                 raise
 
-async def get_ranking_cache(group: str, limit: int = 100) -> list[tuple[int, int]]:
+async def get_ranking_cache(limit: int = 100) -> list[tuple[int, int]]:
     """
     Redis에서 랭킹 캐시 조회 (재시도 로직 포함)
     
@@ -211,7 +212,7 @@ async def get_ranking_cache(group: str, limit: int = 100) -> list[tuple[int, int
     for attempt in range(max_retries):
         try:
             redis = await get_redis()
-            key = f"player_rankings:{group}"
+            key = "player_rankings"
             
             # ZREVRANGE: score 내림차순으로 조회
             results = await redis.zrevrange(key, 0, limit - 1, withscores=True)

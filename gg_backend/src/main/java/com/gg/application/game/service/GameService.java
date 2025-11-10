@@ -32,6 +32,7 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -138,8 +139,9 @@ public class GameService {
         int p = page < 0 ? 0 : page;
         int s = size < 1 ? 20 : Math.min(size, 100);
         
-        String key = "player_rankings:" + group;
-        log.info("Redis 키 조회 시작: key={}, page={}, size={}", key, p, s);
+        String key = "player_rankings";
+        long groupLimit = resolveGroupLimit(group);
+        log.info("Redis 키 조회 시작: key={}, group={}, page={}, size={}", key, group, p, s);
         
         // Redis에서 전체 개수 조회
         Long totalElements = 0L;
@@ -154,10 +156,29 @@ public class GameService {
                 return createEmptyPageResponse(p, s);
             }
 
+            if (groupLimit > 0) {
+                totalElements = Math.min(totalElements, groupLimit);
+            }
+
+            if (totalElements == 0) {
+                return createEmptyPageResponse(p, s);
+            }
+
             // 페이지네이션 범위 계산
             long start = (long) p * s;
+            if (start >= totalElements) {
+                return createEmptyPageResponse(p, s);
+            }
+
             long end = start + s - 1;
-            
+            if (groupLimit > 0) {
+                end = Math.min(end, groupLimit - 1);
+            }
+
+            if (end < start) {
+                return createEmptyPageResponse(p, s);
+            }
+
             // Redis에서 페이지네이션 범위만 조회 (score는 사용하지 않음, 캐시에서 조회)
             gameIdStrings = zSetOps.reverseRange(key, start, end);
 
@@ -270,6 +291,18 @@ public class GameService {
             map.computeIfAbsent(type, k -> new ArrayList<>()).add(name);
         }
         return map;
+    }
+
+    private long resolveGroupLimit(String group) {
+        if (group == null) {
+            return -1L;
+        }
+        return switch (group.toLowerCase(Locale.ROOT)) {
+            case "top100" -> 100L;
+            case "top500" -> 500L;
+            case "top1000" -> 1000L;
+            default -> -1L;
+        };
     }
 
     static final class SortResolver {

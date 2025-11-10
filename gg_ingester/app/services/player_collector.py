@@ -12,7 +12,7 @@ from aiohttp import (
 
 import logging
 from app.core.config import settings
-from app.db.connection import load_game_ids, save_player_counts
+from app.db.connection import load_game_ids, save_player_counts, load_player_counts
 from app.redis.connection import update_ranking_cache
 
 logger = logging.getLogger(__name__)
@@ -283,28 +283,19 @@ async def collect_players(
         
         logger.info(f"[{group}] ✅ DB 저장 완료: 총 {len(all_results)}건 모두 저장됨 (플레이어 있음 {player_exists}건, 플레이어 없음 {player_zero}건, 수집실패 {collection_failed}건)")
 
-    # Redis에 랭킹 캐시 업데이트 (player_count > 0인 것만)
-    # Redis 실패해도 수집은 성공으로 처리
-    if all_results:
-        # player_count > 0인 것만 필터링하여 랭킹 캐시에 저장
-        ranking_results = [(appid, pc) for appid, pc in all_results if pc > 0]
+    # Redis에 랭킹 캐시 업데이트
+    # 전체 게임의 최신 player_count를 조회하여 항상 교체
+    try:
+        ranking_results = await load_player_counts()
         if ranking_results:
-            # player_count 내림차순 정렬
-            ranking_results.sort(key=lambda x: x[1], reverse=True)
-            # TTL 설정 (그룹별 주기에 맞춰)
-            ttl_map = {
-                "top100": settings.SCHEDULE_TOP100,
-                "top500": settings.SCHEDULE_TOP500,
-                "top1000": settings.SCHEDULE_TOP1000,
-                "all": settings.SCHEDULE_ALL,
-            }
-            ttl = ttl_map.get(group, 3600)
-            try:
-                await update_ranking_cache(group, ranking_results, ttl=ttl)
-                logger.info(f"[{group}] ✅ Redis 캐시 업데이트 완료: {len(ranking_results)}건 (TTL={ttl}초)")
-            except Exception as e:
-                # Redis 실패해도 수집은 성공으로 처리
-                logger.warning(f"[{group}] ⚠️ Redis 캐시 업데이트 실패 (수집은 성공): {e}")
+            ttl = settings.SCHEDULE_ALL
+            await update_ranking_cache(ranking_results, ttl=ttl, replace=True)
+            logger.info(f"[{group}] ✅ Redis 통합 랭킹 캐시 업데이트 완료: {len(ranking_results)}건 (TTL={ttl}초)")
+        else:
+            logger.warning(f"[{group}] ⚠️ DB에 저장된 player_count 데이터가 없어 Redis 캐시를 갱신하지 않습니다.")
+    except Exception as e:
+        # Redis 실패해도 수집은 성공으로 처리
+        logger.warning(f"[{group}] ⚠️ Redis 캐시 업데이트 실패 (수집은 성공): {e}")
 
     success_count = sum(1 for _, pc in all_results if pc > 0)
     return {
