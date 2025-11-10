@@ -147,28 +147,12 @@ public class GameService {
         Long totalElements = 0L;
         Set<String> gameIdStrings;
         try {
-            // Redis 연결 테스트
-            try {
-                redisTemplate.getConnectionFactory().getConnection().ping();
-                log.debug("Redis 연결 성공");
-            } catch (Exception e) {
-                log.error("Redis 연결 실패: {}", e.getMessage(), e);
-                return createEmptyPageResponse(p, s);
-            }
-            
             ZSetOperations<String, String> zSetOps = redisTemplate.opsForZSet();
 
             // 전체 개수 조회
             totalElements = zSetOps.zCard(key);
             if (totalElements == null || totalElements == 0) {
                 log.warn("Redis에서 데이터를 찾을 수 없습니다: key={}. Redis에 키가 존재하는지 확인하세요.", key);
-                // 디버깅: 모든 player_rankings 키 확인
-                try {
-                    Set<String> keys = redisTemplate.keys("player_rankings:*");
-                    log.info("Redis에 존재하는 player_rankings 키들: {}", keys);
-                } catch (Exception e) {
-                    log.debug("Redis 키 목록 조회 실패: {}", e.getMessage());
-                }
                 return createEmptyPageResponse(p, s);
             }
 
