@@ -48,6 +48,7 @@ public class GameService {
     private final MediaRepository mediaRepository;
     private final UserRepository userRepository;
     private final StringRedisTemplate redisTemplate;
+    private final GameCacheService gameCacheService;
     private final SortResolver sortResolver = new SortResolver();
 
     // 비로그인(guest) ⇒ 필터 적용(true)
@@ -83,6 +84,9 @@ public class GameService {
         if (screenshots.isEmpty()) screenshots = null;
         if (movies.isEmpty()) movies = null;
 
+        // rating은 캐시에서 조회
+        Float rating = gameCacheService.getRating(gameId);
+        
         // DTO 새로 생성 (모든 필드 + attributes 채워서)
         return new GameDetailResponseDto(
                 dto.getGameId(), dto.getGameName(), dto.getReleaseDate(),
@@ -90,7 +94,7 @@ public class GameService {
                 dto.getGameDescription(), dto.getPositive(), dto.getNegative(),
                 dto.getIsWindow(), dto.getIsMac(), dto.getIsLinux(),
                 dto.getAveragePlaytime2weeks(), dto.getAveragePlaytimeForever(),
-                dto.getPeakCcu(), dto.getRating(), dto.getLikeCount(),
+                dto.getPeakCcu(), rating, dto.getLikeCount(),
                 byType.getOrDefault("developer", List.of()),
                 byType.getOrDefault("publisher", List.of()),
                 byType.getOrDefault("genre", List.of()),
@@ -195,14 +199,8 @@ public class GameService {
             gameIdToGenres.computeIfAbsent(pair.getGameId(), k -> new ArrayList<>()).add(pair.getName());
         }
 
-        // rating 일괄 조회 (각 게임마다)
-        Map<Long, Float> gameIdToRating = new HashMap<>();
-        for (Long gameId : gameIds) {
-            Float rating = gameRepository.findAvgRatingByGameId(gameId);
-            if (rating != null) {
-                gameIdToRating.put(gameId, rating);
-            }
-        }
+        // rating 일괄 조회 (캐시 사용)
+        Map<Long, Float> gameIdToRating = gameCacheService.getRatings(gameIds);
 
         // DTO 생성
         List<PlayerRankingResponseDto> rankings = new ArrayList<>();
