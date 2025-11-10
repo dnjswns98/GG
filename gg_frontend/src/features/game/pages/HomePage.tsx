@@ -88,7 +88,7 @@ const Home = () => {
     isFetching: isPopularFetching,
   } = useQuery({
     queryKey: ['games', 'rankings', 'home'],
-    queryFn: () => gameApi.getPlayerRankings({ group: 'top100', limit: 8 }),
+    queryFn: () => gameApi.getPlayerRankings({ group: 'top100' }),
     placeholderData: keepPreviousData,
   });
 
