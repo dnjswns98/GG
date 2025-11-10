@@ -263,10 +263,11 @@ export interface PlayerRankingGameItem {
   genres: string[];
 }
 
-export type PlayerRankingApiResponse = PlayerRankingGameItem[];
+export type PlayerRankingApiResponse = PageResponse<PlayerRankingGameItem>;
 
 export interface GetPlayerRankingsParams {
   group?: 'top100' | 'top500' | 'top1000' | 'all';
-  limit?: number;
+  page?: number;
+  size?: number;
 }
 

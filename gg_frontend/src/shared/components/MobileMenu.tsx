@@ -127,6 +127,13 @@ const MobileMenu = ({ isOpen, onClose }: MobileMenuProps) => {
             전체게임
           </Link>
           <Link
+            to="/game/rankings"
+            className={isActive('/games/rankings') ? activeLinkClass : inactiveLinkClass}
+            onClick={() => handleLinkClick('/games/rankings')}
+          >
+            랭킹
+          </Link>
+          <Link
             to={wishlistLink}
             className={isActive(wishlistLink) ? activeLinkClass : inactiveLinkClass}
             onClick={() => handleLinkClick(wishlistLink, true)}
