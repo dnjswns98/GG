@@ -151,6 +151,8 @@ async def ping_redis() -> bool:
 async def update_ranking_cache(group: str, rankings: list[tuple[int, int]], ttl: int = 3600):
     """
     Redis에 랭킹 캐시 업데이트 (재시도 로직 포함)
+    - Sorted Set에 랭킹 저장
+    - 개별 게임의 player_count도 별도로 캐싱
     
     Args:
         group: 랭킹 그룹 (top100, top500, top1000, all)
@@ -169,10 +171,15 @@ async def update_ranking_cache(group: str, rankings: list[tuple[int, int]], ttl:
             await redis.delete(key)
             
             # Sorted Set에 추가 (score = player_count, member = game_id)
+            # 개별 게임의 player_count도 별도로 캐싱
             if rankings:
                 pipe = redis.pipeline()
                 for game_id, player_count in rankings:
+                    # Sorted Set에 추가
                     pipe.zadd(key, {str(game_id): player_count})
+                    # 개별 게임의 player_count 캐싱
+                    player_count_key = f"game_player_count:{game_id}"
+                    pipe.setex(player_count_key, ttl, str(player_count))
                 pipe.expire(key, ttl)
                 await pipe.execute()
             
