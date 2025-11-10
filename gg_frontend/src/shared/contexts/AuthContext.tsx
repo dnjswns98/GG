@@ -170,6 +170,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         } catch (error) {
           console.warn('Failed to fetch avatar during login:', error);
         }
+
+        // 라이브러리 동기화 트리거 (백그라운드)
+        userApi.syncLibrary().catch((error) => {
+          console.warn('Failed to sync library during login:', error);
+        });
       } else {
         console.warn('Unable to determine user information during login');
       }
