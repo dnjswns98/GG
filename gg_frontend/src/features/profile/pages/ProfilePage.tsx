@@ -9,8 +9,6 @@ import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
-import { userApi } from '@/features/profile/api/userApi';
-import { reviewApi } from '@/features/profile/api/reviewApi';
 import { wishlistItemToGame, libraryItemToGame } from '@/features/profile/lib/userGameMappers';
 import MyReviewCard from '@/features/profile/components/MyReviewCard';
 import MyLikedReviewCard from '@/features/profile/components/MyLikedReviewCard';
@@ -218,10 +216,10 @@ const Profile = () => {
   }, [authUser, username, contextLibraryGames]);
 
   // React Query 훅을 사용해 데이터 구독 (중복 호출 방지 + staleTime 적용)
-  const { wishlist, isLoading: wishlistLoading } = useWishlist();
-  const { data: myReviewsPageData, isLoading: myReviewsLoading } = useMyReviews(myReviewsPage, 5);
-  const { data: likedReviewsPageData, isLoading: likedReviewsLoading } = useMyLikedReviews(likedReviewsPage, 5);
-  const { data: userSummaryData, isLoading: summaryLoading } = useUserSummary();
+  const { wishlist } = useWishlist();
+  const { data: myReviewsPageData } = useMyReviews(myReviewsPage, 5);
+  const { data: likedReviewsPageData } = useMyLikedReviews(likedReviewsPage, 5);
+  const { data: userSummaryData } = useUserSummary();
 
   // 훅 데이터가 갱신되면 화면 상태 반영
   useEffect(() => {

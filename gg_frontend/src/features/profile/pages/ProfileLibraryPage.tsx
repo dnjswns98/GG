@@ -5,8 +5,8 @@ import GameCardWithWishlist from '@/features/profile/components/GameCardWithWish
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
-import { userApi } from '@/features/profile/api/userApi';
 import { libraryItemToGame } from '@/features/profile/lib/userGameMappers';
+import { useLibrary } from '@/shared/contexts/LibraryContext';
 
 /**
  * 사용자의 라이브러리에 있는 모든 게임을 표시하는 페이지 컴포넌트입니다.
@@ -15,13 +15,14 @@ import { libraryItemToGame } from '@/features/profile/lib/userGameMappers';
 const ProfileLibrary = () => {
   const { username } = useParams<{ username: string }>();
   const { user } = useAuth();
+  const { libraryGames, isLoading: libraryLoading } = useLibrary();
   const [games, setGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
 
   useEffect(() => {
-    const fetchLibrary = async () => {
+    const init = async () => {
       if (!user) {
         setIsAuthChecked(true);
         setLoading(false);
@@ -36,22 +37,17 @@ const ProfileLibrary = () => {
         return;
       }
 
-      setLoading(true);
-      setError(null);
-
-      try {
-        const library = await userApi.getLibrary();
-        setGames(library.map(libraryItemToGame));
-      } catch (err) {
-        console.error(err);
-        setError('라이브러리를 불러오는 중 문제가 발생했습니다.');
-      } finally {
-        setLoading(false);
-      }
+      // 컨텍스트의 React Query가 자동으로 가져오므로 여기서는 추가 호출을 하지 않습니다.
+      setLoading(false);
     };
 
-    fetchLibrary();
+    init();
   }, [user, username]);
+
+  // 컨텍스트 데이터가 갱신되면 화면 상태 반영
+  useEffect(() => {
+    setGames(libraryGames.map(libraryItemToGame));
+  }, [libraryGames]);
 
   if (!isAuthChecked) {
     return (
@@ -69,7 +65,7 @@ const ProfileLibrary = () => {
     return <EmptyState message={error} />;
   }
 
-  if (loading && games.length === 0) {
+  if ((loading || libraryLoading) && games.length === 0) {
     return (
        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6">
         {Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} />)}
