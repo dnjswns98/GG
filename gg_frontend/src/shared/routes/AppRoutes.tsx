@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import Layout from '@/shared/components/Layout';
 import SuspenseFallback from '@/shared/components/SuspenseFallback';
+import ScrollToTop from '@/shared/components/ScrollToTop';
 
 const HomePage = lazy(() => import('@/features/game/pages/HomePage'));
 const SearchPage = lazy(() => import('@/features/game/pages/SearchPage'));
@@ -23,6 +24,8 @@ const SteamCallbackPage = lazy(() => import('@/features/auth/pages/SteamCallback
 const NotFoundPage = lazy(() => import('@/shared/pages/NotFoundPage'));
 
 export const AppRoutes = () => (
+  <>
+  <ScrollToTop />
   <Suspense fallback={<SuspenseFallback />}>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -44,6 +47,7 @@ export const AppRoutes = () => (
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   </Suspense>
+  </>
 );
 
 export default AppRoutes;
