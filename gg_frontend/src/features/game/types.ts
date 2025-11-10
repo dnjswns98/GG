@@ -98,6 +98,7 @@ export interface Game {
   supported_languages?: string[];
   screenshots?: string[];
   movies?: string[];
+  rank?: number;
 }
 
 export interface GameFilters {
