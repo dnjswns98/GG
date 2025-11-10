@@ -116,3 +116,23 @@ async def save_player_counts(results: list[tuple[int, int]]):
                     updated_at = NOW()
             """, batch)
 
+
+async def load_player_counts(limit: int | None = None) -> list[tuple[int, int]]:
+    """
+    game_players 테이블에서 플레이어 수 목록 조회
+    player_count 기준 내림차순으로 정렬 (동일하면 game_id 오름차순)
+    """
+    pool = await get_pool()
+    query = """
+        SELECT game_id, COALESCE(player_count, 0) AS player_count
+        FROM game_players
+        ORDER BY player_count DESC, game_id
+    """
+    params = []
+    if limit is not None:
+        query += " LIMIT $1"
+        params.append(limit)
+
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(query, *params)
+        return [(int(row["game_id"]), int(row["player_count"])) for row in rows]
