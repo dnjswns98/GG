@@ -1,6 +1,10 @@
 import { api } from '@/shared/api/client';
 import type { WishlistGameItem, LibraryGameItem, UserSummary, TagResponse } from '@/features/profile/types';
 
+export interface UserAvatarResponse {
+  avatarUrl: string;
+}
+
 export const userApi = {
   getWishlist: async (): Promise<WishlistGameItem[]> => {
     const response = await api.get<WishlistGameItem[]>('/api/wishlist/me');
@@ -28,6 +32,10 @@ export const userApi = {
   },
   getUserTags: async (): Promise<TagResponse> => {
     const response = await api.get<TagResponse>('/api/user/tag');
+    return response.data;
+  },
+  getAvatar: async (): Promise<UserAvatarResponse> => {
+    const response = await api.get<UserAvatarResponse>('/api/user/avatar');
     return response.data;
   },
 };

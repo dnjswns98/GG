@@ -48,10 +48,15 @@ public class User {
     @Column(name = "tag_filter_enabled", nullable = false, columnDefinition = "boolean default true")
     private boolean tagFilterEnabled;
 
+    @Column(name = "avatar_url") // 아바타 URL 추가
+    private String avatarUrl;
+
     @Builder
-    public User(Long steamId, String userName) {
+    public User(Long steamId, String userName, String avatarUrl, Boolean tag) {
         this.steamId = steamId;
         this.userName = userName;
+        this.avatarUrl = avatarUrl;
+        this.tagFilterEnabled = tag;
     }
 
     /**
@@ -70,11 +75,22 @@ public class User {
         this.userName = name;
     }
 
+    public void reactivate(String name, String avatarUrl) {
+        this.isDeleted = false;
+        this.deletedAt = null;
+        this.userName = name;
+        this.avatarUrl = avatarUrl;
+    }
+
     /**
      * 닉네임 변경 등 업데이트 시 호출
      */
     public void updateUserName(String newName) {
         this.userName = newName;
+    }
+
+    public void updateAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
     }
 
     public void updateRefreshToken(String refreshToken) {

@@ -1,6 +1,6 @@
 import { User, UserSummary } from '@/features/profile/types';
 import ImageWithFallback from '@/shared/components/ImageWithFallback';
-import { Heart, Star, LogOut, MessageSquare, ThumbsUp } from 'lucide-react';
+import { Heart, Star, LogOut, MessageSquare, ThumbsUp, User as UserIcon } from 'lucide-react';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -27,11 +27,17 @@ const ProfileHeader = ({ user, wishlistCount, libraryCount, userSummary }: Profi
 
   return (
     <div className="bg-surface p-8 rounded-xl shadow-soft flex flex-col md:flex-row items-center gap-8">
-      <ImageWithFallback
-        src={user.avatarUrl || ''}
-        alt={`${user.user_name}의 아바타`}
-        className="w-32 h-32 rounded-full object-cover border-4 border-accent"
-      />
+      {user.avatarUrl ? (
+        <ImageWithFallback
+          src={user.avatarUrl}
+          alt={`${user.user_name}의 아바타`}
+          className="w-32 h-32 rounded-md object-cover border-4 border-accent"
+        />
+      ) : (
+        <div className="w-32 h-32 rounded-md bg-muted border-4 border-accent flex items-center justify-center">
+          <UserIcon className="w-16 h-16 text-muted-foreground" />
+        </div>
+      )}
       <div className="flex-1 text-center md:text-left">
         <div className="flex items-start justify-between">
           <div>

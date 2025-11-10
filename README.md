@@ -1,4 +1,4 @@
-# SSAFY 12기 자율 프로젝트 - D106팀
+# SSAFY 13기 자율 프로젝트 - D106팀
 
 SSAFY 13기 자율 프로젝트 D106팀의 공식 Repository입니다.
 
