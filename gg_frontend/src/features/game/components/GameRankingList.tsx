@@ -48,23 +48,25 @@ const GameRankingList = ({ games, isLoading }: GameRankingListProps) => {
   }
 
   return (
-    <div className="flex flex-col w-full text-sm md:text-base">
-      <div className="grid grid-cols-[auto_1fr_auto_auto] gap-4 px-4 py-2 text-muted-foreground text-xs md:text-sm border-b border-border/50 mb-2">
-        <div className="w-8 text-center">순위</div>
+    <div className="flex flex-col w-full text-sm">
+      <div className="grid grid-cols-[auto_1fr_auto_auto] gap-x-2 sm:gap-x-4 px-2 sm:px-4 py-2 text-muted-foreground text-xs border-b border-border/50 mb-2">
+        <div className="w-8 text-center">#</div>
         <div>게임</div>
-        <div className="w-[100px] md:w-[150px] text-right">가격</div>
-        <div className="w-[100px] md:w-[150px] text-right">현재 플레이어 수</div>
+        <div className="w-[80px] sm:w-[100px] md:w-[150px] text-right">가격</div>
+        <div className="w-[80px] sm:w-[100px] md:w-[150px] text-right">
+          <span className="hidden sm:inline">현재 </span>플레이어
+        </div>
       </div>
 
       <div className="flex flex-col gap-1">
         {games.map((game, index) => (
           <div
             key={game.game_id}
-            onClick={() => navigate(`/game/${game.game_id}`)}
-            className="grid grid-cols-[auto_1fr_auto_auto] gap-4 items-center px-4 py-2 hover:bg-accent/50 rounded-lg cursor-pointer transition-colors group"
+            onClick={() => navigate(`/games/${game.game_id}`)}
+            className="grid grid-cols-[auto_1fr_auto_auto] gap-x-2 sm:gap-x-4 items-center px-2 sm:px-4 py-2 hover:bg-accent/50 rounded-lg cursor-pointer transition-colors group"
           >
             <div className="w-8 text-center font-bold text-lg text-muted-foreground group-hover:text-foreground">
-              {index + 1}
+              {game.rank ?? index + 1}
             </div>
 
             <div className="flex items-center gap-3 min-w-0">
@@ -73,15 +75,16 @@ const GameRankingList = ({ games, isLoading }: GameRankingListProps) => {
                 alt={game.game_name}
                 className="w-[120px] h-[45px] object-cover rounded hidden sm:block"
               />
-              <span className="font-medium truncate">{game.game_name}</span>
+              <span className="font-medium truncate text-xs sm:text-sm">{game.game_name}</span>
             </div>
 
-            <div className="w-[100px] md:w-[150px] text-right flex justify-end items-center">
+            <div className="w-[80px] sm:w-[100px] md:w-[150px] text-right flex justify-end items-center text-xs sm:text-sm">
               {renderPrice(game)}
             </div>
 
-            <div className="w-[100px] md:w-[150px] text-right text-foreground/80">
-              {formatNumber(game.peak_ccu)} 명
+            <div className="w-[80px] sm:w-[100px] md:w-[150px] text-right text-foreground/80 text-xs sm:text-sm">
+              {formatNumber(game.peak_ccu)}
+              <span className="hidden sm:inline"> 명</span>
             </div>
           </div>
         ))}

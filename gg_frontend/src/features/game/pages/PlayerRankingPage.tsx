@@ -1,23 +1,22 @@
 // src/pages/PlayerRankingPage.tsx (또는 해당 파일 경로)
 
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Game, PlayerRankingGameItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
-// import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist'; // 제거
-// import SkeletonCard from '@/shared/components/SkeletonCard'; // 제거
-import GameRankingList from '@/features/game/components/GameRankingList'; // 추가
+import GameRankingList from '@/features/game/components/GameRankingList';
 import EmptyState from '@/shared/components/EmptyState';
 import { Button } from '@/shared/components/ui/button';
 import { getSafeList } from '@/shared/lib/utils';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 type RankingGroup = 'top100' | 'top500' | 'top1000' | 'all';
 
-const rankingGroups: { id: RankingGroup; label: string; limit: number }[] = [
+const rankingGroups: { id: RankingGroup; label: string; limit?: number }[] = [
   { id: 'top100', label: 'Top 100', limit: 100 },
   { id: 'top500', label: 'Top 500', limit: 500 },
   { id: 'top1000', label: 'Top 1000', limit: 1000 },
-  { id: 'all', label: '전체', limit: 100 },
+  { id: 'all', label: '전체' },
 ];
 
 // PlayerRankingGameItem을 Game 타입으로 변환하는 함수 (peak_ccu에 playerCount 매핑)
@@ -44,10 +43,16 @@ const playerRankingItemToGame = (item: PlayerRankingGameItem): Game => ({
   created_at: '',
   updated_at: '',
   is_deleted: false,
+  rank: item.rank,
 });
 
 const PlayerRankingPage = () => {
   const [selectedGroup, setSelectedGroup] = useState<RankingGroup>('top100');
+  const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    setPage(0);
+  }, [selectedGroup]);
 
   const { data, isPending, isFetching } = useQuery({
     queryKey: ['games', 'rankings', selectedGroup],
@@ -60,8 +65,23 @@ const PlayerRankingPage = () => {
     },
   });
 
-  const games = getSafeList<PlayerRankingGameItem>(data).map(playerRankingItemToGame);
+  const allGames = getSafeList<PlayerRankingGameItem>(data).map(playerRankingItemToGame);
   const isInitialLoading = !data && isPending;
+
+  const pageSize = 100;
+  const paginatableGroups: RankingGroup[] = ['top500', 'top1000', 'all'];
+  const needsPagination = paginatableGroups.includes(selectedGroup);
+
+  const paginatedGames = useMemo(() => {
+    if (needsPagination) {
+      const start = page * pageSize;
+      const end = start + pageSize;
+      return allGames.slice(start, end);
+    }
+    return allGames;
+  }, [allGames, page, selectedGroup, needsPagination]);
+
+  const totalPages = needsPagination ? Math.ceil(allGames.length / pageSize) : 1;
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -92,13 +112,37 @@ const PlayerRankingPage = () => {
         </div>
       )}
 
-      {games.length > 0 || isInitialLoading ? (
-        // GameRankingList 컴포넌트 사용
-        // offset을 계산하여 순위를 올바르게 표시 (필요하다면 GameRankingList에 startRank prop 추가 고려)
-        <GameRankingList games={games} isLoading={isInitialLoading} />
+      {paginatedGames.length > 0 || isInitialLoading ? (
+        <GameRankingList games={paginatedGames} isLoading={isInitialLoading} />
       ) : (
         <div className="mt-8">
           <EmptyState message={'랭킹 정보를 불러올 수 없습니다.'} />
+        </div>
+      )}
+
+      {needsPagination && totalPages > 1 && (
+        <div className="flex justify-center items-center gap-2 mt-6">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setPage(p => Math.max(0, p - 1))}
+            disabled={page === 0}
+          >
+            <ChevronLeft className="w-4 h-4 mr-1" />
+            이전
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            {page + 1} / {totalPages}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
+            disabled={page >= totalPages - 1}
+          >
+            다음
+            <ChevronRight className="w-4 h-4 ml-1" />
+          </Button>
         </div>
       )}
     </div>
