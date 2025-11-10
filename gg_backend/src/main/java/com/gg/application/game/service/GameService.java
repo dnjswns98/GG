@@ -145,7 +145,7 @@ public class GameService {
         
         // Redis에서 전체 개수 조회
         Long totalElements = 0L;
-        Set<ZSetOperations.TypedTuple<String>> tuples;
+        Set<String> gameIdStrings;
         try {
             // Redis 연결 테스트
             try {
@@ -176,12 +176,12 @@ public class GameService {
             long start = (long) p * s;
             long end = start + s - 1;
             
-            // Redis에서 페이지네이션 범위만 조회 (score가 높은 순서대로)
-            tuples = zSetOps.reverseRangeWithScores(key, start, end);
+            // Redis에서 페이지네이션 범위만 조회 (score는 사용하지 않음, 캐시에서 조회)
+            gameIdStrings = zSetOps.reverseRange(key, start, end);
 
-            log.info("Redis 조회 결과: key={}, totalElements={}, tuples size={}", key, totalElements, tuples != null ? tuples.size() : 0);
+            log.info("Redis 조회 결과: key={}, totalElements={}, gameIds size={}", key, totalElements, gameIdStrings != null ? gameIdStrings.size() : 0);
 
-            if (tuples == null || tuples.isEmpty()) {
+            if (gameIdStrings == null || gameIdStrings.isEmpty()) {
                 return createEmptyPageResponse(p, s);
             }
         } catch (Exception e) {
@@ -191,9 +191,12 @@ public class GameService {
 
         // 게임 ID 리스트 수집
         List<Long> gameIds = new ArrayList<>();
-        for (ZSetOperations.TypedTuple<String> tuple : tuples) {
-            Long gameId = Long.parseLong(tuple.getValue());
-            gameIds.add(gameId);
+        for (String gameIdString : gameIdStrings) {
+            try {
+                gameIds.add(Long.parseLong(gameIdString));
+            } catch (NumberFormatException e) {
+                log.warn("게임 ID 파싱 실패: gameIdString={}", gameIdString);
+            }
         }
 
         // Redis에서 개별 게임의 player_count 일괄 조회
