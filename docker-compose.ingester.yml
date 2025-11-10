@@ -1,0 +1,19 @@
+services:
+  ingester:
+    build: ./gg_ingester
+    image: ingester-app:latest
+    container_name: gg_ingester
+    env_file: ./gg_ingester/.env
+    environment:
+      - TZ=${TZ}
+    expose:
+      - "8001"
+    restart: unless-stopped
+    networks:
+      - edge-net
+
+networks:
+  edge-net:
+    external: true
+    name: edge-net
+
