@@ -84,14 +84,17 @@ SELECT
     g.average_playtime_2weeks,
     g.average_playtime_forever,
     g.release_date,
+    COALESCE(gp.player_count, 0) AS player_count,
     COALESCE( string_agg(DISTINCT a.name, ' ' ORDER BY a.name)
               FILTER (WHERE a.name IS NOT NULL), '' ) AS attributes_text,
     COALESCE(g.game_description, '') AS description_text
 FROM games g
 LEFT JOIN game_attributes ga ON ga.game_id = g.game_id
 LEFT JOIN attributes a       ON a.attribute_id = ga.attribute_id
+LEFT JOIN game_players gp    ON gp.game_id = g.game_id
 GROUP BY g.game_id, g.like_count, g.peak_ccu,
-         g.average_playtime_2weeks, g.average_playtime_forever, g.release_date
+         g.average_playtime_2weeks, g.average_playtime_forever, g.release_date,
+         gp.player_count
 ;
 """
 
@@ -213,16 +216,17 @@ items_meta = items_meta.dropna(subset=["row"]).sort_values("row").reset_index(dr
 X = X[items_meta.index.values]  # numpy array 인덱싱
 X = sparse.csr_matrix(X)  # 최종적으로 sparse matrix로 변환
 
-# ---------- 전역 메타(pop_z, engage_z, days_since_release) ----------
+# ---------- 전역 메타(pop_z, engage_z, days_since_release, player_count_z) ----------
 print("[5/6] Computing global meta features...")
-for c in ["like_count","peak_ccu","average_playtime_2weeks","average_playtime_forever"]:
+for c in ["like_count","peak_ccu","average_playtime_2weeks","average_playtime_forever","player_count"]:
     items_meta[c] = items_meta[c].fillna(0)
 
-pop_raw = np.log1p(items_meta["like_count"]) + np.log1p(items_meta["peak_ccu"])
+pop_raw = np.log1p(items_meta["like_count"]) + np.log1p(items_meta["peak_ccu"]) + np.log1p(items_meta["player_count"])
 eng_raw = np.log1p(items_meta["average_playtime_2weeks"] + items_meta["average_playtime_forever"])
 
 items_meta["pop_z"] = zscore(pop_raw)
 items_meta["engage_z"] = zscore(eng_raw)
+items_meta["player_count_z"] = zscore(np.log1p(items_meta["player_count"]))
 items_meta["days_since_release"] = items_meta["release_date"].apply(to_days_since)
 
 item_meta = []
@@ -231,6 +235,7 @@ for _, r in items_meta.iterrows():
         "game_id": int(r["game_id"]),
         "pop_z": float(r["pop_z"]),
         "engage_z": float(r["engage_z"]),
+        "player_count_z": float(r["player_count_z"]),
         "days_since_release": None if pd.isna(r["days_since_release"]) else int(r["days_since_release"])
     })
 
