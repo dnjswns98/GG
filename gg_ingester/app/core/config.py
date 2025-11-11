@@ -33,10 +33,8 @@ class Settings(BaseSettings):
     COLLECTOR_WARM_DELAY: float = 0.8
 
     # Schedule intervals (seconds)
-    SCHEDULE_TOP100: int = 300   # 5분
-    SCHEDULE_TOP500: int = 900   # 15분
-    SCHEDULE_TOP1000: int = 3600 # 1시간
-    SCHEDULE_ALL: int = 86400    # 24시간
+    SCHEDULE_TOP1000: int = 300  # 5분 (상위 1000개)
+    SCHEDULE_OTHERS: int = 600   # 10분 (나머지)
 
     model_config = {
         "env_file": ".env",

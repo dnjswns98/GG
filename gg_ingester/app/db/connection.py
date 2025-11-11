@@ -25,7 +25,7 @@ async def close_pool():
         await _pool.close()
         _pool = None
 
-async def load_game_ids(limit: int | None = None, offset: int = 0, by_player_count: bool = False) -> list[int]:
+async def load_game_ids(limit: int | None = None, offset: int = 0, by_player_count: bool = False, exclude_ids: list[int] | None = None) -> list[int]:
     """
     games 테이블에서 game_id 목록 조회
     
@@ -33,8 +33,12 @@ async def load_game_ids(limit: int | None = None, offset: int = 0, by_player_cou
         limit: 조회할 게임 수 (None이면 전체)
         offset: 오프셋
         by_player_count: True면 player_count 기준 내림차순, False면 game_id 순서
+        exclude_ids: 제외할 game_id 목록
     """
     pool = await get_pool()
+    
+    params = []
+    param_idx = 1
     
     if by_player_count:
         # player_count 기준으로 상위 N개 조회
@@ -43,22 +47,35 @@ async def load_game_ids(limit: int | None = None, offset: int = 0, by_player_cou
             FROM game_players gp
             INNER JOIN games g ON gp.game_id = g.game_id
             WHERE g.is_deleted = false
-            ORDER BY gp.player_count DESC NULLS LAST, gp.game_id
         """
+        if exclude_ids:
+            query += f" AND gp.game_id != ALL(${param_idx}::int[])"
+            params.append(exclude_ids)
+            param_idx += 1
+        query += " ORDER BY gp.player_count DESC NULLS LAST, gp.game_id"
     else:
         # game_id 순서로 조회
         query = """
             SELECT game_id 
             FROM games 
             WHERE is_deleted = false
-            ORDER BY game_id
         """
+        if exclude_ids:
+            query += f" AND game_id != ALL(${param_idx}::int[])"
+            params.append(exclude_ids)
+            param_idx += 1
+        query += " ORDER BY game_id"
     
     if limit:
-        query += f" LIMIT {limit} OFFSET {offset}"
+        query += f" LIMIT ${param_idx}"
+        params.append(limit)
+        param_idx += 1
+    if offset > 0:
+        query += f" OFFSET ${param_idx}"
+        params.append(offset)
     
     async with pool.acquire() as conn:
-        rows = await conn.fetch(query)
+        rows = await conn.fetch(query, *params)
         return [row['game_id'] for row in rows]
 
 async def check_need_full_collection() -> bool:

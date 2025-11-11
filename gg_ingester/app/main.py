@@ -60,72 +60,59 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.error(f"❌ 초기 전체 수집 실패: {e}")
     
-    # 첫 실행 시 all 캐시 업데이트 (전체 수집이 필요하지 않아도 실행)
+    # 첫 실행 시 전체 게임 수집 및 Redis 랭킹 캐시 업데이트
     try:
-        logger.info("🔄 첫 실행 시 Redis all 캐시 업데이트 시작...")
-        # DB에서 모든 게임의 player_count 조회
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            rows = await conn.fetch("""
-                SELECT game_id, player_count 
-                FROM game_players 
-                WHERE player_count > 0 
-                ORDER BY player_count DESC
-            """)
-            if rows:
-                ranking_results = [(row['game_id'], row['player_count']) for row in rows]
-                await update_ranking_cache(ranking_results, ttl=settings.SCHEDULE_ALL, replace=True)
-                logger.info(f"✅ Redis all 캐시 업데이트 완료: {len(ranking_results)}건")
-            else:
-                logger.warning("⚠️ DB에 player_count > 0인 게임이 없습니다.")
+        logger.info("🔄 첫 실행 시 전체 게임 수집 및 Redis 랭킹 캐시 업데이트 시작...")
+        await collect_players(limit=None, group="all")
+        logger.info("✅ 첫 실행 시 전체 게임 수집 완료 (Redis 랭킹 캐시 자동 업데이트됨)")
     except Exception as e:
-        logger.error(f"❌ Redis all 캐시 업데이트 실패: {e}")
+        logger.error(f"❌ 첫 실행 시 전체 게임 수집 실패: {e}")
+        # 실패 시 DB에서 기존 데이터로 캐시 업데이트 시도
+        try:
+            logger.info("🔄 DB에서 기존 데이터로 Redis 랭킹 캐시 업데이트 시도...")
+            from app.db.connection import load_player_counts
+            ranking_results = await load_player_counts()
+            if ranking_results:
+                await update_ranking_cache(ranking_results, ttl=settings.SCHEDULE_OTHERS, replace=True)
+                logger.info(f"✅ Redis 랭킹 캐시 업데이트 완료: {len(ranking_results)}건")
+            else:
+                logger.warning("⚠️ DB에 player_count 데이터가 없습니다.")
+        except Exception as e2:
+            logger.error(f"❌ Redis 랭킹 캐시 업데이트 실패: {e2}")
     
     # 스케줄러 시작
     scheduler = AsyncIOScheduler()
     
-    # 상위 100: 5분마다
-    scheduler.add_job(
-        collect_players,
-        IntervalTrigger(seconds=settings.SCHEDULE_TOP100),
-        kwargs={"limit": 100, "group": "top100"},
-        id="collect_top100",
-        replace_existing=True,
-    )
+    # 상위 1000개: 5분마다 (player_count 수집 후 전체 랭킹 캐시 자동 업데이트)
+    async def collect_top1000():
+        await collect_players(limit=1000, group="상위 1000개")
     
-    # 상위 500: 15분마다
     scheduler.add_job(
-        collect_players,
-        IntervalTrigger(seconds=settings.SCHEDULE_TOP500),
-        kwargs={"limit": 500, "group": "top500"},
-        id="collect_top500",
-        replace_existing=True,
-    )
-    
-    # 상위 1000: 1시간마다
-    scheduler.add_job(
-        collect_players,
+        collect_top1000,
         IntervalTrigger(seconds=settings.SCHEDULE_TOP1000),
-        kwargs={"limit": 1000, "group": "top1000"},
         id="collect_top1000",
         replace_existing=True,
     )
     
-    # 전체: 24시간마다
+    # 나머지 게임들: 10분마다 (상위 1000개를 제외한 나머지 수집 후 전체 랭킹 캐시 자동 업데이트)
+    async def collect_remaining():
+        # 상위 1000개의 game_id 조회
+        top1000_ids = await load_game_ids(limit=1000, by_player_count=True)
+        # 상위 1000개를 제외한 나머지 수집
+        await collect_players(limit=None, group="나머지 게임들", exclude_ids=top1000_ids)
+    
     scheduler.add_job(
-        collect_players,
-        IntervalTrigger(seconds=settings.SCHEDULE_ALL),
-        kwargs={"limit": None, "group": "all"},
-        id="collect_all",
+        collect_remaining,
+        IntervalTrigger(seconds=settings.SCHEDULE_OTHERS),
+        id="collect_remaining",
         replace_existing=True,
     )
     
     scheduler.start()
     logger.info("✅ 스케줄러 시작됨")
-    logger.info(f"  - 상위 100: {settings.SCHEDULE_TOP100}초마다")
-    logger.info(f"  - 상위 500: {settings.SCHEDULE_TOP500}초마다")
-    logger.info(f"  - 상위 1000: {settings.SCHEDULE_TOP1000}초마다")
-    logger.info(f"  - 전체: {settings.SCHEDULE_ALL}초마다")
+    logger.info(f"  - 상위 1000개: {settings.SCHEDULE_TOP1000}초마다 (5분)")
+    logger.info(f"  - 나머지 게임들: {settings.SCHEDULE_OTHERS}초마다 (10분)")
+    logger.info("  - 상위 100/500은 REST API에서만 사용 (캐싱 없음)")
     
     yield
     

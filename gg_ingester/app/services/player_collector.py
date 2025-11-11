@@ -157,6 +157,7 @@ async def run_batch(appids, key, session, retries, backoff_base, backoff_max, co
 async def collect_players(
     limit: int | None = None,
     group: str = "all",
+    exclude_ids: list[int] | None = None,
     start_conc: int | None = None,
     max_conc: int | None = None,
     window: int | None = None,
@@ -171,7 +172,8 @@ async def collect_players(
     
     Args:
         limit: 수집할 게임 수 (None이면 전체)
-        group: 그룹 이름 (top100, top500, top1000, all)
+        group: 그룹 이름 (로깅용)
+        exclude_ids: 제외할 game_id 목록 (나머지 게임 수집 시 사용)
         start_conc, max_conc, window, target_rlr, retries, backoff_base, backoff_max, warm_delay: 수집 설정
     
     Returns:
@@ -190,7 +192,7 @@ async def collect_players(
     # DB에서 game_id 목록 조회
     # 상위 N개 수집 시 player_count 기준으로 조회
     by_player_count = limit is not None and limit <= 1000
-    appids = await load_game_ids(limit=limit, by_player_count=by_player_count)
+    appids = await load_game_ids(limit=limit, by_player_count=by_player_count, exclude_ids=exclude_ids)
     total = len(appids)
     if total == 0:
         return {
@@ -284,11 +286,12 @@ async def collect_players(
         logger.info(f"[{group}] ✅ DB 저장 완료: 총 {len(all_results)}건 모두 저장됨 (플레이어 있음 {player_exists}건, 플레이어 없음 {player_zero}건, 수집실패 {collection_failed}건)")
 
     # Redis에 랭킹 캐시 업데이트
-    # 전체 게임의 최신 player_count를 조회하여 항상 교체
+    # player_count 저장 후 항상 전체 게임의 최신 player_count를 조회하여 랭킹 캐시 교체
     try:
         ranking_results = await load_player_counts()
         if ranking_results:
-            ttl = settings.SCHEDULE_ALL
+            # 상위 1000개 수집 시에는 5분 TTL, 나머지는 10분 TTL
+            ttl = settings.SCHEDULE_TOP1000 if limit == 1000 else settings.SCHEDULE_OTHERS
             await update_ranking_cache(ranking_results, ttl=ttl, replace=True)
             logger.info(f"[{group}] ✅ Redis 통합 랭킹 캐시 업데이트 완료: {len(ranking_results)}건 (TTL={ttl}초)")
         else:
