@@ -53,7 +53,9 @@ const AllGamesPage = () => {
     queryFn: () => gameApi.getGames({
       size: 24,
       page,
-      ...filters
+      ...filters,
+      sort: filters.sort || 'releaseDate',
+      order: filters.order || 'desc',
     }),
     placeholderData: keepPreviousData,
   });
