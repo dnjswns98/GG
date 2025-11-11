@@ -44,7 +44,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
 
     try {
       // Get user ID (use steam_id if available, otherwise user_id, or 'guest')
-      const userId = user?.steam_id?.toString() || user?.user_id?.toString() || 'guest';
+      const userId = user?.user_id?.toString() || user?.steam_id?.toString() || 'guest';
 
       const response = await chatApi.sendMessage(userId, inputMessage);
 
