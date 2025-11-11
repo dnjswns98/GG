@@ -63,6 +63,7 @@ public class GameFilterPredicates {
                 .or(g.gameName.containsIgnoreCase("girl"))
                 .or(g.gameName.containsIgnoreCase("pretty"))
                 .or(g.gameName.containsIgnoreCase("dominatrixes"))
-                .or(g.gameName.containsIgnoreCase("live2d"));
+                .or(g.gameName.containsIgnoreCase("live2d"))
+                .or(g.gameName.containsIgnoreCase("playtest"));
     }
 }
