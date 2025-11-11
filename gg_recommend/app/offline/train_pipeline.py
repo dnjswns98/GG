@@ -4,6 +4,7 @@ import pandas as pd
 from datetime import datetime, timezone
 from dotenv import load_dotenv
 from scipy import sparse
+from scipy import stats
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.decomposition import TruncatedSVD
 
@@ -31,6 +32,33 @@ def to_days_since(d):
     if pd.isna(d): return None
     dt = pd.to_datetime(d).to_pydatetime().replace(tzinfo=timezone.utc)
     return int((datetime.now(timezone.utc) - dt).days)
+
+def bayesian_review_score(positive, negative, min_votes=10, prior_mean=0.7):
+    """
+    베이지안 평균으로 리뷰 점수 계산
+    표본이 적으면 전체 평균에 가깝게, 많을수록 실제 비율에 가까워짐
+    
+    Args:
+        positive: 긍정 리뷰 수 (rating >= 4)
+        negative: 부정 리뷰 수 (rating <= 2)
+        min_votes: 신뢰할 수 있는 최소 리뷰 수 (C 값)
+        prior_mean: 사전 평균 (전체 게임의 평균 긍정 비율)
+    
+    Returns:
+        0.0 ~ 1.0 사이의 점수
+    """
+    total = positive + negative
+    if total == 0:
+        return prior_mean  # 리뷰가 없으면 사전 평균 반환
+    
+    # 실제 비율
+    observed_ratio = positive / total
+    
+    # 베이지안 평균 = (C * prior_mean + total * observed_ratio) / (C + total)
+    # C가 클수록 사전 평균에 더 가까워짐
+    bayesian_score = (min_votes * prior_mean + total * observed_ratio) / (min_votes + total)
+    
+    return bayesian_score
 
 # ---------- DB → DataFrame ----------
 from sqlalchemy import create_engine, text
@@ -76,6 +104,7 @@ LEFT JOIN helpful_signed h ON h.user_id = p.user_id AND h.game_id = p.game_id
 
 # 2) items_meta (전역 메타 + 텍스트)
 # 속성(장르/태그)과 설명을 분리하여 가중치를 다르게 적용
+# reviews 테이블에서 rating을 기반으로 긍정/부정 개수 계산
 SQL_ITEMS_META = """
 SELECT
     g.game_id,
@@ -84,14 +113,20 @@ SELECT
     g.average_playtime_2weeks,
     g.average_playtime_forever,
     g.release_date,
+    COALESCE(gp.player_count, 0) AS player_count,
+    COALESCE(SUM(CASE WHEN r.rating >= 4 THEN 1 ELSE 0 END), 0) AS positive,
+    COALESCE(SUM(CASE WHEN r.rating <= 2 THEN 1 ELSE 0 END), 0) AS negative,
     COALESCE( string_agg(DISTINCT a.name, ' ' ORDER BY a.name)
               FILTER (WHERE a.name IS NOT NULL), '' ) AS attributes_text,
     COALESCE(g.game_description, '') AS description_text
 FROM games g
 LEFT JOIN game_attributes ga ON ga.game_id = g.game_id
 LEFT JOIN attributes a       ON a.attribute_id = ga.attribute_id
+LEFT JOIN game_players gp    ON gp.game_id = g.game_id
+LEFT JOIN reviews r          ON r.game_id = g.game_id
 GROUP BY g.game_id, g.like_count, g.peak_ccu,
-         g.average_playtime_2weeks, g.average_playtime_forever, g.release_date
+         g.average_playtime_2weeks, g.average_playtime_forever, g.release_date,
+         gp.player_count
 ;
 """
 
@@ -213,16 +248,34 @@ items_meta = items_meta.dropna(subset=["row"]).sort_values("row").reset_index(dr
 X = X[items_meta.index.values]  # numpy array 인덱싱
 X = sparse.csr_matrix(X)  # 최종적으로 sparse matrix로 변환
 
-# ---------- 전역 메타(pop_z, engage_z, days_since_release) ----------
+# ---------- 전역 메타(pop_z, engage_z, days_since_release, player_count_z, review_score_z) ----------
 print("[5/6] Computing global meta features...")
-for c in ["like_count","peak_ccu","average_playtime_2weeks","average_playtime_forever"]:
+for c in ["like_count","peak_ccu","average_playtime_2weeks","average_playtime_forever","player_count","positive","negative"]:
     items_meta[c] = items_meta[c].fillna(0)
 
-pop_raw = np.log1p(items_meta["like_count"]) + np.log1p(items_meta["peak_ccu"])
+pop_raw = np.log1p(items_meta["like_count"]) + np.log1p(items_meta["peak_ccu"]) + np.log1p(items_meta["player_count"])
 eng_raw = np.log1p(items_meta["average_playtime_2weeks"] + items_meta["average_playtime_forever"])
+
+# 전체 게임의 평균 긍정 비율 계산 (사전 평균)
+total_positive = items_meta["positive"].sum()
+total_negative = items_meta["negative"].sum()
+prior_mean = total_positive / (total_positive + total_negative) if (total_positive + total_negative) > 0 else 0.7
+
+# 베이지안 평균으로 리뷰 점수 계산
+items_meta["review_score"] = items_meta.apply(
+    lambda row: bayesian_review_score(
+        int(row.get("positive", 0)),
+        int(row.get("negative", 0)),
+        min_votes=10,
+        prior_mean=prior_mean
+    ),
+    axis=1
+)
 
 items_meta["pop_z"] = zscore(pop_raw)
 items_meta["engage_z"] = zscore(eng_raw)
+items_meta["player_count_z"] = zscore(np.log1p(items_meta["player_count"]))
+items_meta["review_score_z"] = zscore(items_meta["review_score"])
 items_meta["days_since_release"] = items_meta["release_date"].apply(to_days_since)
 
 item_meta = []
@@ -231,6 +284,11 @@ for _, r in items_meta.iterrows():
         "game_id": int(r["game_id"]),
         "pop_z": float(r["pop_z"]),
         "engage_z": float(r["engage_z"]),
+        "player_count_z": float(r["player_count_z"]),
+        "review_score": float(r["review_score"]),  # 베이지안 평균 (0.0~1.0)
+        "review_score_z": float(r["review_score_z"]),  # Z-score 정규화
+        "positive": int(r["positive"]),  # 설명 생성용
+        "negative": int(r["negative"]),  # 설명 생성용
         "days_since_release": None if pd.isna(r["days_since_release"]) else int(r["days_since_release"])
     })
 

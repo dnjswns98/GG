@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     GAMMA: float = 0.15
     DELTA: float = 0.1
     KAPPA: float = 0.2
+    ZETA: float = 0.1  # review_score_z 가중치 (리뷰 점수)
 
     CF_K: int = 200
     CB_TOPM: int = 500

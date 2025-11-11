@@ -196,6 +196,24 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None) -> s
         elif days is not None and days < 180:
             explanations.append("최근 출시된 게임")
     
+    # 리뷰 점수 확인 (베이지안 평균)
+    review_score = score_info.get("review_score", 0.0)
+    positive = score_info.get("positive", 0)
+    negative = score_info.get("negative", 0)
+    total_reviews = positive + negative
+    
+    if total_reviews > 0:
+        if review_score >= 0.95:
+            explanations.append("압도적으로 긍정적인 평가를 받은 게임")
+        elif review_score >= 0.80:
+            explanations.append("매우 긍정적인 평가를 받은 게임")
+        elif review_score >= 0.70:
+            explanations.append("대체로 긍정적인 평가를 받은 게임")
+        elif review_score < 0.40:
+            explanations.append("부정적인 평가가 많은 게임")
+        elif review_score < 0.50:
+            explanations.append("복합적인 평가를 받은 게임")
+    
     # 최종 설명 조합
     if explanations:
         if len(explanations) == 1:
@@ -216,6 +234,7 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None) -> s
 def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[int] = None) -> dict:
     alpha = settings.ALPHA; beta = settings.BETA
     gamma = settings.GAMMA; delta = settings.DELTA; kappa = settings.KAPPA
+    zeta = settings.ZETA  # review_score_z 가중치
     TOPN = topn or settings.FINAL_TOPN
 
     # 1) 최근 상호작용
@@ -275,6 +294,10 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
                 "freshness": freshness(m.get("days_since_release")),
                 "popularity": m.get("pop_z", 0.0),
                 "engagement": m.get("engage_z", 0.0),
+                "review_score": m.get("review_score", 0.0),
+                "review_score_z": m.get("review_score_z", 0.0),
+                "positive": m.get("positive", 0),
+                "negative": m.get("negative", 0),
                 "final_score": 0.0,
                 "days_since_release": m.get("days_since_release")
             }
@@ -310,9 +333,10 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         fresh = freshness(m.get("days_since_release"))
         pop = m.get("pop_z", 0.0)
         eng = m.get("engage_z", 0.0)
+        review_score_z = m.get("review_score_z", 0.0)  # 베이지안 평균 z-score
         dislike_pen = m.get("dislike_overlap", 0.0)  # 있다면 ETL에서 주입
 
-        final = alpha*cfz + (1-alpha)*cbz + beta*fresh + gamma*pop + delta*eng - kappa*dislike_pen
+        final = alpha*cfz + (1-alpha)*cbz + beta*fresh + gamma*pop + delta*eng + zeta*review_score_z - kappa*dislike_pen
         scored.append((final, r))
         
         # 점수 구성 요소 저장 (자연어 설명용)
@@ -325,6 +349,10 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
             "freshness": fresh,
             "popularity": pop,
             "engagement": eng,
+            "review_score": m.get("review_score", 0.0),  # 베이지안 평균 (0.0~1.0)
+            "review_score_z": review_score_z,
+            "positive": m.get("positive", 0),  # 설명 생성용
+            "negative": m.get("negative", 0),  # 설명 생성용
             "final_score": final,
             "days_since_release": m.get("days_since_release")  # 신선도 설명용
         }
