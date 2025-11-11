@@ -141,11 +141,11 @@ public class GameService {
         
         String key = "player_rankings";
         long groupLimit = resolveGroupLimit(group);
-        log.info("Redis 키 조회 시작: key={}, group={}, page={}, size={}", key, group, p, s);
+        log.info("Redis 랭킹 조회 시작: key={}, group={}, page={}, size={}", key, group, p, s);
         
-        // Redis에서 전체 개수 조회
+        // Redis Sorted Set에서 전체 랭킹 조회 (group 파라미터로 필터링)
         Long totalElements = 0L;
-        Set<String> gameIdStrings;
+        Set<ZSetOperations.TypedTuple<String>> gameIdTuples;
         try {
             ZSetOperations<String, String> zSetOps = redisTemplate.opsForZSet();
 
@@ -156,6 +156,7 @@ public class GameService {
                 return createEmptyPageResponse(p, s);
             }
 
+            // group 파라미터에 따라 조회 범위 제한 (top100/top500/top1000/all)
             if (groupLimit > 0) {
                 totalElements = Math.min(totalElements, groupLimit);
             }
@@ -179,12 +180,12 @@ public class GameService {
                 return createEmptyPageResponse(p, s);
             }
 
-            // Redis에서 페이지네이션 범위만 조회 (score는 사용하지 않음, 캐시에서 조회)
-            gameIdStrings = zSetOps.reverseRange(key, start, end);
+            // Redis Sorted Set에서 페이지네이션 범위 조회 (score = player_count 포함)
+            gameIdTuples = zSetOps.reverseRangeWithScores(key, start, end);
 
-            log.info("Redis 조회 결과: key={}, totalElements={}, gameIds size={}", key, totalElements, gameIdStrings != null ? gameIdStrings.size() : 0);
+            log.info("Redis 조회 결과: key={}, totalElements={}, gameIds size={}", key, totalElements, gameIdTuples != null ? gameIdTuples.size() : 0);
 
-            if (gameIdStrings == null || gameIdStrings.isEmpty()) {
+            if (gameIdTuples == null || gameIdTuples.isEmpty()) {
                 return createEmptyPageResponse(p, s);
             }
         } catch (Exception e) {
@@ -192,39 +193,17 @@ public class GameService {
             return createEmptyPageResponse(p, s);
         }
 
-        // 게임 ID 리스트 수집
+        // 게임 ID와 player_count 매핑 생성 (Sorted Set의 score에서 직접 가져옴)
         List<Long> gameIds = new ArrayList<>();
-        for (String gameIdString : gameIdStrings) {
-            try {
-                gameIds.add(Long.parseLong(gameIdString));
-            } catch (NumberFormatException e) {
-                log.warn("게임 ID 파싱 실패: gameIdString={}", gameIdString);
-            }
-        }
-
-        // Redis에서 개별 게임의 player_count 일괄 조회
         Map<Long, Integer> gameIdToPlayerCount = new HashMap<>();
-        if (!gameIds.isEmpty()) {
-            List<String> playerCountKeys = gameIds.stream()
-                    .map(gameId -> "game_player_count:" + gameId)
-                    .toList();
-            List<String> cachedValues = redisTemplate.opsForValue().multiGet(playerCountKeys);
-            
-            for (int i = 0; i < gameIds.size(); i++) {
-                Long gameId = gameIds.get(i);
-                String cached = cachedValues != null && i < cachedValues.size() ? cachedValues.get(i) : null;
-                if (cached != null) {
-                    try {
-                        gameIdToPlayerCount.put(gameId, Integer.parseInt(cached));
-                    } catch (NumberFormatException e) {
-                        log.warn("캐시된 player_count 파싱 실패: gameId={}, cached={}", gameId, cached);
-                        gameIdToPlayerCount.put(gameId, 0);
-                    }
-                } else {
-                    // 캐시에 없으면 0으로 처리 (gg_ingester가 아직 캐싱하지 않았을 수 있음)
-                    log.debug("Redis에 player_count 캐시 없음: gameId={}", gameId);
-                    gameIdToPlayerCount.put(gameId, 0);
-                }
+        for (ZSetOperations.TypedTuple<String> tuple : gameIdTuples) {
+            try {
+                Long gameId = Long.parseLong(tuple.getValue());
+                Integer playerCount = tuple.getScore() != null ? tuple.getScore().intValue() : 0;
+                gameIds.add(gameId);
+                gameIdToPlayerCount.put(gameId, playerCount);
+            } catch (NumberFormatException e) {
+                log.warn("게임 ID 파싱 실패: gameIdString={}", tuple.getValue());
             }
         }
 

@@ -52,9 +52,9 @@ public class GameController {
     }
 
     @GetMapping("/players/rankings")
-    @Operation(summary = "플레이어 수 랭킹", description = "Redis에서 플레이어 수 랭킹 조회")
+    @Operation(summary = "플레이어 수 랭킹", description = "Redis의 전체 랭킹에서 조회 (top100/top500/top1000은 전체 랭킹에서 필터링)")
     public ResponseEntity<PageResponse<PlayerRankingResponseDto>> getPlayerRankings(
-            @Parameter(description = "랭킹 그룹 (top100|top500|top1000|all)") @RequestParam(defaultValue = "top100") String group,
+            @Parameter(description = "랭킹 그룹 (top100|top500|top1000|all) - 전체 랭킹에서 해당 개수만큼만 조회") @RequestParam(defaultValue = "top100") String group,
             @Parameter(description = "페이지(0-base)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") int size
     ) {
