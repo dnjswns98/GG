@@ -6,6 +6,7 @@
 from typing import Dict, Any, List, Optional
 from abc import ABC, abstractmethod
 from app.services.intent_classifier import IntentType
+from app.core.metrics import track_rag_search
 import httpx
 import asyncio
 from loguru import logger
@@ -29,6 +30,7 @@ class SearchStrategy(ABC):
 class UserCentricStrategy(SearchStrategy):
     """개인화 추천 전략"""
 
+    @track_rag_search("user_centric")
     async def search(self, query: str, user_id: Optional[int], rag_chain: Any):
         """사용자 라이브러리 기반 검색"""
         logger.info(f"[UserCentric] 사용자 {user_id} 라이브러리 기반 검색")
@@ -76,6 +78,7 @@ class UserCentricStrategy(SearchStrategy):
 class QueryCentricStrategy(SearchStrategy):
     """일반 질문 전략"""
 
+    @track_rag_search("query_centric")
     async def search(self, query: str, user_id: Optional[int], rag_chain: Any):
         """쿼리 중심 검색"""
         logger.info(f"[QueryCentric] 쿼리 중심 검색")
@@ -106,6 +109,7 @@ class QueryCentricStrategy(SearchStrategy):
 class GameSpecificStrategy(SearchStrategy):
     """특정 게임 정보 전략"""
 
+    @track_rag_search("game_specific")
     async def search(self, query: str, user_id: Optional[int], rag_chain: Any):
         """게임명 직접 검색"""
         logger.info(f"[GameSpecific] 게임명 직접 검색")
@@ -288,6 +292,7 @@ class DiscoveryStrategy(SearchStrategy):
             }
         }
 
+    @track_rag_search("discovery")
     async def search(self, query: str, user_id: Optional[int], rag_chain: Any):
         """쿼리 기반 인기 게임 검색"""
         logger.info(f"[Discovery] Query-based popular game search: {query[:50]}")

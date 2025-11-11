@@ -14,6 +14,11 @@ from app.core.llm.llm_client import LLMClient
 from app.services.intent_classifier import IntentClassifier, IntentType
 from app.services.search_strategy import get_search_strategy
 from app.core.user_games_service import user_games_service
+from app.core.metrics import (
+    intent_classification_total,
+    game_recommendations_total,
+    game_recommendations_no_results
+)
 from loguru import logger
 import time
 
@@ -78,6 +83,7 @@ class GameRecommendationRAG:
         logger.info(f"[RAG] Recommend START - query: {query[:50]}")
         
         intent = IntentClassifier.classify(query, user_id)
+        intent_classification_total.labels(intent_type=intent.value).inc()
         logger.info(f"✓ Intent: {intent.value}")
         
         strategy = get_search_strategy(intent)
@@ -85,7 +91,10 @@ class GameRecommendationRAG:
         relevant_games = await strategy.search(query, user_id_int, self)
         
         if not relevant_games:
+            game_recommendations_no_results.labels(intent_type=intent.value).inc()
             return self._no_results_response(intent)
+        
+        game_recommendations_total.labels(intent_type=intent.value).inc()
         
         game_context = self.game_formatter.format(relevant_games)
         user_context = await self._get_user_context(intent, user_id_int)
@@ -119,13 +128,36 @@ class GameRecommendationRAG:
     async def _get_user_context(self, intent: IntentType, user_id: Optional[int]) -> str:
         """사용자 컨텍스트 로드"""
         if intent != IntentType.USER_CENTRIC or not user_id:
+            logger.info(f"[RAG] Skip user context - intent: {intent.value}, user_id: {user_id}")
             return ""
         
         try:
+            logger.info(f"[RAG] Loading user context for user_id: {user_id}")
             user_games = await user_games_service.get_user_all_games(user_id)
-            return self.user_formatter.format(user_games)
+            
+            # 디버깅: 조회된 데이터 확인
+            owned_count = len(user_games.get("owned_games", []))
+            wishlist_count = len(user_games.get("wishlist", []))
+            preferences = user_games.get("preferences", {})
+            logger.info(
+                f"[RAG] User data loaded - "
+                f"owned: {owned_count}, wishlist: {wishlist_count}, "
+                f"genres: {preferences.get('top_genres', [])}, "
+                f"tags: {preferences.get('top_tags', [])}"
+            )
+            
+            user_context = self.user_formatter.format(user_games)
+            logger.info(f"[RAG] User context length: {len(user_context)} chars")
+            
+            # 디버깅: 실제 컨텍스트 내용 일부 출력
+            if user_context:
+                logger.debug(f"[RAG] User context preview:\n{user_context[:500]}")
+            else:
+                logger.warning("[RAG] User context is EMPTY!")
+            
+            return user_context
         except Exception as e:
-            logger.warning(f"[RAG] Failed to load user context: {e}")
+            logger.error(f"[RAG] Failed to load user context: {e}", exc_info=True)
             return ""
     
     def _build_prompt(
@@ -136,16 +168,33 @@ class GameRecommendationRAG:
         query: str
     ) -> str:
         """전체 프롬프트 구성"""
-        return f"""{system_prompt}
-
-{user_context}
-
+        # 사용자 정보 섹션 (있을 때만 추가)
+        user_info_section = f"\n사용자 정보:\n{user_context}\n" if user_context else ""
+        
+        full_prompt = f"""{system_prompt}
+{user_info_section}
 참고할 게임 정보:
 {game_context}
 
 사용자 질문: {query}
 
 답변:"""
+        
+        # 디버깅: 프롬프트 구조 확인
+        logger.info(
+            f"[RAG] Prompt built - "
+            f"system: {len(system_prompt)} chars, "
+            f"user_context: {len(user_context)} chars, "
+            f"game_context: {len(game_context)} chars, "
+            f"total: {len(full_prompt)} chars"
+        )
+        
+        if user_context:
+            logger.debug(f"[RAG] Prompt includes user context!")
+        else:
+            logger.warning(f"[RAG] Prompt WITHOUT user context!")
+        
+        return full_prompt
     
     def _no_results_response(self, intent: IntentType) -> Dict[str, Any]:
         """검색 결과 없음 응답"""

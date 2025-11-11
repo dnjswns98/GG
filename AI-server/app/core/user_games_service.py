@@ -20,16 +20,38 @@ class UserGamesService:
 
         int32_min, int32_max = -(2**31), 2**31 - 1
 
+        # 1. INT32 범위 내 → 바로 user_id로 사용
         if int32_min <= numeric_id <= int32_max:
+            logger.debug(f"Using {numeric_id} as user_id (within INT32 range)")
             return numeric_id
 
+        # 2. INT32 범위 초과 → Steam ID로 간주하여 users 테이블 조회
+        logger.debug(f"Attempting to resolve Steam ID: {numeric_id}")
         result = await session.execute(select(User).where(User.steam_id == numeric_id))
         user = result.scalar_one_or_none()
 
         if user:
+            logger.info(f"Resolved Steam ID {numeric_id} → user_id {user.user_id}")
             return user.user_id
 
-        logger.info(f"Steam ID {numeric_id} not found in users table")
+        # 3. Steam ID 조회 실패 → 폴백: Steam ID 자체를 user_id로 시도
+        # (프론트엔드가 잘못된 값을 보낸 경우 대비)
+        logger.warning(
+            f"Steam ID {numeric_id} not found in users table. "
+            f"Trying fallback: checking if any user exists with user_id={numeric_id}"
+        )
+        
+        # 혹시 해당 숫자가 user_id인지 확인 (드문 경우지만 안전장치)
+        fallback_result = await session.execute(
+            select(User.user_id).where(User.user_id == numeric_id)
+        )
+        fallback_user_id = fallback_result.scalar_one_or_none()
+        
+        if fallback_user_id:
+            logger.info(f"Fallback successful: using user_id {fallback_user_id}")
+            return fallback_user_id
+        
+        logger.error(f"User identifier {numeric_id} could not be resolved (not found as Steam ID or user_id)")
         return None
 
     @staticmethod
@@ -49,8 +71,8 @@ class UserGamesService:
                 logger.info(f"User {user_id} has no owned games")
                 return []
 
-            # game_id 리스트 추출
-            game_ids = [og.game_id for og in owned_games]
+            # game_id 리스트 추출 (MongoDB는 문자열 기반)
+            game_ids = [str(og.game_id) for og in owned_games]
 
             # MongoDB에서 게임 상세 정보 조회
             games = await mongodb.collection.find(
@@ -58,16 +80,40 @@ class UserGamesService:
             ).to_list(length=None)
 
             # playtime 정보 매핑
-            game_dict = {og.game_id: og for og in owned_games}
+            game_dict = {str(og.game_id): og for og in owned_games}
 
             for game in games:
-                game_id = game.get("game_id")
+                game_id = str(game.get("game_id"))
                 if game_id in game_dict:
-                    game["playtime_forever"] = game_dict[game_id].playtime_forever
-                    game["playtime_2weeks"] = game_dict[game_id].playtime_2weeks
+                    game["playtime_forever"] = game_dict[game_id].playtime_forever or 0
+                    game["playtime_2weeks"] = game_dict[game_id].playtime_2weeks or 0
 
-            logger.info(f"User {user_id} has {len(games)} owned games")
-            return games
+            recent_games = []
+            backlog_games = []
+
+            for game in games:
+                if (game.get("playtime_2weeks") or 0) > 0:
+                    recent_games.append(game)
+                else:
+                    backlog_games.append(game)
+
+            recent_games.sort(
+                key=lambda g: (
+                    g.get("playtime_2weeks", 0),
+                    g.get("playtime_forever", 0)
+                ),
+                reverse=True
+            )
+
+            backlog_games.sort(
+                key=lambda g: g.get("playtime_forever", 0),
+                reverse=True
+            )
+
+            ordered_games = recent_games + backlog_games
+
+            logger.info(f"User {user_id} has {len(ordered_games)} owned games")
+            return ordered_games
 
         except Exception as e:
             logger.error(f"Failed to get owned games for user {user_id}: {e}")
@@ -87,8 +133,8 @@ class UserGamesService:
                 logger.info(f"User {user_id} has no wishlist games")
                 return []
 
-            # game_id 리스트 추출
-            game_ids = [lg.game_id for lg in like_games]
+            # game_id 리스트 추출 (MongoDB는 문자열 기반)
+            game_ids = [str(lg.game_id) for lg in like_games]
 
             # MongoDB에서 게임 상세 정보 조회
             games = await mongodb.collection.find(
