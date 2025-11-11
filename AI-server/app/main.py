@@ -1,11 +1,15 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+from prometheus_fastapi_instrumentator import Instrumentator
 from app.core.database import connect_to_mongodb, close_mongodb_connection
 from app.core.postgres import postgres_db
 from app.routers import chat
 from loguru import logger
 import uvicorn
+
+# 커스텀 메트릭 임포트 (메트릭 등록을 위해)
+from app.core import metrics
 
 
 @asynccontextmanager
@@ -37,6 +41,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Prometheus Instrumentator 추가
+instrumentator = Instrumentator(
+    should_group_status_codes=False,
+    should_ignore_untemplated=True,
+    should_respect_env_var=True,
+    should_instrument_requests_inprogress=True,
+    excluded_handlers=["/metrics", "/health"],
+    env_var_name="ENABLE_METRICS",
+    inprogress_name="http_requests_inprogress",
+    inprogress_labels=True,
+)
+
+instrumentator.instrument(app).expose(app, endpoint="/metrics")
+
 # 라우터 등록
 app.include_router(chat.router, prefix="/api/v1", tags=["chat"])
 
@@ -45,7 +63,7 @@ async def root():
     return {
         "message": "Game Recommendation AI Server",
         "version": "2.0.0",
-        "features": ["RAG", "Hybrid Search", "JSON Response"]
+        "features": ["RAG", "Hybrid Search", "JSON Response", "Prometheus Metrics"]
     }
 
 

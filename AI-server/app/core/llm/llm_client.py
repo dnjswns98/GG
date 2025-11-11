@@ -1,5 +1,6 @@
 from typing import Dict, Any
 from app.core.config import settings
+from app.core.metrics import track_llm_generation
 from loguru import logger
 import httpx
 import time
@@ -20,6 +21,7 @@ class LLMClient:
         self.temperature = temperature or settings.llm_temperature
         self.timeout = timeout or settings.request_timeout_seconds
     
+    @track_llm_generation
     async def generate(self, prompt: str) -> str:
         """LLM으로 텍스트 생성"""
         start_time = time.time()
