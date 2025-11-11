@@ -121,7 +121,6 @@ const Akinator = () => {
 
   const progressPercent =
     stepCount > 0 ? Math.min((stepCount / MAX_STEPS) * 100, questionData?.isLastStep ? 100 : 99) : 0;
-  const displayedStep = questionData?.isLastStep ? MAX_STEPS : Math.min(stepCount, MAX_STEPS - 1);
   const detectiveCardClass =
     'h-full rounded-3xl border border-white/10 bg-slate-950/70 p-8 text-white shadow-2xl shadow-black/40 backdrop-blur';
 
