@@ -34,7 +34,7 @@ const FilterBar = () => {
     setSearchParams(newParams);
   };
 
-  const currentSort = searchParams.get('sort') || 'rating';
+  const currentSort = searchParams.get('sort') || 'releaseDate';
   const currentOrder = searchParams.get('order') || 'desc';
 
   return (
