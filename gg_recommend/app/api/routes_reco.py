@@ -44,11 +44,16 @@ def recommend(
         # 추천 이유 설명 추가
         score_details = data.get("score_details", {})
         recent_games = data.get("recent_games", [])
+        interaction_types = data.get("interaction_types", {})
         for item in items:
             if item.gameId in score_details:
+                score_info = score_details[item.gameId]
+                related_games = score_info.get("related_games", [])
                 item.explanation = _generate_explanation(
-                    score_details[item.gameId], 
-                    recent_games
+                    score_info, 
+                    recent_games,
+                    related_games,
+                    interaction_types
                 )
         
         return {

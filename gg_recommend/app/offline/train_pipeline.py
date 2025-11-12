@@ -253,7 +253,8 @@ print("[5/6] Computing global meta features...")
 for c in ["like_count","peak_ccu","average_playtime_2weeks","average_playtime_forever","player_count","positive","negative"]:
     items_meta[c] = items_meta[c].fillna(0)
 
-pop_raw = np.log1p(items_meta["like_count"]) + np.log1p(items_meta["peak_ccu"]) + np.log1p(items_meta["player_count"])
+# peak_ccu는 역대 최고 동접이라 과거 데이터일 수 있어 현재 인기 계산에서 제외
+pop_raw = np.log1p(items_meta["like_count"]) + np.log1p(items_meta["player_count"])
 eng_raw = np.log1p(items_meta["average_playtime_2weeks"] + items_meta["average_playtime_forever"])
 
 # 전체 게임의 평균 긍정 비율 계산 (사전 평균)
