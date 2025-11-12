@@ -60,7 +60,7 @@ public class AkinatorService {
         if (sequence == null) sequence = 1;
 
         //1. 만약 마지막 단계라면 결과를 보냄
-        if (sequence == 7) {
+        if (sequence == 8) {
             AkinatorResultDto results = akinatorResult(userId);
             return QuestionListDto.builder()
                     .isLastStep(true)
@@ -195,7 +195,7 @@ public class AkinatorService {
             log.debug("2. GameAttributes 조회 완료: {}개 ({}초 소요)",
                     gameCriteriaList.size(), (step2End - step2Start) / 1000.0);
 
-            // 3) 점수 계산 및 상위 10개 선별
+            // 3) 점수 계산
             long step3Start = System.currentTimeMillis();
             log.debug("3. 점수 계산 시작");
             Map<Long, Float> gameScoreMap = new HashMap<>();
@@ -286,6 +286,9 @@ public class AkinatorService {
 
         // 9. 가격 점수
         float priceScore = calculatePriceScore(gameCriteria, userPreferences);
+
+        // 10. 잘 알려진 게임
+
         totalScore = platformScore + multiplayerScore + recentReleaseScore +
                 difficultyScore + playtimeScore + goalScore +
                 genreBonusScore + tagBonusScore + priceScore;
@@ -298,11 +301,14 @@ public class AkinatorService {
      *
      */
     private float calculatePriceScore(GameCriteria gameCriteria, UserPreferences userPreferences) {
-        if (gameCriteria.getGameInitialPrice() == null || userPreferences.getGamePrice() == null || userPreferences.getGamePrice() == 0) {
-            return 0.0f;
+        Integer gamePrice = gameCriteria.getGameInitialPrice();
+
+        // 무료게임인 경우
+        if (gamePrice == null) {
+            return (userPreferences.getGamePrice() == 0.0f) ? 1.0f : 0.0f;
         }
 
-        float priceGap = Math.abs(gameCriteria.getGameInitialPrice() - userPreferences.getGamePrice());
+        float priceGap = Math.abs(gamePrice - userPreferences.getGamePrice());
         float priceRatio = priceGap / userPreferences.getGamePrice();
         float score;
 
@@ -377,7 +383,7 @@ public class AkinatorService {
         LocalDate releaseDate = gameCriteria.getReleaseDate();
 
         // 최근 출시작 기준: 최근 2년 이내 출시
-        boolean isRecentRelease = ChronoUnit.YEARS.between(releaseDate, now) <= 2;
+        boolean isRecentRelease = ChronoUnit.YEARS.between(releaseDate, now) <= 1;
 
         if (isRecentRelease && prefs.getRecentRelease() > 0) {
             return prefs.getRecentRelease();
@@ -419,7 +425,7 @@ public class AkinatorService {
 
     /**
      * 플레이타임 점수 계산
-     * 플레이타임 기준 정의
+     * 총 플레이타임(누적 플레이 시간) 기준 정의
      * Short: 10시간 이하
      * Medium: 10-50시간
      * Long: 50시간 이상
@@ -452,16 +458,19 @@ public class AkinatorService {
 
     /**
      * 목표(goal) 점수 계산 (태그 기반)
+     * TODO : 비효율적으로 계속해서 lowercase()를 호출하고 있음
      */
     private float calculateGoalScore(List<String> gameTags, UserPreferences prefs) {
         float score = 0.0f;
         boolean hasStory = false;
         boolean hasCompetition = false;
         boolean hasBuilding = false;
-        // 스토리 관련 태그
-        for (String tag : gameTags) {
-            String lowerTag = tag.toLowerCase();
 
+        Set<String> lowerTags = gameTags.stream()
+                .map(String::toLowerCase)
+                .collect(Collectors.toSet());
+
+        for (String lowerTag : lowerTags) {
             if (!hasStory && (lowerTag.contains("story") || lowerTag.contains("narrative") || lowerTag.contains("campaign"))) {
                 hasStory = true;
             }
@@ -472,6 +481,10 @@ public class AkinatorService {
 
             if (!hasBuilding && (lowerTag.contains("building") || lowerTag.contains("crafting") || lowerTag.contains("sandbox"))) {
                 hasBuilding = true;
+            }
+
+            if (hasStory && hasCompetition && hasBuilding) {
+                break;
             }
         }
 
