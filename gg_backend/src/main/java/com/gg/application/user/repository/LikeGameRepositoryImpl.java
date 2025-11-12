@@ -88,7 +88,7 @@ public class LikeGameRepositoryImpl implements LikeGameRepositoryCustom {
                     Long gameId = row.get(likeGame.game.id);
                     Float rating = needsRating
                             ? ratingsMap.getOrDefault(gameId, 0.0f)
-                            : gameCacheService.getRating(gameId);
+                            : 0.0f; // needsRating이 false면 rating 불필요
 
                     return LikeGameResponseDto.builder()
                             .gameId(gameId)

@@ -102,7 +102,7 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
                     .fetch();
         }
 
-        // 3) 기본 데이터 조회
+        // 3) 기본 데이터 조회 (likeCount 포함)
         List<Tuple> baseRows;
         if (needsRating && isRatingSort(pageable.getSort())) {
             NumberExpression<Float> ratingSubquery = avgRating();
@@ -116,6 +116,7 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
                             ownedGame.game.headerImage,
                             ownedGame.playtime2weeks,
                             ownedGame.playtimeForever,
+                            game.likeCount,
                             ratingSubquery
                     )
                     .from(ownedGame)
@@ -133,7 +134,8 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
                             ownedGame.game.gameName,
                             ownedGame.game.headerImage,
                             ownedGame.playtime2weeks,
-                            ownedGame.playtimeForever
+                            ownedGame.playtimeForever,
+                            game.likeCount
                     )
                     .from(ownedGame)
                     .join(ownedGame.game, game)
@@ -150,31 +152,20 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
                 ? gameCacheService.getRatings(pageIds)
                 : new HashMap<>();
 
-        // 6) likeCount 조회
-        Map<Long, Integer> likeCountMap = queryFactory
-                .select(game.id, game.likeCount)
-                .from(game)
-                .where(game.id.in(pageIds))
-                .fetch()
-                .stream()
-                .collect(Collectors.toMap(
-                        row -> row.get(game.id),
-                        row -> row.get(game.likeCount) != null ? row.get(game.likeCount) : 0
-                ));
-
-        // 7) DTO 리스트 생성
+        // 6) DTO 리스트 생성 (likeCount는 baseRows에서 직접 가져옴)
         List<OwnedGameListResponseDto> content = baseRows.stream()
                 .map(row -> {
                     Long gameId = row.get(ownedGame.game.id);
                     Float rating = needsRating
                             ? ratingsMap.getOrDefault(gameId, 0.0f)
                             : 0.0f;
+                    Integer likeCount = row.get(game.likeCount);
 
                     return OwnedGameListResponseDto.builder()
                             .gameId(gameId)
                             .gameName(row.get(ownedGame.game.gameName))
                             .rating(rating)
-                            .likeCount(likeCountMap.getOrDefault(gameId, 0))
+                            .likeCount(likeCount != null ? likeCount : 0)
                             .playtime2weeks(row.get(ownedGame.playtime2weeks))
                             .playtimeForever(row.get(ownedGame.playtimeForever))
                             .headerImage(row.get(ownedGame.game.headerImage))

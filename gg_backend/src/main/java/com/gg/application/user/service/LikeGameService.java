@@ -1,13 +1,9 @@
 package com.gg.application.user.service;
 
 import com.gg.application.game.dto.request.GameListRequestDto;
-import com.gg.application.game.entity.AttributeType;
-import com.gg.application.game.entity.Game;
-import com.gg.application.game.repository.GameAttributeRepository;
 import com.gg.application.user.dto.response.LikeGameResponseDto;
 import com.gg.application.game.repository.GameRepository;
 import com.gg.application.game.service.GameCacheService;
-import com.gg.application.user.entity.LikeGame;
 import com.gg.application.user.repository.UserRepository;
 import com.gg.application.user.repository.LikeGameRepository;
 import com.gg.config.security.CustomUserDetails;
@@ -27,7 +23,6 @@ public class LikeGameService {
     private final LikeGameRepository likeGameRepository;
     private final GameRepository gameRepository;
     private final UserRepository userRepository;
-    private final GameAttributeRepository gameAttributeRepository;
     private final GameCacheService gameCacheService;
 
     /**
@@ -61,8 +56,13 @@ public class LikeGameService {
      *
      */
     public void deleteLikeGames(Integer userId, Long gameId) {
-        userRepository.findById(userId).orElseThrow(() -> new RuntimeException("존재하지 않는 유저입니다."));
-        gameRepository.findById(gameId).orElseThrow(() -> new RuntimeException("존재하지 않는 게임입니다."));
+        // 존재 여부만 확인 (엔티티 전체 조회 불필요)
+        if (!userRepository.existsById(userId)) {
+            throw new RuntimeException("존재하지 않는 유저입니다.");
+        }
+        if (!gameRepository.existsById(gameId)) {
+            throw new RuntimeException("존재하지 않는 게임입니다.");
+        }
 
         // 단일 쿼리로 like_games 삭제와 like_count 감소를 원자적으로 처리
         likeGameRepository.deleteByIds(userId, gameId);
@@ -76,8 +76,13 @@ public class LikeGameService {
      *
      */
     public void addLikeGames(Integer userId, Long gameId) {
-        userRepository.findById(userId).orElseThrow(() -> new RuntimeException("존재하지 않는 유저입니다."));
-        gameRepository.findById(gameId).orElseThrow(()-> new RuntimeException("존재하지 않는 게임입니다."));
+        // 존재 여부만 확인 (엔티티 전체 조회 불필요)
+        if (!userRepository.existsById(userId)) {
+            throw new RuntimeException("존재하지 않는 유저입니다.");
+        }
+        if (!gameRepository.existsById(gameId)) {
+            throw new RuntimeException("존재하지 않는 게임입니다.");
+        }
 
         log.debug("userid : {}, gameId : {}", userId, gameId);
 

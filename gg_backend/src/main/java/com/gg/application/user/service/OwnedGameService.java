@@ -24,6 +24,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -175,14 +176,36 @@ public class OwnedGameService {
                     .map(og -> og.getId().getGameId())
                     .collect(Collectors.toSet());
 
-            // 4) 개별 처리: 엔티티 생성/세터 금지 → 레포지토리 쿼리 호출
+            // 4) 배치 처리: INSERT와 UPDATE를 분리하여 배치 크기로 나눠 처리
+            List<OwnedGameRequestDto> toInsert = new ArrayList<>();
+            List<OwnedGameRequestDto> toUpdate = new ArrayList<>();
+            
             for (OwnedGameRequestDto dto : list) {
                 if (!gameMap.containsKey(dto.getGameId())) continue; // games에 없으면 무시
-
+                
                 if (existingIds.contains(dto.getGameId())) {
-                    ownedGameRepository.updateFromDto(dto); // JPQL UPDATE
+                    toUpdate.add(dto);
                 } else {
-                    ownedGameRepository.insertFromDto(dto); // Native INSERT (ON CONFLICT DO NOTHING)
+                    toInsert.add(dto);
+                }
+            }
+            
+            // 배치 크기로 나눠서 INSERT 처리 (배치 크기: 100)
+            int batchSize = 100;
+            for (int i = 0; i < toInsert.size(); i += batchSize) {
+                int end = Math.min(i + batchSize, toInsert.size());
+                List<OwnedGameRequestDto> batch = toInsert.subList(i, end);
+                for (OwnedGameRequestDto dto : batch) {
+                    ownedGameRepository.insertFromDto(dto);
+                }
+            }
+            
+            // 배치 크기로 나눠서 UPDATE 처리 (배치 크기: 100)
+            for (int i = 0; i < toUpdate.size(); i += batchSize) {
+                int end = Math.min(i + batchSize, toUpdate.size());
+                List<OwnedGameRequestDto> batch = toUpdate.subList(i, end);
+                for (OwnedGameRequestDto dto : batch) {
+                    ownedGameRepository.updateFromDto(dto);
                 }
             }
         } catch (Exception e) {
@@ -213,24 +236,38 @@ public class OwnedGameService {
         var existingMap = ownedGameRepository.findByIdUserIdAndIdGameIdIn(userId, allowedAppIds).stream()
                 .collect(Collectors.toMap(og -> og.getId().getGameId(), og -> Boolean.TRUE));
 
-        // 개별 처리: 엔티티 생성/세터 금지 → 레포지토리 쿼리만 호출
+        // 배치 처리: INSERT와 UPDATE를 분리하여 배치 크기로 나눠 처리
+        List<OwnedGameRequestDto> toInsert = new ArrayList<>();
+        List<OwnedGameRequestDto> toUpdate = new ArrayList<>();
+        
         for (var dto : list) {
             if (!gameMap.containsKey(dto.getGameId())) continue;  // games에 없으면 무시
 
             if (existingMap.containsKey(dto.getGameId())) {
-                updateOwnedGame(dto);  // JPQL update
+                toUpdate.add(dto);
             } else {
-                insertOwnedGame(dto);  // native insert
+                toInsert.add(dto);
+            }
+        }
+        
+        // 배치 크기로 나눠서 INSERT 처리 (배치 크기: 100)
+        int batchSize = 100;
+        for (int i = 0; i < toInsert.size(); i += batchSize) {
+            int end = Math.min(i + batchSize, toInsert.size());
+            List<OwnedGameRequestDto> batch = toInsert.subList(i, end);
+            for (OwnedGameRequestDto dto : batch) {
+                ownedGameRepository.insertFromDto(dto);
+            }
+        }
+        
+        // 배치 크기로 나눠서 UPDATE 처리 (배치 크기: 100)
+        for (int i = 0; i < toUpdate.size(); i += batchSize) {
+            int end = Math.min(i + batchSize, toUpdate.size());
+            List<OwnedGameRequestDto> batch = toUpdate.subList(i, end);
+            for (OwnedGameRequestDto dto : batch) {
+                ownedGameRepository.updateFromDto(dto);
             }
         }
     }
 
-    // ====== 엔티티 조작 없이 레포지토리 쿼리만 호출 ======
-    private void insertOwnedGame(OwnedGameRequestDto dto) {
-        ownedGameRepository.insertFromDto(dto);
-    }
-
-    private void updateOwnedGame(OwnedGameRequestDto dto) {
-        ownedGameRepository.updateFromDto(dto);
-    }
 }

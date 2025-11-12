@@ -57,6 +57,7 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameI
         """)
     int updateFromDto(@Param("dto") OwnedGameRequestDto dto);
 
+
     Optional<OwnedGame> findByUser_UserIdAndGame_Id(Integer userId, Long gameId);
 
     @Query(value = """
