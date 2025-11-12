@@ -466,7 +466,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     private OrderSpecifier<?>[] resolveOrder(Sort sort) {
         if (sort == null || sort.isUnsorted()) {
             return new OrderSpecifier[] {
-                    new OrderSpecifier<>(Order.DESC, game.averagePlaytime2weeks)
+                    new OrderSpecifier<>(Order.DESC, game.releaseDate)
             };
         }
 
@@ -492,10 +492,8 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             case "price":
             case "gamefinalprice": return game.gameFinalPrice.coalesce(0);
             case "releasedate": return game.releaseDate;
-            case "discount": return game.gameDiscount;
             case "like":
             case "likecount": return game.likeCount;
-            case "averageplaytime2weeks": return game.averagePlaytime2weeks;
             case "averageplaytimeforever": return game.averagePlaytimeForever;
             default: return null;
         }

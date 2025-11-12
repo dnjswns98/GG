@@ -27,7 +27,7 @@ public class PageResponse<T> {
 
     public static <T> PageResponse<T> of(Page<T> p, String sort, String order) {
         return new PageResponse<>(p,
-                (sort == null || sort.isBlank()) ? "averagePlaytime2weeks" : sort,
+                (sort == null || sort.isBlank()) ? "releaseDate" : sort,
                 (order == null || order.isBlank()) ? "desc" : order
         );
     }
