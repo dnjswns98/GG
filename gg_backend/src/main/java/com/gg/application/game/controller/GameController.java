@@ -36,7 +36,7 @@ public class GameController {
             @Parameter(description = "페이지(0-base)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") int size,
             @Parameter(description = "정렬 키(rating|price|releaseDate|discount|like|averagePlaytime2weeks|averagePlaytimeForever)")
-            @RequestParam(defaultValue = "averagePlaytime2weeks") String sort,
+            @RequestParam(defaultValue = "releaseDate") String sort,
             @Parameter(description = "정렬 방향(asc|desc)")
             @RequestParam(defaultValue = "desc") String order,
             @AuthenticationPrincipal CustomUserDetails user
