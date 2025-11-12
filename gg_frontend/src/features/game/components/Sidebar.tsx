@@ -23,6 +23,10 @@ interface SidebarProps {
 const shallowEqual = (a: any, b: any) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+const DEFAULT_MIN_PRICE = 0;
+const DEFAULT_MAX_PRICE = 1000000;
+const DEFAULT_MIN_RATING = 0;
+
 const Sidebar = ({
   filters,
   onFilterChange,
@@ -33,10 +37,10 @@ const Sidebar = ({
 }: SidebarProps) => {
   // --- local states
   const [priceRange, setPriceRange] = useState<[number, number]>([
-    filters.minPrice ?? 0,
-    filters.maxPrice ?? 1000000,
+    filters.minPrice ?? DEFAULT_MIN_PRICE,
+    filters.maxPrice ?? DEFAULT_MAX_PRICE,
   ]);
-  const [minRating, setMinRating] = useState<number>(filters.minRating ?? 0);
+  const [minRating, setMinRating] = useState<number>(filters.minRating ?? DEFAULT_MIN_RATING);
   const [minDiscount, setMinDiscount] = useState<number>(
     filters.discountFrom ?? 0
   );
@@ -90,11 +94,12 @@ const Sidebar = ({
 
   // --- handlers (stable)
   const handleClear = useCallback(() => {
-    setPriceRange([0, 1000000]);
-    setMinRating(0);
+    setPriceRange([DEFAULT_MIN_PRICE, DEFAULT_MAX_PRICE]);
+    setMinRating(DEFAULT_MIN_RATING);
     setMinDiscount(0);
-    onFilterChange({});
-    if (!shallowEqual(filters, {})) onFilterChange({});
+    if (!shallowEqual(filters, {})) {
+      onFilterChange({});
+    }
   }, [filters, onFilterChange]);
 
   const toggleGenre = useCallback(
@@ -138,27 +143,80 @@ const Sidebar = ({
 
   // --- sliders: local -> debounced filter sync
   useEffect(() => {
+    setPriceRange((prev) => {
+      const next: [number, number] = [
+        filters.minPrice ?? DEFAULT_MIN_PRICE,
+        filters.maxPrice ?? DEFAULT_MAX_PRICE,
+      ];
+      if (prev[0] === next[0] && prev[1] === next[1]) {
+        return prev;
+      }
+      return next;
+    });
+  }, [filters.minPrice, filters.maxPrice]);
+
+  useEffect(() => {
+    setMinRating((prev) => {
+      const next = filters.minRating ?? DEFAULT_MIN_RATING;
+      return prev === next ? prev : next;
+    });
+  }, [filters.minRating]);
+
+  useEffect(() => {
     const t = setTimeout(() => {
-      const next = {
-        ...filters,
-        minPrice: priceRange[0],
-        maxPrice: priceRange[1],
-      };
-      if (
-        !shallowEqual(
-          { minPrice: filters.minPrice, maxPrice: filters.maxPrice },
-          { minPrice: next.minPrice, maxPrice: next.maxPrice }
-        )
-      )
+      const [min, max] = priceRange;
+      const shouldRemoveMin = min <= DEFAULT_MIN_PRICE;
+      const shouldRemoveMax = max >= DEFAULT_MAX_PRICE;
+      const next: GameFilters = { ...filters };
+      let changed = false;
+
+      if (shouldRemoveMin) {
+        if (next.minPrice !== undefined) {
+          delete next.minPrice;
+          changed = true;
+        }
+      } else if (next.minPrice !== min) {
+        next.minPrice = min;
+        changed = true;
+      }
+
+      if (shouldRemoveMax) {
+        if (next.maxPrice !== undefined) {
+          delete next.maxPrice;
+          changed = true;
+        }
+      } else if (next.maxPrice !== max) {
+        next.maxPrice = max;
+        changed = true;
+      }
+
+      if (changed) {
         onFilterChange(next);
+      }
     }, 150);
     return () => clearTimeout(t);
   }, [priceRange, filters, onFilterChange]);
 
   useEffect(() => {
     const t = setTimeout(() => {
-      const next = { ...filters, minRating };
-      if (filters.minRating !== next.minRating) onFilterChange(next);
+      const normalized = Number(minRating.toFixed(1));
+      const shouldRemove = normalized <= DEFAULT_MIN_RATING;
+      const next: GameFilters = { ...filters };
+      let changed = false;
+
+      if (shouldRemove) {
+        if (next.minRating !== undefined) {
+          delete next.minRating;
+          changed = true;
+        }
+      } else if (next.minRating !== normalized) {
+        next.minRating = normalized;
+        changed = true;
+      }
+
+      if (changed) {
+        onFilterChange(next);
+      }
     }, 150);
     return () => clearTimeout(t);
   }, [minRating, filters, onFilterChange]);
