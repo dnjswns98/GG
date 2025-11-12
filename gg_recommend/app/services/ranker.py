@@ -410,20 +410,20 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
                 name_dict = _batch_get_game_names([recent_games[0]]) if recent_games else {}
                 recent_name = name_dict.get(recent_games[0]) if recent_games else None
                 if recent_name:
-                    explanations.append(f"당신이 좋아한 '{recent_name}'를 좋아한 사용자들도 이 게임을 좋아하며")
+                    explanations.append(f"당신이 좋아한 '{recent_name}'를 좋아한 사용자들도 이 게임을 좋아합니다")
                 elif len(related_game_names) == 1:
-                    explanations.append(f"'{related_game_names[0]}'를 좋아한 사용자들도 이 게임을 좋아하며")
+                    explanations.append(f"'{related_game_names[0]}'를 좋아한 사용자들도 이 게임을 좋아합니다")
                 else:
                     games_str = ", ".join(related_game_names[:2])
-                    explanations.append(f"'{games_str}' 등을 좋아한 사용자들도 이 게임을 좋아하며")
+                    explanations.append(f"'{games_str}' 등을 좋아한 사용자들도 이 게임을 좋아합니다")
             elif related_game_names:
                 if len(related_game_names) == 1:
-                    explanations.append(f"'{related_game_names[0]}'를 좋아한 사용자들도 이 게임을 좋아하며")
+                    explanations.append(f"'{related_game_names[0]}'를 좋아한 사용자들도 이 게임을 좋아합니다")
                 else:
                     games_str = ", ".join(related_game_names[:-1]) + f", {related_game_names[-1]}"
-                    explanations.append(f"'{games_str}' 등을 좋아한 사용자들도 이 게임을 좋아하며")
+                    explanations.append(f"'{games_str}' 등을 좋아한 사용자들도 이 게임을 좋아합니다")
             else:
-                explanations.append("당신과 비슷한 취향의 사용자들이 좋아하는 게임이며")
+                explanations.append("당신과 비슷한 취향의 사용자들이 좋아하는 게임입니다")
             
             # CB 부분 설명 제거 (유사한 콘텐츠 설명 완전 제거)
         else:
@@ -501,14 +501,53 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
     # 최종 설명 조합
     if explanations:
         if len(explanations) == 1:
-            return f"{explanations[0]}입니다."
+            # 문장이 이미 "입니다"나 "게임"으로 끝나는지 확인
+            explanation = explanations[0]
+            if explanation.endswith("입니다") or explanation.endswith("게임"):
+                return explanation
+            elif explanation.endswith("합니다"):
+                return explanation
+            else:
+                return f"{explanation}입니다."
         elif len(explanations) == 2:
-            return f"{explanations[0]}이고, {explanations[1]}입니다."
+            first = explanations[0]
+            second = explanations[1]
+            # 첫 번째 문장 끝 처리
+            if first.endswith("입니다"):
+                first = first[:-3]  # "입니다" 제거
+            elif first.endswith("합니다"):
+                first = first[:-3]  # "합니다" 제거
+            # 두 번째 문장 끝 처리
+            if second.endswith("입니다"):
+                second = second[:-3]  # "입니다" 제거
+            elif second.endswith("게임"):
+                pass  # 그대로 유지
+            return f"{first}이고, {second}입니다."
         else:
             # 첫 번째는 주 이유, 나머지는 부가 설명
             main = explanations[0]
-            others = ", ".join(explanations[1:])
-            return f"{main}이며, {others}입니다."
+            # main 문장 끝 처리
+            if main.endswith("입니다"):
+                main = main[:-3]  # "입니다" 제거
+            elif main.endswith("합니다"):
+                main = main[:-3] + "하며"  # "합니다"를 "하며"로 변경
+            
+            # 나머지 문장들 처리
+            others_list = []
+            for exp in explanations[1:]:
+                if exp.endswith("입니다"):
+                    others_list.append(exp[:-3])  # "입니다" 제거
+                elif exp.endswith("게임"):
+                    others_list.append(exp)
+                else:
+                    others_list.append(exp)
+            
+            others = ", ".join(others_list)
+            # main이 이미 "하며"로 끝나면 "이며"를 붙이지 않음
+            if main.endswith("하며"):
+                return f"{main}, {others}입니다."
+            else:
+                return f"{main}이며, {others}입니다."
     else:
         return "개인화된 추천 게임입니다."
 
