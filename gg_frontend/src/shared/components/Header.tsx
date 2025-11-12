@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Gamepad2, Search, User, Menu } from 'lucide-react';
+import { Search, User, Menu } from 'lucide-react';
 
 // 경로 에러를 수정하기 위해 상대 경로로 변경합니다.
 import { useAuth } from '../contexts/AuthContext';
@@ -75,9 +75,8 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
           >
             <Menu className="w-6 h-6" />
           </button>
-          <Link to="/" className="flex items-center gap-2 text-neutral-200" aria-label="홈페이지로 이동">
-            <Gamepad2 className="w-8 h-8 text-blue-600" />
-            <span className="text-xl font-semibold hidden sm:inline">GG</span>
+          <Link to="/" className="flex items-center gap-2" aria-label="홈페이지로 이동">
+            <span className="text-2xl font-bold font-serif italic text-blue-600" style={{ fontFamily: 'Georgia, serif' }}>GG</span>
           </Link>
         </div>
 
