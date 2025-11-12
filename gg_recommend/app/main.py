@@ -1,7 +1,15 @@
+import logging
 from fastapi import FastAPI
 from app.api.routes_reco import router as reco_router
 from app.api.routes_admin import router as admin_router
 from fastapi.middleware.cors import CORSMiddleware
+
+# 로깅 설정
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 origins = [
     "http://localhost:5173",
