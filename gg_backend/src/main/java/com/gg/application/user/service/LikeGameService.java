@@ -8,14 +8,12 @@ import com.gg.application.game.repository.GameRepository;
 import com.gg.application.user.entity.LikeGame;
 import com.gg.application.user.repository.UserRepository;
 import com.gg.application.user.repository.LikeGameRepository;
-import com.querydsl.core.types.dsl.NumberExpression;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -73,6 +71,7 @@ public class LikeGameService {
         userRepository.findById(userId).orElseThrow(() -> new RuntimeException("존재하지 않는 유저입니다."));
         gameRepository.findById(gameId).orElseThrow(() -> new RuntimeException("존재하지 않는 게임입니다."));
 
+        // 단일 쿼리로 like_games 삭제와 like_count 감소를 원자적으로 처리
         likeGameRepository.deleteByIds(userId, gameId);
     }
 
@@ -89,6 +88,7 @@ public class LikeGameService {
 
         log.debug("userid : {}, gameId : {}", userId, gameId);
 
+        // 단일 쿼리로 like_games 추가와 like_count 증가를 원자적으로 처리
         likeGameRepository.insertIfNotExists(userId, gameId);
     }
 }

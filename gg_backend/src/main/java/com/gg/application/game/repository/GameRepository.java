@@ -4,6 +4,7 @@ import com.gg.application.game.dto.response.GameIdNamePair;
 import com.gg.application.game.entity.AttributeType;
 import com.gg.application.game.entity.Game;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -38,4 +39,30 @@ public interface GameRepository extends JpaRepository<Game, Long>, GameRepositor
             "where ga.id.gameId in :gameIds " +
             "and a.type = :type")
     List<GameIdNamePair> findAttributeNamebyGameIdAndType(@Param("gameIds") List<Long> gameIds, @Param("type") AttributeType type);
+
+    /**
+     * 게임의 좋아요 수를 1 증가시킵니다 (원자적 연산)
+     *
+     * @param gameId 게임 ID
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+        UPDATE games 
+        SET like_count = like_count + 1, updated_at = NOW()
+        WHERE game_id = :gameId
+        """, nativeQuery = true)
+    void incrementLikeCount(@Param("gameId") Long gameId);
+
+    /**
+     * 게임의 좋아요 수를 1 감소시킵니다 (원자적 연산)
+     *
+     * @param gameId 게임 ID
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+        UPDATE games 
+        SET like_count = GREATEST(like_count - 1, 0), updated_at = NOW()
+        WHERE game_id = :gameId
+        """, nativeQuery = true)
+    void decrementLikeCount(@Param("gameId") Long gameId);
 }
