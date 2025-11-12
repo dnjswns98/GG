@@ -339,8 +339,9 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
                 else:
                     explanations.append("플레이하신 게임과 유사한 콘텐츠를 가지고 있습니다")
             else:
-                # 장르가 일치하지 않으면 다른 설명 사용
-                explanations.append("콘텐츠 특성이 유사합니다")
+                # 장르가 완전히 다르면 CB 기반 설명 사용 안 함
+                # CF 설명만 사용
+                pass  # CB 설명을 추가하지 않음
         else:
             # CB가 더 강한 경우 - 장르 일치도 확인
             candidate_game_id = score_info.get("game_id")
@@ -368,24 +369,9 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
                 else:
                     explanations.append("플레이하신 게임과 유사한 콘텐츠이며")
             else:
-                # 장르가 일치하지 않으면 다른 설명 사용
-                if recent_games and len(recent_games) > 0:
-                    game_descriptions = []
-                    for gid in recent_games[:2]:
-                        name = _get_game_name(gid)
-                        if name:
-                            interaction_text = _get_interaction_text(gid, interaction_types.get(gid, [])) if interaction_types else "플레이하신"
-                            game_descriptions.append(f"{interaction_text} '{name}'")
-                    
-                    if game_descriptions:
-                        if len(game_descriptions) == 1:
-                            explanations.append(f"{game_descriptions[0]}와 비슷한 특징을 가지고 있으며")
-                        else:
-                            explanations.append(f"{game_descriptions[0]}, {game_descriptions[1]} 등과 비슷한 특징을 가지고 있으며")
-                    else:
-                        explanations.append("플레이하신 게임과 비슷한 특징을 가지고 있으며")
-                else:
-                    explanations.append("플레이하신 게임과 비슷한 특징을 가지고 있으며")
+                # 장르가 일치하지 않으면 CB 기반 설명 사용 안 함
+                # CF나 다른 메타 정보 기반 설명으로 대체
+                pass  # CB 설명을 추가하지 않음
             
             if related_game_names:
                 if len(related_game_names) == 1:
@@ -446,12 +432,21 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
             else:
                 explanations.append("플레이하신 게임과 유사한 콘텐츠를 가진 게임")
         else:
-            # 장르가 일치하지 않으면 다른 설명 사용
-            explanations.append("선호하시는 게임과 비슷한 특징을 가진 게임")
+            # 장르가 완전히 다르면 CB 기반 설명 사용 안 함
+            # CF나 다른 메타 정보 기반 설명으로 대체
+            pass  # CB 설명을 추가하지 않음
     elif cf_zscore > 0:
         explanations.append("다른 사용자들의 평가와 유사한 게임")
     elif cb_zscore > 0:
-        explanations.append("선호하시는 게임과 비슷한 특징을 가진 게임")
+        # CB 점수가 낮지만 양수인 경우 - 장르 일치도 확인
+        candidate_game_id = score_info.get("game_id")
+        has_genre_overlap = False
+        if recent_games and len(recent_games) > 0 and candidate_game_id:
+            has_genre_overlap = _check_genre_overlap(recent_games, candidate_game_id, min_overlap=0.1)  # 최소 10% 일치
+        
+        if has_genre_overlap:
+            explanations.append("선호하시는 게임과 비슷한 특징을 가진 게임")
+        # 장르가 완전히 다르면 설명 추가 안 함
     
     # 인기도 확인
     popularity = score_info.get("popularity", 0.0)
