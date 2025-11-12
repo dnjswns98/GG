@@ -3,7 +3,7 @@ import { useInfiniteQuery, InfiniteData } from '@tanstack/react-query';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { getRecommendedGames } from '@/features/game/api/recommendationApi';
 import { gameListItemToGame } from '@/features/game/lib/utils';
-import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
+import RecommendedGameCardWithWishlist from '@/features/game/components/RecommendedGameCardWithWishlist';
 import { Button } from '@/shared/components/ui/button';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
@@ -68,10 +68,10 @@ const RecommendPage = () => {
 
   return (
     <div className="flex-1 min-w-0">
-      <h1 className="text-3xl font-bold mb-6">추천 게임</h1>
+      <h1 className="text-3xl font-bold mb-6">{user?.user_name}님을 위한 추천 게임</h1>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {games.map(game => (
-          <GameCardWithWishlist key={game.game_id} game={game} />
+          <RecommendedGameCardWithWishlist key={game.game_id} game={game} />
         ))}
       </div>
       {hasNextPage && (

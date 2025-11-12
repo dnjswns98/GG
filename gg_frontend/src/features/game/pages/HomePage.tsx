@@ -189,7 +189,7 @@ const Home = () => {
         )}
         
         {isLoggedIn && (
-          <Section title="추천 게임" seeMoreLink={`/recommend`}>
+          <Section title={`${user?.user_name}님을 위한 추천 게임`} seeMoreLink={`/recommend`}>
             {renderRecommendedGameGrid(recommendedGames, loadingRecommended)}
           </Section>
         )}
