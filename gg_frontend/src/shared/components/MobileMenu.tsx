@@ -60,7 +60,7 @@ const MobileMenu = ({ isOpen, onClose }: MobileMenuProps) => {
     return location.pathname.startsWith(path);
   };
 
-  const activeLinkClass = "text-blue-500 font-semibold";
+  const activeLinkClass = "text-blue-600 font-semibold";
   const inactiveLinkClass = "text-neutral-300 hover:text-neutral-100 transition-colors";
 
   if (!isOpen) return null;
@@ -105,7 +105,7 @@ const MobileMenu = ({ isOpen, onClose }: MobileMenuProps) => {
             placeholder="게임 검색..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-md py-2 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-blue-500 text-neutral-200 placeholder-neutral-400"
+            className="w-full bg-zinc-800 border border-zinc-700 rounded-md py-2 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-blue-600 text-neutral-200 placeholder-neutral-400"
             aria-label="게임 검색"
           />
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
@@ -171,7 +171,7 @@ const MobileMenu = ({ isOpen, onClose }: MobileMenuProps) => {
             <Link
               to="/login"
               onClick={() => handleLinkClick('/login')}
-              className="w-full block text-center py-2 px-4 rounded-md bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+              className="w-full block text-center py-2 px-4 rounded-md bg-blue-600 text-white hover:bg-blue-600 transition-colors"
               aria-label="로그인"
             >
               로그인

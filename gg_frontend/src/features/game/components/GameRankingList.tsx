@@ -16,7 +16,7 @@ const GameRankingList = ({ games, isLoading }: GameRankingListProps) => {
 
   const renderPrice = (game: Game) => {
     if (game.game_initial_price === 0 || game.game_initial_price === null) {
-      return <span className="text-blue-400 font-medium">무료 플레이</span>;
+      return <span className="text-blue-600 font-medium">무료 플레이</span>;
     }
     return <span>₩ {formatNumber(game.game_initial_price)}</span>;
   };

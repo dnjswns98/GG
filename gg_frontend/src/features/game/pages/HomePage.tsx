@@ -6,6 +6,7 @@ import { gameApi } from '@/features/game/api/gameApi';
 import { getRecommendedGames } from '@/features/game/api/recommendationApi';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
+import RecommendedGameCardWithWishlist from '@/features/game/components/RecommendedGameCardWithWishlist';
 import GameRankingList from '@/features/game/components/GameRankingList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import { Button } from '@/shared/components/ui/button';
@@ -27,7 +28,7 @@ const gameListItemToGame = (item: GameListItem): Game => ({
   rating: item.rating,
   genres: item.genres,
   release_date: '',
-  game_description: '',
+  game_description: item.explanation ?? '',
   positive: 0,
   negative: 0,
   is_window: false,
@@ -136,6 +137,18 @@ const Home = () => {
     </div>
   );
 
+  /**
+   * 추천 게임 목록을 그리는 헬퍼 함수입니다.
+   */
+  const renderRecommendedGameGrid = (games: Game[], isLoading: boolean) => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      {isLoading
+        ? Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
+        : games.map(game => <RecommendedGameCardWithWishlist key={game.game_id} game={game} />)
+      }
+    </div>
+  );
+
   return (
     <div className="flex-1 min-w-0">
       {/* Hero Section with Video Background */}
@@ -159,7 +172,7 @@ const Home = () => {
             Ready to Discover
             <br />
             Your Next{' '}
-            <span className="font-serif italic text-blue-400" style={{ fontFamily: 'Georgia, serif' }}>
+            <span className="font-serif italic text-blue-600" style={{ fontFamily: 'Georgia, serif' }}>
               GG
             </span>
             ?
@@ -177,7 +190,7 @@ const Home = () => {
         
         {isLoggedIn && (
           <Section title="추천 게임" seeMoreLink={`/recommend`}>
-            {renderGameGrid(recommendedGames, loadingRecommended)}
+            {renderRecommendedGameGrid(recommendedGames, loadingRecommended)}
           </Section>
         )}
         
