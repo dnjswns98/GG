@@ -40,7 +40,7 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
       try {
         let library = await userApi.getLibrary();
 
-        if ((options?.forceSync || (!autoSyncTriedRef.current && (!library || (Array.isArray(library) && library.length === 0))))) {
+        if ((options?.forceSync || (!autoSyncTriedRef.current && library.length === 0))) {
           autoSyncTriedRef.current = true;
           try {
             await userApi.syncLibrary();
@@ -50,10 +50,8 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
           }
         }
 
-        // library가 배열인지 확인
-        const libraryArray = Array.isArray(library) ? library : [];
-        setLibraryGames(libraryArray);
-        setOwnedGameIds(new Set(libraryArray.map((item) => item.gameId)));
+        setLibraryGames(library);
+        setOwnedGameIds(new Set(library.map((item) => item.gameId)));
       } catch (error) {
         console.error('Failed to load library:', error);
         setLibraryGames([]);
