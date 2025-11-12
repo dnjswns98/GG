@@ -13,7 +13,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameId> {
+public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameId>, OwnedGameRepositoryCustom {
 
     List<OwnedGame> findByIdUserIdAndIdGameIdIn(Integer userId, Collection<Long> gameIds);
 
