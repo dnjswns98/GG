@@ -49,7 +49,6 @@ const FilterBar = () => {
           <option value="rating" className="bg-surface text-text-primary">평점순</option>
           <option value="price" className="bg-surface text-text-primary">가격순</option>
           <option value="releaseDate" className="bg-surface text-text-primary">출시일순</option>
-          <option value="discount" className="bg-surface text-text-primary">할인율순</option>
         </select>
       </div>
 
