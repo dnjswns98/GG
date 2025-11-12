@@ -60,7 +60,7 @@ public class AkinatorService {
         if (sequence == null) sequence = 1;
 
         //1. 만약 마지막 단계라면 결과를 보냄
-        if (sequence == 8) {
+        if (sequence == 9) {
             AkinatorResultDto results = akinatorResult(userId);
             return QuestionListDto.builder()
                     .isLastStep(true)
@@ -128,7 +128,7 @@ public class AkinatorService {
         if (wrapper != null) {
             sequence = (Integer) wrapper.get();
             log.debug(sequence.toString());
-            if (sequence < 7) {
+            if (sequence < 9) {
                 sequence = sequence + 1;
                 log.debug(sequence.toString());
                 cache.put(key, sequence);
