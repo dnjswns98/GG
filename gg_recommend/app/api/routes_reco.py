@@ -39,15 +39,14 @@ def recommend(
             title = "추천"
 
         paged_ids, total = _paginate(ids, page, size)
+        # fetch_game_details가 입력 순서를 보장하므로 재정렬 불필요
         items = fetch_game_details(paged_ids)
         
-        # 추천 이유 설명 추가 및 점수 순으로 정렬 (추천도 높은 순)
+        # 추천 이유 설명 추가 (순서는 이미 점수 순으로 정렬됨)
         score_details = data.get("score_details", {})
         recent_games = data.get("recent_games", [])
         interaction_types = data.get("interaction_types", {})
         
-        # 점수 순으로 정렬 (paged_ids 순서 유지, score_details의 final_score 기준)
-        items_with_scores = []
         for item in items:
             if item.gameId in score_details:
                 score_info = score_details[item.gameId]
@@ -58,14 +57,6 @@ def recommend(
                     related_games,
                     interaction_types
                 )
-                final_score = score_info.get("final_score", 0.0)
-            else:
-                final_score = 0.0
-            items_with_scores.append((final_score, item))
-        
-        # 점수 높은 순으로 정렬 (내림차순)
-        items_with_scores.sort(key=lambda x: -x[0])
-        items = [item for _, item in items_with_scores]
         
         return {
             "title": title,

@@ -6,7 +6,6 @@ from functools import lru_cache
 import numpy as np
 from app.core.config import settings
 from app.services.loader import ArtifactLoader
-from app.services.candidate_cf import cf_candidates_for_user
 from app.services.candidate_cb import user_profile_vector, cb_search
 from app.services.features import freshness
 from sqlalchemy import text
@@ -16,16 +15,21 @@ logger = logging.getLogger(__name__)
 
 
 # ------------------------------
-# 사용자 보유 게임 ID 집합 조회 (owned_games 테이블 기준)
+# 사용자 보유 게임 ID 집합 조회 (owned_games 테이블 기준, LRU 캐시)
 # ------------------------------
-def _owned_game_ids(user_id: int) -> set[int]:
-    """사용자가 보유한 게임 ID 집합 반환"""
+@lru_cache(maxsize=1000)  # 최대 1000명의 사용자 캐싱
+def _owned_game_ids_cached(user_id: int) -> tuple:
+    """사용자가 보유한 게임 ID 집합 반환 (캐시용, tuple로 변환)"""
     with SessionLocal() as db:
         result = db.execute(
             text("SELECT game_id FROM owned_games WHERE user_id = :uid"),
             {"uid": user_id}
         )
-        return {int(row[0]) for row in result.fetchall()}
+        return tuple(int(row[0]) for row in result.fetchall())
+
+def _owned_game_ids(user_id: int) -> set[int]:
+    """사용자가 보유한 게임 ID 집합 반환 (LRU 캐시 래퍼)"""
+    return set(_owned_game_ids_cached(user_id))
 
 # ------------------------------
 # 헬퍼: 최근 상호작용
@@ -204,23 +208,34 @@ def _batch_get_game_names(game_ids: list[int]) -> dict[int, str]:
         return {}
     
     result = {}
+    missing_ids = []
     
-    # 배치로 DB에서 조회 (lru_cache는 자동으로 캐싱됨)
-    with SessionLocal() as db:
-        query = text("""
-            SELECT game_id, game_name 
-            FROM games 
-            WHERE game_id = ANY(:ids)
-        """)
-        rows = db.execute(query, {"ids": game_ids}).fetchall()
-        for row in rows:
-            gid = int(row[0])
-            name = str(row[1]) if row[1] else f"게임 #{gid}"
-            result[gid] = name
-            # 캐시에 수동으로 추가하기 위해 함수 호출 (다음 호출 시 캐시 히트)
-            _get_game_name_cached(gid)
+    # 캐시에서 먼저 확인
+    for gid in game_ids:
+        try:
+            # lru_cache는 캐시 히트 시 바로 반환
+            result[gid] = _get_game_name_cached(gid)
+        except Exception:
+            # 캐시 미스인 경우 (실제로는 발생하지 않지만 안전장치)
+            missing_ids.append(gid)
     
-    # 캐시에서 가져오기 (이미 조회한 것은 캐시에 있음, 없는 것은 기본값)
+    # 캐시에 없는 것만 DB에서 배치 조회
+    if missing_ids:
+        with SessionLocal() as db:
+            query = text("""
+                SELECT game_id, game_name 
+                FROM games 
+                WHERE game_id = ANY(:ids)
+            """)
+            rows = db.execute(query, {"ids": missing_ids}).fetchall()
+            for row in rows:
+                gid = int(row[0])
+                name = str(row[1]) if row[1] else f"게임 #{gid}"
+                result[gid] = name
+                # 캐시에 추가 (다음 호출 시 캐시 히트)
+                _get_game_name_cached(gid)
+    
+    # 모든 게임 ID에 대해 결과 보장
     for gid in game_ids:
         if gid not in result:
             result[gid] = _get_game_name_cached(gid)
@@ -255,10 +270,21 @@ def _get_game_genres(game_id: int) -> list[str]:
 
 def _batch_get_game_genres(game_ids: list[int]) -> dict[int, list[str]]:
     """여러 게임의 장르를 배치로 조회"""
-    result = {}
+    if not game_ids:
+        return {}
     
-    # 배치로 DB에서 조회
-    if game_ids:
+    result = {}
+    missing_ids = []
+    
+    # 캐시에서 먼저 확인
+    for gid in game_ids:
+        try:
+            result[gid] = list(_get_game_genres_cached(gid))
+        except Exception:
+            missing_ids.append(gid)
+    
+    # 캐시에 없는 것만 DB에서 배치 조회
+    if missing_ids:
         with SessionLocal() as db:
             query = text("""
                 SELECT 
@@ -269,25 +295,23 @@ def _batch_get_game_genres(game_ids: list[int]) -> dict[int, list[str]]:
                 WHERE ga.game_id = ANY(:ids) AND lower(a.type) = 'genre'
                 GROUP BY ga.game_id
             """)
-            rows = db.execute(query, {"ids": game_ids}).fetchall()
+            rows = db.execute(query, {"ids": missing_ids}).fetchall()
+            
+            # 조회된 게임 처리
+            found_ids = set()
             for row in rows:
                 gid = int(row[0])
                 genres = list(row[1]) if row[1] else []
                 result[gid] = genres
-                # 캐시에 추가를 위해 tuple로 변환하여 호출
+                found_ids.add(gid)
+                # 캐시에 추가
                 _get_game_genres_cached(gid)
             
-            # 장르가 없는 게임도 처리
-            for gid in game_ids:
-                if gid not in result:
+            # 장르가 없는 게임 처리 (한 번에)
+            for gid in missing_ids:
+                if gid not in found_ids:
                     result[gid] = []
-                    # 빈 리스트도 캐시에 추가
-                    _get_game_genres_cached(gid)
-    
-    # 캐시에서 가져오기 (이미 조회한 것은 캐시에 있음)
-    for gid in game_ids:
-        if gid not in result:
-            result[gid] = list(_get_game_genres_cached(gid))
+                    _get_game_genres_cached(gid)  # 빈 리스트도 캐시에 추가
     
     return result
 

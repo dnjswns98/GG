@@ -18,9 +18,16 @@ class ArtifactLoader:
             cls._art["svd"] = joblib.load(svd_path)
         
         cls._art["cb_vec"]= sparse.load_npz(os.path.join(base, "cb_vectors.npz"))
-        cls._art["item_to_row"] = json.load(open(os.path.join(base, "item_to_row.json")))
+        
+        # JSON 파일을 컨텍스트 매니저로 안전하게 로드
+        with open(os.path.join(base, "item_to_row.json"), "r", encoding="utf-8") as f:
+            cls._art["item_to_row"] = json.load(f)
+        
         cls._art["item_meta"]   = joblib.load(os.path.join(base, "item_meta.pkl"))
-        cls._art["cf_item_to_row"] = json.load(open(os.path.join(base, "cf_item_to_row.json")))
+        
+        with open(os.path.join(base, "cf_item_to_row.json"), "r", encoding="utf-8") as f:
+            cls._art["cf_item_to_row"] = json.load(f)
+        
         cls._art["cf_neighbors"] = sparse.load_npz(os.path.join(base, "cf_neighbors.npz"))
         cls._art["cf_sims"]      = sparse.load_npz(os.path.join(base, "cf_sims.npz"))
 

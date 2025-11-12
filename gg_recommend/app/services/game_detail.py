@@ -9,6 +9,7 @@ def fetch_game_details(game_ids: List[int]) -> List[GameDto]:
     if not game_ids:
         return []
 
+    # 입력 순서 보장을 위해 딕셔너리 사용
     sql = text("""
         SELECT 
             g.game_id,
@@ -24,7 +25,7 @@ def fetch_game_details(game_ids: List[int]) -> List[GameDto]:
         LEFT JOIN game_attributes ga ON ga.game_id = g.game_id
         LEFT JOIN attributes a 
                ON a.attribute_id = ga.attribute_id 
-              AND lower(a.type) = 'genre'                    -- ← 여기!
+              AND lower(a.type) = 'genre'
         LEFT JOIN reviews r ON r.game_id = g.game_id
         WHERE g.game_id = ANY(:ids)
         GROUP BY g.game_id
@@ -32,9 +33,11 @@ def fetch_game_details(game_ids: List[int]) -> List[GameDto]:
 
     with engine.connect() as conn:
         rows = conn.execute(sql, {"ids": game_ids}).fetchall()
-
-    return [
-        GameDto(
+    
+    # 딕셔너리로 변환하여 입력 순서 보장
+    game_dict = {}
+    for row in rows:
+        game_dict[row.game_id] = GameDto(
             gameId=row.game_id,
             gameName=row.game_name,
             gameInitialPrice=row.game_initial_price,
@@ -44,5 +47,11 @@ def fetch_game_details(game_ids: List[int]) -> List[GameDto]:
             headerImage=row.header_image,
             genres=row.genres or []
         )
-        for row in rows
-    ]
+    
+    # 입력 순서대로 반환
+    result = []
+    for gid in game_ids:
+        if gid in game_dict:
+            result.append(game_dict[gid])
+    
+    return result
