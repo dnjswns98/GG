@@ -60,7 +60,7 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
   };
 
   // 활성화된 링크와 비활성화된 링크의 스타일 클래스
-  const activeLinkClass = "text-blue-500 font-semibold";
+  const activeLinkClass = "text-blue-00 font-semibold";
   const inactiveLinkClass = "text-neutral-400 hover:text-neutral-100 transition-colors";
 
   return (
@@ -76,7 +76,7 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
             <Menu className="w-6 h-6" />
           </button>
           <Link to="/" className="flex items-center gap-2 text-neutral-200" aria-label="홈페이지로 이동">
-            <Gamepad2 className="w-8 h-8 text-blue-500" />
+            <Gamepad2 className="w-8 h-8 text-blue-600" />
             <span className="text-xl font-semibold hidden sm:inline">GG</span>
           </Link>
         </div>
@@ -130,7 +130,7 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
               placeholder="게임 검색..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-zinc-800 border border-zinc-700 rounded-md py-2 pl-10 pr-4 w-36 sm:w-40 md:w-64 focus:outline-none focus:ring-2 focus:ring-blue-500 text-neutral-200 placeholder-neutral-400"
+              className="bg-zinc-800 border border-zinc-700 rounded-md py-2 pl-10 pr-4 w-36 sm:w-40 md:w-64 focus:outline-none focus:ring-2 focus:ring-blue-600 text-neutral-200 placeholder-neutral-400"
               aria-label="게임 검색"
             />
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
@@ -140,7 +140,7 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
               to={profileLink}
               onClick={handleProfileClick}
               aria-label="프로필 열기"
-              className={`p-2 focus-ring rounded-md ${isActive(profileLink) ? 'text-blue-500' : 'text-neutral-400 hover:text-neutral-100'}`}
+              className={`p-2 focus-ring rounded-md ${isActive(profileLink) ? 'text-blue-600' : 'text-neutral-400 hover:text-neutral-100'}`}
             >
               <User className="w-6 h-6" />
             </Link>

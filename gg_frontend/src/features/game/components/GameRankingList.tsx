@@ -16,7 +16,7 @@ const GameRankingList = ({ games, isLoading }: GameRankingListProps) => {
 
   const renderPrice = (game: Game) => {
     if (game.game_initial_price === 0 || game.game_initial_price === null) {
-      return <span className="text-blue-400 font-medium">무료 플레이</span>;
+      return <span className="font-medium">무료 플레이</span>;
     }
     return <span>₩ {formatNumber(game.game_initial_price)}</span>;
   };
@@ -49,35 +49,50 @@ const GameRankingList = ({ games, isLoading }: GameRankingListProps) => {
       </div>
 
       <div className="flex flex-col gap-1">
-        {games.map((game, index) => (
-          <div
-            key={game.game_id}
-            onClick={() => navigate(`/game/${game.game_id}`)}
-            className="grid grid-cols-[auto_1fr_auto_auto] gap-x-2 sm:gap-x-4 items-center px-2 sm:px-4 py-2 hover:bg-accent/50 rounded-lg cursor-pointer transition-colors group"
-          >
-            <div className="w-8 text-center font-bold text-lg text-muted-foreground group-hover:text-foreground">
-              {game.rank ?? index + 1}
-            </div>
+        {games.map((game, index) => {
+          const rank = game.rank ?? index + 1;
+          const isTopThree = rank <= 3;
+          const getRankColor = () => {
+            if (rank === 1) return "text-yellow-500";
+            if (rank === 2) return "text-gray-400";
+            if (rank === 3) return "text-amber-600";
+            return "text-muted-foreground group-hover:text-foreground";
+          };
+          
+          return (
+            <div
+              key={game.game_id}
+              onClick={() => navigate(`/game/${game.game_id}`)}
+              className={`grid grid-cols-[auto_1fr_auto_auto] gap-x-2 sm:gap-x-4 items-center px-2 sm:px-4 py-2 hover:bg-accent/50 rounded-lg cursor-pointer transition-colors group ${
+                isTopThree ? "bg-accent/20" : ""
+              }`}
+            >
+              <div className={`w-8 text-center font-bold text-lg ${getRankColor()}`}>
+                {rank}
+              </div>
 
-            <div className="flex items-center gap-3 min-w-0">
-              <img
-                src={game.header_image}
-                alt={game.game_name}
-                className="w-[120px] h-[45px] object-cover rounded hidden sm:block"
-              />
-              <span className="font-medium truncate text-xs sm:text-sm">{game.game_name}</span>
-            </div>
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={game.header_image}
+                  alt={game.game_name}
+                  className="w-[120px] h-[45px] object-cover rounded hidden sm:block"
+                />
+                <span className={`font-medium truncate text-xs sm:text-sm ${
+                  isTopThree ? "font-bold" : ""
+                }`}>{game.game_name}</span>
+              </div>
 
-            <div className="w-[80px] sm:w-[100px] md:w-[150px] text-right flex justify-end items-center text-xs sm:text-sm">
-              {renderPrice(game)}
-            </div>
+              <div className="w-[80px] sm:w-[100px] md:w-[150px] text-right flex justify-end items-center text-xs sm:text-sm">
+                {renderPrice(game)}
+              </div>
 
-            <div className="w-[80px] sm:w-[100px] md:w-[150px] text-right text-foreground/80 text-xs sm:text-sm">
-              {formatNumber(game.peak_ccu)}
-              <span className="hidden sm:inline"> 명</span>
+              <div className="w-[80px] sm:w-[100px] md:w-[150px] text-right text-xs sm:text-sm">
+                <span className="font-bold text-blue-600">{formatNumber(game.peak_ccu)}</span>
+                <span className="hidden sm:inline font-bold text-blue-600"> 명</span>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

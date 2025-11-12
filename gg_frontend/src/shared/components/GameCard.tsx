@@ -79,6 +79,11 @@ const GameCard = ({
           {game.game_name}
         </h3>
         <p className="text-sm text-muted truncate">{game.genres?.join(", ")}</p>
+        {game.game_description && (
+          <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+            {game.game_description}
+          </p>
+        )}
         <div className="flex justify-between items-center mt-2">
           {/* 평점 정보 */}
           <div className="flex items-center gap-1 text-primary">
@@ -94,7 +99,7 @@ const GameCard = ({
           {/* 가격, 보유 상태, 또는 플레이타임 표시 */}
           <div className="flex items-center gap-2">
             {showPlaytime ? (
-              <span className="font-semibold text-blue-500">
+              <span className="font-semibold text-blue-600">
                 {formatPlaytime(game.average_playtime_forever)}
               </span>
             ) : showOwnedInsteadOfPrice && isOwned ? (

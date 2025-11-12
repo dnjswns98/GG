@@ -139,7 +139,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
                  style={{ animationDelay: '0s' }}
                ></span>
                <span
-                 className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"
+                 className="w-2 h-2 bg-blue-600 rounded-full animate-bounce"
                  style={{ animationDelay: '0.15s' }}
                ></span>
                <span

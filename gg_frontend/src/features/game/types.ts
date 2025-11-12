@@ -133,6 +133,7 @@ export interface GameListItem {
   rating: number;
   genres: string[];
   headerImage?: string;
+  explanation?: string;
 }
 
 export type GameListResponse = PageResponse<GameListItem>;

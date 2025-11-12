@@ -26,7 +26,7 @@ const Signup = () => {
            
           <button
             type="submit"
-            className="w-full p-3 bg-blue-500 text-white rounded-md font-semibold transition-transform transition-shadow transition-colors duration-200 ease-in-out hover:bg-blue-600 hover:shadow-lg hover:shadow-blue-400/40 hover:scale-[1.01] focus:outline-none focus:ring-2 focus:ring-blue-300"
+            className="w-full p-3 bg-blue-600 text-white rounded-md font-semibold transition-transform transition-shadow transition-colors duration-200 ease-in-out hover:bg-blue-600 hover:shadow-lg hover:shadow-blue-700/40 hover:scale-[1.01] focus:outline-none focus:ring-2 focus:ring-blue-300"
           >
             회원가입
           </button>
