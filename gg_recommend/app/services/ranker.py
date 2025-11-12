@@ -401,66 +401,9 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
             else:
                 explanations.append("당신과 비슷한 취향의 사용자들이 좋아하는 게임이며")
             
-            # CB 부분: 장르 일치도 확인
-            candidate_game_id = score_info.get("game_id")
-            has_genre_overlap = False
-            if recent_games and len(recent_games) > 0 and candidate_game_id:
-                has_genre_overlap = _check_genre_overlap(recent_games, candidate_game_id, min_overlap=0.3)
-            
-            if has_genre_overlap:
-                # 장르가 일치하면 "유사한 콘텐츠" 설명 사용
-                if recent_games and len(recent_games) > 0:
-                    game_descriptions = []
-                    for gid in recent_games[:2]:
-                        name = _get_game_name(gid)
-                        if name:
-                            interaction_text = _get_interaction_text(gid, interaction_types.get(gid, [])) if interaction_types else "플레이하신"
-                            game_descriptions.append(f"{interaction_text} '{name}'")
-                    
-                    if game_descriptions:
-                        if len(game_descriptions) == 1:
-                            explanations.append(f"{game_descriptions[0]}와 유사한 콘텐츠를 가지고 있습니다")
-                        else:
-                            explanations.append(f"{game_descriptions[0]}, {game_descriptions[1]} 등과 유사한 콘텐츠를 가지고 있습니다")
-                    else:
-                        explanations.append("플레이하신 게임과 유사한 콘텐츠를 가지고 있습니다")
-                else:
-                    explanations.append("플레이하신 게임과 유사한 콘텐츠를 가지고 있습니다")
-            else:
-                # 장르가 완전히 다르면 CB 기반 설명 사용 안 함
-                # CF 설명만 사용
-                pass  # CB 설명을 추가하지 않음
+            # CB 부분 설명 제거 (유사한 콘텐츠 설명 완전 제거)
         else:
-            # CB가 더 강한 경우 - 장르 일치도 확인
-            candidate_game_id = score_info.get("game_id")
-            has_genre_overlap = False
-            if recent_games and len(recent_games) > 0 and candidate_game_id:
-                has_genre_overlap = _check_genre_overlap(recent_games, candidate_game_id, min_overlap=0.6)
-            
-            if has_genre_overlap:
-                # 장르가 일치하면 "유사한 콘텐츠" 설명 사용
-                if recent_games and len(recent_games) > 0:
-                    game_descriptions = []
-                    for gid in recent_games[:2]:
-                        name = _get_game_name(gid)
-                        if name:
-                            interaction_text = _get_interaction_text(gid, interaction_types.get(gid, [])) if interaction_types else "플레이하신"
-                            game_descriptions.append(f"{interaction_text} '{name}'")
-                    
-                    if game_descriptions:
-                        if len(game_descriptions) == 1:
-                            explanations.append(f"{game_descriptions[0]}와 유사한 콘텐츠이며")
-                        else:
-                            explanations.append(f"{game_descriptions[0]}, {game_descriptions[1]} 등과 유사한 콘텐츠이며")
-                    else:
-                        explanations.append("플레이하신 게임과 유사한 콘텐츠이며")
-                else:
-                    explanations.append("플레이하신 게임과 유사한 콘텐츠이며")
-            else:
-                # 장르가 일치하지 않으면 CB 기반 설명 사용 안 함
-                # CF나 다른 메타 정보 기반 설명으로 대체
-                pass  # CB 설명을 추가하지 않음
-            
+            # CB가 더 강한 경우 - 유사한 콘텐츠 설명 제거, CF 설명만 사용
             if related_game_names:
                 if len(related_game_names) == 1:
                     explanations.append(f"'{related_game_names[0]}'를 좋아한 사용자들도 이 게임을 좋아합니다")
@@ -493,39 +436,8 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
             explanations.append("당신과 비슷한 취향의 사용자들이 좋아하는 게임")
     elif cb_zscore > 0.5:
         # CB 기반: 콘텐츠 유사도가 높은 경우
-        # 단, 장르가 어느 정도 일치해야만 "유사한 콘텐츠" 설명 사용
-        candidate_game_id = score_info.get("game_id")  # 추천 게임 ID (추가 필요)
-        
-        # 장르 일치도 확인 (최소 30% 일치 필요)
-        has_genre_overlap = False
-        if recent_games and len(recent_games) > 0 and candidate_game_id:
-            has_genre_overlap = _check_genre_overlap(recent_games, candidate_game_id, min_overlap=0.3)
-        
-        if has_genre_overlap:
-            # 장르가 일치하면 "유사한 콘텐츠" 설명 사용
-            if recent_games and len(recent_games) > 0:
-                # 배치로 게임 이름 조회
-                name_dict = _batch_get_game_names(recent_games[:2])
-                game_descriptions = []
-                for gid in recent_games[:2]:
-                    name = name_dict.get(gid)
-                    if name:
-                        interaction_text = _get_interaction_text(gid, interaction_types.get(gid, [])) if interaction_types else "플레이하신"
-                        game_descriptions.append(f"{interaction_text} '{name}'")
-                
-                if game_descriptions:
-                    if len(game_descriptions) == 1:
-                        explanations.append(f"{game_descriptions[0]}와 유사한 콘텐츠를 가진 게임")
-                    else:
-                        explanations.append(f"{game_descriptions[0]}, {game_descriptions[1]} 등과 유사한 콘텐츠를 가진 게임")
-                else:
-                    explanations.append("플레이하신 게임과 유사한 콘텐츠를 가진 게임")
-            else:
-                explanations.append("플레이하신 게임과 유사한 콘텐츠를 가진 게임")
-        else:
-            # 장르가 완전히 다르면 CB 기반 설명 사용 안 함
-            # CF나 다른 메타 정보 기반 설명으로 대체
-            pass  # CB 설명을 추가하지 않음
+        # 유사한 콘텐츠 설명 완전 제거 - CB 설명 사용 안 함
+        pass  # CB 설명을 추가하지 않음
     elif cf_zscore > 0:
         explanations.append("다른 사용자들의 평가와 유사한 게임")
     elif cb_zscore > 0:
@@ -737,20 +649,15 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
             "related_games": related  # 연관 게임 ID 리스트
         }
 
+    # 점수 높은 순으로 정렬 (추천도 높은 순)
     scored.sort(key=lambda x: -x[0])
 
-    # 상위 일부 셔플 (다양성 향상)
-    if seed is not None and len(scored) >= 10:
-        head = scored[:10]
-        random.Random(seed).shuffle(head)
-        scored = head + scored[10:]
-
-    # 보유 게임 제외
+    # 보유 게임 제외하면서 점수 순서 유지
     owned = _owned_game_ids(user_id)
     top_ids = []
     top_details = {}  # 최종 추천 게임의 점수 정보
     
-    for _, r in scored:
+    for score, r in scored:
         gid = _row_to_game_cb(r)
         if gid in owned:
             continue
