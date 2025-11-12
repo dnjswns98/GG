@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 @Repository
-public interface LikeGameRepository extends JpaRepository<LikeGame, LikeGameId> {
+public interface LikeGameRepository extends JpaRepository<LikeGame, LikeGameId>, LikeGameRepositoryCustom {
 
     @Query("select lg " +
             "from LikeGame lg " +

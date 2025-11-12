@@ -1,10 +1,14 @@
 package com.gg.application.user.controller;
 
+import com.gg.application.game.dto.request.GameListRequestDto;
+import com.gg.application.game.dto.response.PageResponse;
 import com.gg.application.user.dto.response.OwnedGameListResponseDto;
 import com.gg.application.user.service.OwnedGameService;
 import com.gg.config.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -33,11 +37,16 @@ public class OwnedGameController {
     }
 
     @GetMapping("/me")
-    @Operation(summary = "보유 게임 목록 조회")
-    public ResponseEntity<List<OwnedGameListResponseDto>> getOwnedGames(
+    @Operation(summary = "보유 게임 목록 조회", description = "필터링 및 정렬 지원")
+    public ResponseEntity<PageResponse<OwnedGameListResponseDto>> getOwnedGames(
+            @ParameterObject GameListRequestDto req,
+            @Parameter(description = "페이지(0-base)") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") int size,
+            @Parameter(description = "정렬 키(rating|price|releaseDate|like|averagePlaytimeForever|ownedPlaytimeForever)") @RequestParam(defaultValue = "ownedPlaytimeForever") String sort,
+            @Parameter(description = "정렬 방향(asc|desc)") @RequestParam(defaultValue = "desc") String order,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        List<OwnedGameListResponseDto> ownedGames = ownedGameService.getOwnedGames(userDetails);
-        return ResponseEntity.ok(ownedGames);
+        PageResponse<OwnedGameListResponseDto> result = ownedGameService.getOwnedGames(userDetails, req, page, size, sort, order);
+        return ResponseEntity.ok(result);
     }
 
     @GetMapping("/develop")

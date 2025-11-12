@@ -296,25 +296,21 @@ public class GameService {
                     return Sort.by(dir, "gameFinalPrice");
                 case "releasedate":
                     return Sort.by(dir, "releaseDate");
-                case "discount":
-                    return Sort.by(dir, "gameDiscount");
                 case "like":
                 case "likecount":
                     return Sort.by(dir, "likeCount");
                 case "rating":
                     return Sort.by(dir, "rating");
-                case "averageplaytime2weeks":
-                    return Sort.by(dir, "averagePlaytime2weeks");
                 case "averageplaytimeforever":
                     return Sort.by(dir, "averagePlaytimeForever");
                 default:
-                    // 기본 정렬: 최근 2주 플레이 시간 DESC
-                    return Sort.by(Sort.Direction.DESC, "averagePlaytime2weeks");
+                    // 기본 정렬: 출시일 DESC
+                    return Sort.by(Sort.Direction.DESC, "releaseDate");
             }
         }
 
         String normalizeKey(String key) {
-            if (key == null || key.isBlank()) return "averagePlaytime2weeks";
+            if (key == null || key.isBlank()) return "releaseDate";
             return key;
         }
 
