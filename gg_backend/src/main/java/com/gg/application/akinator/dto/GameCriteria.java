@@ -11,7 +11,6 @@ import java.util.List;
 @AllArgsConstructor
 @EqualsAndHashCode
 public class GameCriteria {
-    // Game 필드
     private Long id;
     private String gameName;
     private Integer gameInitialPrice;
@@ -22,8 +21,6 @@ public class GameCriteria {
     private Integer peakCcu;
     private LocalDate releaseDate;
     private Integer averagePlaytimeForever;
-    
-    // 속성
     private List<String> genres;
     private List<String> tags;
 }

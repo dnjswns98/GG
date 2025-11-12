@@ -76,7 +76,7 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
             <Menu className="w-6 h-6" />
           </button>
           <Link to="/" className="flex items-center gap-2" aria-label="홈페이지로 이동">
-            <span className="text-2xl font-bold font-serif italic text-blue-600" style={{ fontFamily: 'Georgia, serif' }}>GG</span>
+            <img src="/header-icon.png" alt="GG" className="w-8 h-8" />
           </Link>
         </div>
 

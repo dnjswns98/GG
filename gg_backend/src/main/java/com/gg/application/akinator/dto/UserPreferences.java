@@ -10,7 +10,7 @@ import lombok.Data;
  * 3. 최근 출시작 or 스테디셀러를 더 선호하는지
  * 4. 선호하는 게임 플랫폼 (PC, 콘솔, linux , mac)
  * 5. 게임 난이도
- * 6. 플레이타임 ( 10분 이하, 1~2시간, 이것보다 오래)
+ * 6. 총 플레이타임 (10시간 이하, 10-50시간, 50시간 이상)
  * 7. 게임 내 목표 선호(스토리, 경쟁, 건설/창조)
  * **/
 
@@ -47,4 +47,7 @@ public class UserPreferences {
     Float goalStory;
     Float goalCompetition;
     Float goalBuilding;
+
+    // 게임 가격
+    Float gamePrice;
 }
