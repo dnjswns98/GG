@@ -40,7 +40,7 @@ def recommend(
 
         paged_ids, total = _paginate(ids, page, size)
         # fetch_game_details가 입력 순서를 보장하므로 재정렬 불필요
-        items = fetch_game_details(paged_ids)
+        items = fetch_game_details(paged_ids, user_id=user_id)
         
         # 추천 이유 설명 추가 (순서는 이미 점수 순으로 정렬됨)
         score_details = data.get("score_details", {})
@@ -83,7 +83,8 @@ def similar(
         data = similar_items(game_id, k=want)  # { game_id, items: [...] }
         ids = list(map(int, data.get("items", [])))
         paged_ids, total = _paginate(ids, page, size)
-        items = fetch_game_details(paged_ids)
+        # similar 엔드포인트는 user_id가 없으므로 None 전달 (비로그인 사용자로 간주, 필터 적용)
+        items = fetch_game_details(paged_ids, user_id=None)
         return {
             "title": "유사 게임",
             "page": page,
@@ -109,9 +110,10 @@ def popular(
     """
     try:
         # 넉넉히 뽑아두기(최대 5000개 정도) → 필요시 환경변수로 조절
+        # popular 엔드포인트는 user_id가 없으므로 None 전달 (비로그인 사용자로 간주, 필터 적용)
         all_ids = popular_items(topn=5000, gamma=gamma, delta=delta, beta=beta)
         paged_ids, total = _paginate(all_ids, page, size)
-        items = fetch_game_details(paged_ids)
+        items = fetch_game_details(paged_ids, user_id=None)
         return {
             "title": "지금 인기 급상승",
             "page": page,
