@@ -7,7 +7,7 @@ import GameCardWithWishlist from '@/features/profile/components/GameCardWithWish
 import ReviewList from '@/features/profile/components/ReviewList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import ImageWithFallback from '@/shared/components/ImageWithFallback';
-import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight, Globe, Building2, User, Hash, ExternalLink, Play } from 'lucide-react';
+import { Star, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight, Building2, User, Hash, ExternalLink, Play } from 'lucide-react';
 import EmptyState from '@/shared/components/EmptyState';
 import { formatKRW } from '@/shared/lib/utils';
 import { useAuth } from '@/shared/contexts/AuthContext';
@@ -204,40 +204,17 @@ const GameDetail = () => {
 
   return (
     <div>
-      {/* --- 상단 히어로 섹션 (기존과 동일) --- */}
-      <div className="relative h-64 md:h-96 rounded-xl overflow-hidden mb-8">
-        <ImageWithFallback src={game.header_image} alt={`${game.game_name} 커버`} className="w-full h-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
-        <div className="absolute bottom-0 left-0 p-8">
-           <h1 className="text-4xl md:text-5xl font-bold text-primary">{game.game_name}</h1>
-           <p className="text-lg text-muted mt-2">{game.genres?.join(', ')}</p>
-        </div>
-        {isLoggedIn && (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              toggleWishlist();
-            }}
-            disabled={wishlistButtonDisabled}
-            className="absolute top-4 right-4 p-2 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-60"
-            aria-label={wishlisted ? '위시리스트에서 제거' : '위시리스트에 추가'}
-          >
-            <Heart className="w-6 h-6" fill={wishlisted ? 'currentColor' : 'none'} />
-          </button>
-        )}
+      {/* 게임 제목 최상단 */}
+      <div className="mb-8">
+        <h1 className="text-3xl md:text-4xl font-bold text-primary mb-2">{game.game_name}</h1>
+        <p className="text-lg text-muted-foreground">{game.genres?.join(', ')}</p>
       </div>
-      
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* 왼쪽 메인 영역 (기존과 동일) */}
+
+      {/* Epic Games Store 스타일 레이아웃 */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+        {/* 왼쪽 미디어 영역 */}
         <div className="lg:col-span-2">
-          <Section title="게임 설명">
-            <div 
-              className="text-muted leading-relaxed space-y-4" // space-y-4는 p태그 간 간격을 위해 추가 (선택사항)
-              dangerouslySetInnerHTML={{ __html: game.game_description }} 
-            />
-          </Section>
-          
-           <Section title="미디어">
+          <div className="space-y-4">
             {(() => {
               const movies = game.movies || [];
               const screenshots = game.screenshots || [];
@@ -368,93 +345,109 @@ const GameDetail = () => {
                 </div>
               );
             })()}
-          </Section>
-
-          <Section title="">
-            <ReviewList gameId={game.game_id} />
-          </Section>
+            
+            {/* 게임 설명 */}
+            <div className="mt-8">
+              <h2 className="text-2xl font-bold mb-4">게임 설명</h2>
+              <div 
+                className="text-muted-foreground leading-relaxed space-y-4" 
+                dangerouslySetInnerHTML={{ __html: game.game_description }} 
+              />
+            </div>
+          </div>
         </div>
 
-        {/* --- 오른쪽 사이드바 영역 --- */}
+        {/* 오른쪽 게임 정보 영역 */}
         <div className="lg:col-span-1">
-          <div className="bg-surface p-6 rounded-lg shadow-soft space-y-6">
+          <div className="space-y-6">
+            {/* 게임 헤더 이미지 */}
+            <div className="relative h-48 rounded-xl overflow-hidden mb-4">
+              <ImageWithFallback src={game.header_image} alt={`${game.game_name} 커버`} className="w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent" />
+              {isLoggedIn && (
+                <button
+                  onClick={toggleWishlist}
+                  disabled={wishlistButtonDisabled}
+                  className="absolute top-4 right-4 p-2 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-60"
+                  aria-label={wishlisted ? '위시리스트에서 제거' : '위시리스트에 추가'}
+                >
+                  <Heart className="w-6 h-6" fill={wishlisted ? 'currentColor' : 'none'} />
+                </button>
+              )}
+            </div>
 
-            {/* ✅ [추가됨] 스토어 바로가기 버튼 */}
-            <a
-              href={`https://store.steampowered.com/app/${game.game_id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full flex items-center justify-center gap-2 p-4 bg-[#1b2838] text-white rounded-xl font-bold hover:bg-[#2a475e] transition-all duration-200 shadow-md hover:shadow-lg group"
-            >
-              <Gamepad className="w-5 h-5 group-hover:scale-110 transition-transform" />
-              <span>스팀 상점 페이지 방문</span>
-              <ExternalLink className="w-4 h-4 opacity-50 group-hover:opacity-100 transition-opacity" />
-            </a>
+
+            {/* 가격 및 구매 버튼 */}
+            <div className="bg-surface p-6 rounded-lg shadow-soft space-y-4">
+              <div className="text-2xl font-bold text-primary">
+                {formatKRW(game.game_final_price)}
+              </div>
+              
+              <div className="space-y-3">
+                <a
+                  href={`https://store.steampowered.com/app/${game.game_id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 p-4 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition-all duration-200"
+                >
+                  <Gamepad className="w-5 h-5" />
+                  <span>스팀에서 구매</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+                
+
+              </div>
+            </div>
                     
-            {/* 기본 정보 */}
-            <div className="space-y-3 text-sm">
-               <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
-                 게임 정보
-               </h3>
-               <div className="flex items-center justify-between py-1 border-b border-border/50">
-                 <span className="text-muted-foreground flex items-center gap-2"><Star className="w-4 h-4" />평점</span>
-                 <span className="font-medium">{game.rating != null ? Number(game.rating).toFixed(1) : 'N/A'}</span>
-               </div>
-               <div className="flex items-center justify-between py-1 border-b border-border/50">
-                 <span className="text-muted-foreground flex items-center gap-2"><Tag className="w-4 h-4" />가격</span>
-                 <span className="font-medium">{formatKRW(game.game_final_price)}</span>
-               </div>
-               <div className="flex items-center justify-between py-1 border-b border-border/50">
-                 <span className="text-muted-foreground flex items-center gap-2"><Calendar className="w-4 h-4" />출시일</span>
-                 <span className="font-medium">{new Date(game.release_date).toLocaleDateString()}</span>
-               </div>
-               <div className="flex items-center justify-between py-1 border-b border-border/50">
-                  <span className="text-muted-foreground flex items-center gap-2"><Gamepad className="w-4 h-4" />플랫폼</span>
-                  <span className="font-medium text-right">
-                    {[game.is_window && 'Win', game.is_mac && 'Mac', game.is_linux && 'Linux'].filter(Boolean).join(', ') || '-'}
-                  </span>
+            {/* 게임 정보 */}
+            <div className="bg-surface p-6 rounded-lg shadow-soft space-y-4">
+               <h3 className="font-bold text-lg mb-4">게임 정보</h3>
+               <div className="space-y-3 text-sm">
+                 <div className="flex items-center justify-between">
+                   <span className="text-muted-foreground flex items-center gap-2"><Star className="w-4 h-4" />평점</span>
+                   <span className="font-medium">{game.rating != null ? Number(game.rating).toFixed(1) : 'N/A'}</span>
+                 </div>
+                 <div className="flex items-center justify-between">
+                   <span className="text-muted-foreground flex items-center gap-2"><Calendar className="w-4 h-4" />출시일</span>
+                   <span className="font-medium">{new Date(game.release_date).toLocaleDateString()}</span>
+                 </div>
+                 <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground flex items-center gap-2"><Gamepad className="w-4 h-4" />플랫폼</span>
+                    <span className="font-medium text-right">
+                      {[game.is_window && 'Win', game.is_mac && 'Mac', game.is_linux && 'Linux'].filter(Boolean).join(', ') || '-'}
+                    </span>
+                 </div>
                </div>
             </div>
 
-            {/* 상세 메타 데이터 (개발사, 배급사 등) */}
-            <div className="space-y-4 text-sm pt-2">
+            {/* 개발사/배급사 정보 */}
+            <div className="bg-surface p-6 rounded-lg shadow-soft space-y-4">
                 {game.developers && game.developers.length > 0 && (
                   <div>
-                    <strong className="text-foreground flex items-center gap-2 mb-1">
+                    <strong className="text-foreground flex items-center gap-2 mb-2">
                        <User className="w-4 h-4 text-accent" /> 개발사
                     </strong>
-                    <p className="text-muted-foreground pl-6">{game.developers.join(', ')}</p>
+                    <p className="text-muted-foreground text-sm">{game.developers.join(', ')}</p>
                   </div>
                 )}
                 {game.publishers && game.publishers.length > 0 && (
                    <div>
-                    <strong className="text-foreground flex items-center gap-2 mb-1">
+                    <strong className="text-foreground flex items-center gap-2 mb-2">
                        <Building2 className="w-4 h-4 text-accent" /> 배급사
                     </strong>
-                    <p className="text-muted-foreground pl-6">{game.publishers.join(', ')}</p>
-                  </div>
-                )}
-                 {game.supported_languages && game.supported_languages.length > 0 && (
-                   <div>
-                    <strong className="text-foreground flex items-center gap-2 mb-1">
-                       <Globe className="w-4 h-4 text-accent" /> 지원 언어
-                    </strong>
-                    {/* 언어가 너무 많으면 3줄까지만 표시 */}
-                    <p className="text-muted-foreground pl-6 line-clamp-3" title={game.supported_languages.join(', ')}>
-                      {game.supported_languages.join(', ')}
-                    </p>
+                    <p className="text-muted-foreground text-sm">{game.publishers.join(', ')}</p>
                   </div>
                 )}
             </div>
 
             {/* 태그 목록 */}
             {uniqueTags.length > 0 && (
-              <div className="pt-4 border-t border-border">
+              <div className="bg-surface p-6 rounded-lg shadow-soft">
                  <strong className="text-foreground flex items-center gap-2 mb-3">
                     <Hash className="w-4 h-4 text-accent" /> 태그
                  </strong>
                  <div className="flex flex-wrap gap-1.5">
-                   {uniqueTags.slice(0, 20).map((tag, index) => (
+                   {uniqueTags.slice(0, 15).map((tag, index) => (
                      <span 
                        key={`${tag}-${index}`} 
                        className="px-2.5 py-1 bg-background rounded-full text-xs text-muted-foreground border border-border hover:border-accent/50 transition-colors cursor-default"
@@ -465,12 +458,18 @@ const GameDetail = () => {
                  </div>
               </div>
             )}
-
           </div>
         </div>
       </div>
 
-      {/* --- 하단 유사한 게임 섹션 (기존과 동일) --- */}
+
+
+      {/* 리뷰 섹션 */}
+      <Section title="리뷰">
+        <ReviewList gameId={game.game_id} />
+      </Section>
+
+      {/* 유사한 게임 섹션 */}
       <Section title="유사한 게임">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {loading 

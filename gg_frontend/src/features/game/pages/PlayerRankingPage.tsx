@@ -87,6 +87,7 @@ const PlayerRankingPage = () => {
               variant={selectedGroup === group.id ? 'default' : 'outline'}
               onClick={() => setSelectedGroup(group.id)}
               size="sm"
+              className={selectedGroup === group.id ? 'bg-blue-600 hover:bg-blue-700 text-white font-bold' : ''}
             >
               {group.label}
             </Button>
