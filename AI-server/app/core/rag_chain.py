@@ -88,7 +88,32 @@ class GameRecommendationRAG:
         
         strategy = get_search_strategy(intent)
         user_id_int = self._parse_user_id(user_id)
-        relevant_games = await strategy.search(query, user_id_int, self)
+        search_result = await strategy.search(query, user_id_int, self)
+        
+        # 딕셔너리 형태로 받음 (중복 호출 방지)
+        if isinstance(search_result, dict):
+            relevant_games = search_result.get("games", [])
+            user_games = search_result.get("user_games")
+            empty_library = search_result.get("empty_library", False)
+        else:
+            # 하위 호환성 (기존 list 반환 방식)
+            relevant_games = search_result
+            user_games = None
+            empty_library = False
+        
+        # 빈 라이브러리 처리
+        if empty_library:
+            elapsed = time.time() - start_time
+            logger.info(f"[RAG] Empty library detected - COMPLETED in {elapsed:.3f}s")
+            return {
+                "answer": (
+                    "현재 라이브러리에 게임이 없습니다. "
+                    "Steam 계정을 연동하거나 관심 있는 장르를 말씀해주시면 "
+                    "맞춤 게임을 추천해드릴게요."
+                ),
+                "source_games": [],
+                "empty_library": True
+            }
         
         if not relevant_games:
             game_recommendations_no_results.labels(intent_type=intent.value).inc()
@@ -97,7 +122,12 @@ class GameRecommendationRAG:
         game_recommendations_total.labels(intent_type=intent.value).inc()
         
         game_context = self.game_formatter.format(relevant_games)
-        user_context = await self._get_user_context(intent, user_id_int)
+        
+        # user_games 재사용 (중복 호출 제거)
+        user_context = ""
+        if intent == IntentType.USER_CENTRIC and user_games:
+            user_context = self.user_formatter.format(user_games)
+            logger.info(f"[RAG] User context reused from strategy (length: {len(user_context)} chars)")
         
         system_prompt = PromptTemplates.get(intent)
         full_prompt = self._build_prompt(system_prompt, game_context, user_context, query)

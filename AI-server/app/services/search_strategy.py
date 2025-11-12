@@ -37,23 +37,34 @@ class UserCentricStrategy(SearchStrategy):
 
         if not user_id:
             logger.warning("[UserCentric] user_id 없음 - QueryCentric로 폴백")
-            return await QueryCentricStrategy().search(query, user_id, rag_chain)
+            result = await QueryCentricStrategy().search(query, user_id, rag_chain)
+            return {"games": result, "user_games": None, "fallback": True}
 
-        # 1. 사용자 게임 정보 조회 (필수)
+        # 1. 사용자 게임 정보 조회 (1회만)
         try:
             from app.core.user_games_service import user_games_service
             user_games = await user_games_service.get_user_all_games(user_id)
         except Exception as e:
             logger.error(f"[UserCentric] 사용자 게임 조회 실패: {e}")
-            return await QueryCentricStrategy().search(query, user_id, rag_chain)
+            result = await QueryCentricStrategy().search(query, user_id, rag_chain)
+            return {"games": result, "user_games": None, "fallback": True}
 
-        # 2. 소유 게임 ID 추출 (제외 필터)
+        # 2. 빈 라이브러리 체크
+        if not user_games.get("owned_games") and not user_games.get("wishlist"):
+            logger.warning(f"[UserCentric] 사용자 {user_id} 라이브러리 비어있음")
+            return {
+                "games": [],
+                "user_games": user_games,
+                "empty_library": True
+            }
+
+        # 3. 소유 게임 ID 추출 (제외 필터)
         owned_game_ids = [
             str(game.get("game_id")) 
             for game in user_games.get("owned_games", [])
         ]
 
-        # 3. 선호도 중심 검색 (가중치 높게)
+        # 4. 선호도 중심 검색 (가중치 높게)
         results = await asyncio.to_thread(
             rag_chain.hybrid_search_with_user,
             query,
@@ -61,7 +72,7 @@ class UserCentricStrategy(SearchStrategy):
             limit=10
         )
 
-        # 4. 소유 게임 제외 필터링
+        # 5. 소유 게임 제외 필터링
         filtered_results = [
             game for game in results 
             if str(game.get("game_id")) not in owned_game_ids
@@ -72,7 +83,12 @@ class UserCentricStrategy(SearchStrategy):
             f"(전체 {len(results)}개 중 소유 게임 {len(results) - len(filtered_results)}개 제외)"
         )
 
-        return filtered_results[:5]
+        # user_games도 함께 반환하여 재사용 가능하도록
+        return {
+            "games": filtered_results[:5],
+            "user_games": user_games,
+            "empty_library": False
+        }
 
 
 class QueryCentricStrategy(SearchStrategy):
@@ -103,6 +119,7 @@ class QueryCentricStrategy(SearchStrategy):
         )
 
         logger.info(f"[QueryCentric] {len(results)}개 게임 검색됨")
+        # 하위 호환성을 위해 리스트 반환 유지
         return results
 
 
