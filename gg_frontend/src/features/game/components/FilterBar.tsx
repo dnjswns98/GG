@@ -38,7 +38,7 @@ const FilterBar = () => {
   const currentOrder = searchParams.get('order') || 'desc';
 
   return (
-    <div className="bg-surface p-4 rounded-lg my-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-soft">
+    <div className="bg-surface p-4 rounded-lg my-8 flex flex-col sm:flex-row sm:items-center sm: gap-4 shadow-soft">
       <div className="flex items-center gap-2">
         <span className="text-muted text-sm shrink-0">정렬 기준</span>
         <select
