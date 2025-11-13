@@ -44,12 +44,10 @@ public class LikeGameRepositoryImpl implements LikeGameRepositoryCustom {
     public List<LikeGameResponseDto> searchLikeGames(Integer userId, GameListRequestDto req, boolean applyFilter) {
         BooleanBuilder where = buildWhereClause(userId, req, applyFilter);
 
-        // rating이 필요한지 확인
-        boolean needsRating = req.getMinRating() != null;
-
         // 게임 ID 목록 조회
         List<Long> gameIds = queryFactory
                 .select(likeGame.game.id)
+                .distinct()
                 .from(likeGame)
                 .join(likeGame.game, game)
                 .where(where)
@@ -67,41 +65,44 @@ public class LikeGameRepositoryImpl implements LikeGameRepositoryCustom {
                         likeGame.game.gameInitialPrice,
                         likeGame.game.gameDiscount,
                         likeGame.game.gameFinalPrice,
-                        likeGame.game.headerImage
+                        likeGame.game.headerImage,
+                        game.likeCount
                 )
                 .from(likeGame)
                 .join(likeGame.game, game)
-                .where(likeGame.game.id.in(gameIds))
+                .where(likeGame.game.id.in(gameIds)
+                        .and(likeGame.user.userId.eq(userId)))
                 .fetch();
 
         // genres 조회
         Map<Long, List<String>> genresMap = fetchGenresByGameIds(gameIds);
 
-        // rating 조회
-        Map<Long, Float> ratingsMap = needsRating
-                ? gameCacheService.getRatings(gameIds)
-                : new HashMap<>();
+        // rating 조회 (항상 조회)
+        Map<Long, Float> ratingsMap = gameCacheService.getRatings(gameIds);
 
-        // DTO 리스트 생성
-        return baseRows.stream()
-                .map(row -> {
-                    Long gameId = row.get(likeGame.game.id);
-                    Float rating = needsRating
-                            ? ratingsMap.getOrDefault(gameId, 0.0f)
-                            : 0.0f; // needsRating이 false면 rating 불필요
+        // DTO 리스트 생성 (중복 제거)
+        Map<Long, LikeGameResponseDto> dtoMap = new LinkedHashMap<>();
+        for (Tuple row : baseRows) {
+            Long gameId = row.get(likeGame.game.id);
+            if (dtoMap.containsKey(gameId)) {
+                continue; // 이미 추가된 게임은 건너뛰기
+            }
+            Float rating = ratingsMap.getOrDefault(gameId, 0.0f);
+            Integer likeCount = row.get(game.likeCount);
 
-                    return LikeGameResponseDto.builder()
-                            .gameId(gameId)
-                            .gameName(row.get(likeGame.game.gameName))
-                            .gameInitialPrice(row.get(likeGame.game.gameInitialPrice))
-                            .gameDiscount(row.get(likeGame.game.gameDiscount))
-                            .gameFinalPrice(row.get(likeGame.game.gameFinalPrice))
-                            .rating(rating != null ? rating : 0.0f)
-                            .headerImage(row.get(likeGame.game.headerImage))
-                            .genres(genresMap.getOrDefault(gameId, List.of()))
-                            .build();
-                })
-                .toList();
+            dtoMap.put(gameId, LikeGameResponseDto.builder()
+                    .gameId(gameId)
+                    .gameName(row.get(likeGame.game.gameName))
+                    .gameInitialPrice(row.get(likeGame.game.gameInitialPrice))
+                    .gameDiscount(row.get(likeGame.game.gameDiscount))
+                    .gameFinalPrice(row.get(likeGame.game.gameFinalPrice))
+                    .rating(rating != null ? rating : 0.0f)
+                    .headerImage(row.get(likeGame.game.headerImage))
+                    .likeCount(likeCount != null ? likeCount : 0)
+                    .genres(genresMap.getOrDefault(gameId, List.of()))
+                    .build());
+        }
+        return new ArrayList<>(dtoMap.values());
     }
 
     private BooleanBuilder buildWhereClause(Integer userId, GameListRequestDto req, boolean applyFilter) {
@@ -133,7 +134,7 @@ public class LikeGameRepositoryImpl implements LikeGameRepositoryCustom {
             where.and(game.releaseDate.loe(req.getReleasedTo()));
         }
 
-        // OS 필터
+        // OS 필터 (AND 조건: 여러 개 선택 시 모두 지원해야 함)
         if (req.getPlatforms() != null && !req.getPlatforms().isEmpty()) {
             BooleanBuilder os = new BooleanBuilder();
             for (String p : req.getPlatforms()) {
