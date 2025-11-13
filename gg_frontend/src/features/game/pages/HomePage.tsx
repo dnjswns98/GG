@@ -109,6 +109,7 @@ const Home = () => {
   } = useQuery({
     queryKey: ['games', 'home', 'recommended', user?.user_id],
     queryFn: () => getRecommendedGames(user!.user_id),
+    queryFn: () => getRecommendedGames(user!.user_id),
     enabled: isLoggedIn && !!user?.user_id,
   });
 
