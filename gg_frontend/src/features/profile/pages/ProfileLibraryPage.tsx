@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Game } from '@/features/game/types';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
@@ -10,6 +10,7 @@ import { userApi } from '@/features/profile/api/userApi';
 import { Button } from '@/shared/components/ui/button';
 import { ArrowDownWideNarrow, ArrowUpWideNarrow } from 'lucide-react';
 import { useQueryParams } from '@/features/game/lib/query';
+import { buildSearchParamsKey } from '@/shared/lib/queryKey';
 
 /**
  * 사용자의 라이브러리에 있는 모든 게임을 표시하는 페이지 컴포넌트입니다.
@@ -18,6 +19,7 @@ import { useQueryParams } from '@/features/game/lib/query';
 const ProfileLibrary = () => {
   const { username } = useParams<{ username: string }>();
   const { user } = useAuth();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { filters } = useQueryParams();
   const [games, setGames] = useState<Game[]>([]);
@@ -32,6 +34,11 @@ const ProfileLibrary = () => {
 
   const sortOption = (filters.sort as any) || 'ownedPlaytimeForever';
   const order = filters.order || 'desc';
+
+  const stableParamsKey = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return buildSearchParamsKey(params);
+  }, [location.search]);
 
   useEffect(() => {
     const init = async () => {
@@ -80,7 +87,7 @@ const ProfileLibrary = () => {
     };
 
     init();
-  }, [user, username, searchParams.toString()]);
+  }, [user, username, stableParamsKey]);
 
   // 추가 페이지 로드 함수
   const loadMore = useCallback(async () => {

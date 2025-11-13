@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem, PlayerRankingGameItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
@@ -11,6 +11,7 @@ import SkeletonCard from '@/shared/components/SkeletonCard';
 import { Button } from '@/shared/components/ui/button';
 
 import { getSafeList } from '@/shared/lib/utils';
+import { buildSearchParamsKey } from '@/shared/lib/queryKey';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import GameCarousel from '../components/GameCarousel';
 
@@ -77,6 +78,7 @@ const Home = () => {
 
   const { user, isLoggedIn } = useAuth();
   
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const filters = useMemo(
     () => Object.fromEntries(searchParams.entries()),
@@ -93,12 +95,17 @@ const Home = () => {
     placeholderData: keepPreviousData,
   });
 
+  const stableParamsKey = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return buildSearchParamsKey(params);
+  }, [location.search]);
+
   const {
     data: newReleasesData,
     isPending: isNewPending,
     isFetching: isNewFetching,
   } = useQuery({
-    queryKey: ['games', 'home', 'new', searchParams.toString()],
+    queryKey: ['games', 'home', 'new', stableParamsKey],
     queryFn: () => gameApi.getGames({ size: 8, sort: 'releaseDate', order: 'desc', ...filters }),
     placeholderData: keepPreviousData,
   });
