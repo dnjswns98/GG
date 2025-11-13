@@ -19,7 +19,7 @@ const Settings = () => {
     const saved = localStorage.getItem('showAdultContent');
     return saved ? JSON.parse(saved) : true;
   });
-  const [isLoadingFilter, setIsLoadingFilter] = useState(false);
+
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
@@ -118,11 +118,10 @@ const Settings = () => {
                 type="checkbox" 
                 checked={showAdultContent} 
                 onChange={(e) => setShowAdultContent(e.target.checked)}
-                disabled={isLoadingFilter}
-                className={`${isLoadingFilter ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                className="cursor-pointer"
               />
               <span className="text-sm text-primary">
-                {isLoadingFilter ? '로딩 중...' : (showAdultContent ? 'ON' : 'OFF')}
+                {showAdultContent ? 'ON' : 'OFF'}
               </span>
             </label>
           </div>
