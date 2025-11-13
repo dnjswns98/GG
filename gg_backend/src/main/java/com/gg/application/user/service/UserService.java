@@ -18,6 +18,8 @@ import org.json.simple.parser.ParseException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -183,11 +185,26 @@ public class UserService {
 
     public UserTagFilterResponseDto updateUserTagFilter(CustomUserDetails user, boolean enabled) {
         userRepository.updateTagFilterEnabledByUserId(user.getUserId(), enabled);
-        // 캐시 무효화 및 업데이트
-        gameCacheService.invalidateTagFilterEnabled(user.getUserId());
-        gameCacheService.setTagFilterEnabled(user.getUserId(), enabled);
-        // 필터 설정 변경 시 게임 목록 count 캐시 무효화 (applyFilter 값이 변경되므로)
-        gameCacheService.invalidateAllCountCache();
+        
+        // 트랜잭션 커밋 후에 캐시 업데이트 (즉시 반영 보장)
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    // 캐시 무효화 및 업데이트
+                    gameCacheService.invalidateTagFilterEnabled(user.getUserId());
+                    gameCacheService.setTagFilterEnabled(user.getUserId(), enabled);
+                    // 필터 설정 변경 시 게임 목록 count 캐시 무효화 (applyFilter 값이 변경되므로)
+                    gameCacheService.invalidateAllCountCache();
+                }
+            });
+        } else {
+            // 트랜잭션이 없으면 즉시 업데이트
+            gameCacheService.invalidateTagFilterEnabled(user.getUserId());
+            gameCacheService.setTagFilterEnabled(user.getUserId(), enabled);
+            gameCacheService.invalidateAllCountCache();
+        }
+        
         return UserTagFilterResponseDto.builder().enabled(enabled).build();
     }
 
