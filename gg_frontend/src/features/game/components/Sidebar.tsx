@@ -49,17 +49,21 @@ const Sidebar = ({
 
   const genreListId = useId(); // aria-controls 안정화
 
-  const { data: genreList = [] } = useQuery<GenreAttribute[]>({
+  const { data: genreListData, error: genreListError } = useQuery<GenreAttribute[]>({
     queryKey: ["genreAttributes"],
     queryFn: () => gameApi.getGenres(),
     staleTime: 1000 * 60 * 60,
     gcTime: 1000 * 60 * 60,
     retry: 1,
     throwOnError: false,
-    onError: (err) => {
-      console.error("장르 목록 로드 실패:", err);
-    },
   });
+  const genreList = genreListData ?? [];
+
+  useEffect(() => {
+    if (genreListError) {
+      console.error("장르 목록 로드 실패:", genreListError);
+    }
+  }, [genreListError]);
 
   // --- derive/memo
   const selectedGenreIds = useMemo(
