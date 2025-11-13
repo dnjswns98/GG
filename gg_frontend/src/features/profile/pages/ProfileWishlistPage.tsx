@@ -7,7 +7,7 @@ import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
 import { wishlistItemToGame } from '@/features/profile/lib/userGameMappers';
 import { userApi } from '@/features/profile/api/userApi';
-
+import { useQueryParams } from '@/features/game/lib/query';
 import { useQuery } from '@tanstack/react-query';
 
 /**
@@ -19,13 +19,14 @@ const ProfileWishlist = () => {
   const { user } = useAuth();
   const { isGameOwned } = useLibrary();
   const [searchParams] = useSearchParams();
+  const { filters } = useQueryParams();
   const [error, setError] = useState<string | null>(null);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
 
 
   const { data: wishlistData, isLoading: wishlistLoading } = useQuery({
     queryKey: ['wishlist', 'me', searchParams.toString()],
-    queryFn: () => userApi.getWishlist(),
+    queryFn: () => userApi.getWishlist(filters),
     enabled: isAuthChecked && !!user && (!username || username === user.user_name),
     staleTime: 300000,
   });
