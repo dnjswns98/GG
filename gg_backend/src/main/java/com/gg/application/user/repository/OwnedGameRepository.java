@@ -21,9 +21,7 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameI
         select new com.gg.application.user.dto.request.OwnedGameListInfoDto(
             g.id,
             g.gameName,
-            cast(function('round',
-                    coalesce( (select avg(r.rating) from Review r where r.game.id = g.id), 0
-            ), 1) as float),
+            coalesce(g.avgRating, 0.0f),
             g.likeCount,
             og.playtime2weeks,
             og.playtimeForever,
