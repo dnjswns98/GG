@@ -231,7 +231,13 @@ const Profile = () => {
 
   // 훅 데이터가 갱신되면 화면 상태 반영
   useEffect(() => {
-    setWishlistGames(wishlist.map(wishlistItemToGame));
+    setWishlistGames((prev) => {
+      const mapped = dedupeGamesById(wishlist.map(wishlistItemToGame));
+      if (prev.length === mapped.length && prev.every((game, idx) => game.game_id === mapped[idx].game_id)) {
+        return prev;
+      }
+      return mapped;
+    });
   }, [wishlist]);
 
   useEffect(() => {
