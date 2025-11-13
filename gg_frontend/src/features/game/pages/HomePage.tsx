@@ -9,7 +9,7 @@ import GameCardWithWishlist from '@/features/profile/components/GameCardWithWish
 import GameRankingList from '@/features/game/components/GameRankingList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import { Button } from '@/shared/components/ui/button';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Star, Sparkles } from 'lucide-react';
 import Chatbot from '@/features/game/components/Chatbot';
 import { getSafeList } from '@/shared/lib/utils';
 import { useAuth } from '@/shared/contexts/AuthContext';
@@ -177,9 +177,42 @@ const Home = () => {
           </div>
         )}
         
-        {isLoggedIn && (
+        {isLoggedIn ? (
           <Section title={`${user?.user_name}님을 위한 추천 게임`} seeMoreLink={`/recommend`}>
             <GameCarousel games={recommendedGames} isLoading={loadingRecommended} />
+          </Section>
+        ) : (
+          <Section title="">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center py-1">
+              {/* 왼쪽 이미지 */}
+              <div className="flex justify-center lg:justify-end">
+                <img 
+                  src="/login-prompt.jpeg" 
+                  alt="게임 추천 시스템" 
+                  className="w-[28rem] h-[28rem] object-contain"
+                />
+              </div>
+              
+              {/* 오른쪽 콘텐츠 */}
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-4xl lg:text-5xl font-bold text-blue-600 mb-2">당신을 위한</h2>
+                  <h2 className="text-4xl lg:text-5xl font-bold text-blue-600 mb-6">맞춤 게임 추천 시스템</h2>
+                </div>
+                
+                <p className="text-lg text-muted-foreground leading-relaxed">
+                  Steam 라이브러리, 위시리스트 등 당신의 취향을 바탕으로 게임을 추천해드립니다.
+                </p>
+                
+                <Button 
+                  onClick={() => window.location.href = '/login'}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-semibold text-lg"
+                >
+                  지금 바로 로그인하세요!
+                </Button>
+
+              </div>
+            </div>
           </Section>
         )}
         
