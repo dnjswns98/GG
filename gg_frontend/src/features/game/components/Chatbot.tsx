@@ -87,7 +87,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
           </div>
           <div>
             <h3 className="text-lg font-bold text-white">게임 추천 챗봇</h3>
-            <p className="text-xs text-white/70">온라인</p>
+
           </div>
         </div>
         <button
@@ -99,7 +99,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gradient-to-b from-zinc-900/50 to-zinc-900/80">
+      <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gradient-to-b from-zinc-900/50 to-zinc-900/80 scrollbar-thin scrollbar-thumb-zinc-600 scrollbar-track-transparent hover:scrollbar-thumb-zinc-500">
         {messages.map((message, index) => (
           <div
             key={index}
@@ -140,6 +140,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
           <div className="flex justify-start">
             <div className="bg-white/10 backdrop-blur-sm text-white rounded-2xl p-4 border border-white/20 shadow-lg">
               <div className="flex items-center gap-3">
+                <span className="text-sm text-white/80">답변을 생성하고 있습니다</span>
                 <div className="flex gap-1 items-center">
                   <span
                     className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"
@@ -154,7 +155,6 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
                     style={{ animationDelay: '0.3s' }}
                   ></span>
                 </div>
-                <span className="text-sm text-white/80">답변을 생성하고 있습니다...</span>
               </div>
             </div>
           </div>
