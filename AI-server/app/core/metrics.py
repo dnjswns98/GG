@@ -60,6 +60,11 @@ game_recommendations_no_results = Counter(
     ['intent_type']
 )
 
+invalid_query_total = Counter(
+    'ai_server_invalid_query_total',
+    'Total invalid queries rejected'
+)
+
 
 def track_rag_search(search_type: str):
     """RAG 검색 시간 추적 데코레이터"""

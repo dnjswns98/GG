@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     # 로컬 LLM 서버 설정
     llm_endpoint: AnyHttpUrl = Field(..., env="LLM_ENDPOINT")
-    llm_model_name: str = Field(default="gemma3-4b-it.gguf", env="LLM_MODEL_NAME")
+    llm_model_name: str = Field(..., env="LLM_MODEL_NAME")
     llm_temperature: float = Field(default=0.7, env="LLM_TEMPERATURE")
 
     # 로컬 임베딩 모델 설정
