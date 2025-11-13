@@ -40,6 +40,7 @@ public class SteamApiClient {
                 .queryParam("key", steamApiKey)
                 .queryParam("steamid", steamId)
                 .queryParam("format", "json")
+                .queryParam("include_played_free_games", 1)
                 .build(true)
                 .toUriString();
 
