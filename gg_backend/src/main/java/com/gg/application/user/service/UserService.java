@@ -11,6 +11,7 @@ import com.gg.application.user.repository.UserRepository;
 import com.gg.application.game.service.GameCacheService;
 import com.gg.config.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
@@ -28,7 +29,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -184,27 +187,42 @@ public class UserService {
     }
 
     public UserTagFilterResponseDto updateUserTagFilter(CustomUserDetails user, boolean enabled) {
+        // DB 업데이트
         userRepository.updateTagFilterEnabledByUserId(user.getUserId(), enabled);
         
-        // 트랜잭션 커밋 후에 캐시 업데이트 (즉시 반영 보장)
+        // 즉시 캐시 업데이트 (응답 전에 완료) - 빠른 작업만 수행
+        gameCacheService.invalidateTagFilterEnabled(user.getUserId());
+        gameCacheService.setTagFilterEnabled(user.getUserId(), enabled);
+        
+        // count 캐시 무효화는 완전히 비동기로 처리하여 응답 지연 방지
+        // 트랜잭션 커밋 후 별도 스레드에서 실행
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    // 캐시 무효화 및 업데이트
-                    gameCacheService.invalidateTagFilterEnabled(user.getUserId());
-                    gameCacheService.setTagFilterEnabled(user.getUserId(), enabled);
-                    // 필터 설정 변경 시 게임 목록 count 캐시 무효화 (applyFilter 값이 변경되므로)
-                    gameCacheService.invalidateAllCountCache();
+                    // CompletableFuture를 사용하여 별도 스레드에서 실행
+                    CompletableFuture.runAsync(() -> {
+                        try {
+                            gameCacheService.invalidateAllCountCache();
+                        } catch (Exception e) {
+                            // 캐시 무효화 실패해도 응답에는 영향 없음
+                            log.warn("count 캐시 무효화 실패 (비동기): userId={}", user.getUserId(), e);
+                        }
+                    });
                 }
             });
         } else {
-            // 트랜잭션이 없으면 즉시 업데이트
-            gameCacheService.invalidateTagFilterEnabled(user.getUserId());
-            gameCacheService.setTagFilterEnabled(user.getUserId(), enabled);
-            gameCacheService.invalidateAllCountCache();
+            // 트랜잭션이 없으면 즉시 비동기 실행
+            CompletableFuture.runAsync(() -> {
+                try {
+                    gameCacheService.invalidateAllCountCache();
+                } catch (Exception e) {
+                    log.warn("count 캐시 무효화 실패 (비동기): userId={}", user.getUserId(), e);
+                }
+            });
         }
         
+        // 응답 즉시 반환 (캐시 무효화는 백그라운드에서 처리)
         return UserTagFilterResponseDto.builder().enabled(enabled).build();
     }
 
