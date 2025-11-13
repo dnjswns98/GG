@@ -1,14 +1,15 @@
 import { api } from '@/shared/api/client';
 import type { WishlistGameItem, LibraryGameItem, LibraryApiParams, UserSummary, TagResponse } from '@/features/profile/types';
 import type { PageResponse } from '@/shared/types';
+import type { GameFilters } from '@/features/game/types';
 
 export interface UserAvatarResponse {
   avatarUrl: string;
 }
 
 export const userApi = {
-  getWishlist: async (): Promise<WishlistGameItem[]> => {
-    const response = await api.get<WishlistGameItem[]>('/api/wishlist/me');
+  getWishlist: async (params?: GameFilters): Promise<WishlistGameItem[]> => {
+    const response = await api.get<WishlistGameItem[]>('/api/wishlist/me', { params });
     return response.data;
   },
   getLibrary: async (params?: LibraryApiParams): Promise<PageResponse<LibraryGameItem>> => {

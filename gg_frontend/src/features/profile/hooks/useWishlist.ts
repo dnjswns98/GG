@@ -20,7 +20,7 @@ export const useWishlist = () => {
 
   const wishlistQuery = useQuery({
     queryKey: WISHLIST_QUERY_KEY,
-    queryFn: userApi.getWishlist,
+    queryFn: () => userApi.getWishlist(),
     staleTime: 300000,
     enabled: isLoggedIn,
   });
