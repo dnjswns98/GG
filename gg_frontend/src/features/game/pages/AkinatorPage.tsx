@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/components/ui/button';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { akinatorApi } from '@/features/game/api/akinatorApi';
+import { formatKRW } from '@/shared/lib/utils';
 // import AdBanner from '@/features/game/components/AdBanner';
 import type { AkinatorQuestionResponse } from '@/features/game/types';
 
@@ -107,6 +108,13 @@ const Akinator = () => {
     setStepCount(0);
   };
 
+  const handleViewGameDetail = () => {
+    const gameId = questionData?.result?.gameId;
+    if (gameId) {
+      navigate(`/game/${gameId}`);
+    }
+  };
+
   if (!isLoggedIn) {
     return null;
   }
@@ -188,6 +196,14 @@ const Akinator = () => {
                 {questionData.result.gameName}
               </h3>
               <p className="mt-2 text-sm text-white/70">스팀 스토어에서 자세한 정보를 확인해보세요.</p>
+              {typeof questionData.result.gamePrice === 'number' && (
+                <div className="mt-4 flex items-center justify-between rounded-xl bg-black/20 px-4 py-3">
+                  <span className="text-sm text-white/70">예상 정가</span>
+                  <span className="text-2xl font-semibold text-primary">
+                    {formatKRW(questionData.result.gamePrice)}
+                  </span>
+                </div>
+              )}
             </div>
           ) : (
             <div className="mt-8 rounded-2xl border border-[#f5d7a1]/10 bg-black/30 p-6 text-center text-white/80">
@@ -195,9 +211,19 @@ const Akinator = () => {
             </div>
           )}
 
-          <Button onClick={handleReset} className="mt-8 w-full py-6 text-lg font-semibold">
-            다시 추천받기
-          </Button>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            <Button onClick={handleReset} className="w-full py-6 text-lg font-semibold">
+              다시 추천받기
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleViewGameDetail}
+              disabled={!questionData.result?.gameId}
+              className="w-full border-primary/50 text-primary hover:bg-primary/10 disabled:border-white/20 disabled:text-white/40"
+            >
+              게임 상세 보기
+            </Button>
+          </div>
         </div>
       );
     }
@@ -252,7 +278,7 @@ const Akinator = () => {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-[#02030a] lg:pl-[220px] lg:pr-[220px] xl:pl-[260px] xl:pr-[260px]">
+    <div className="relative min-h-screen w-full overflow-hidden bg-[#02030a] px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 2xl:px-24">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute left-1/2 top-1/2 h-[150%] w-[150%] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(circle,rgba(36,74,155,0.35),transparent_65%)] opacity-35" />
         <div className="absolute left-0 top-0 h-[120%] w-[120%] -translate-x-[15%] -translate-y-[20%] bg-[radial-gradient(circle,rgba(255,255,255,0.08),transparent_60%)] opacity-40" />
@@ -270,7 +296,7 @@ const Akinator = () => {
         </div>
       </div>
 
-      <div className="container mx-auto flex flex-col gap-8 px-4 py-12">
+      <div className="container mx-auto flex flex-col gap-8 py-12">
         <div className="text-center text-white">
           <p className="text-sm font-semibold uppercase tracking-[0.4em] text-primary">Akinator</p>
           <h1 className="mt-4 text-4xl font-bold leading-tight text-white md:text-5xl">
@@ -281,7 +307,7 @@ const Akinator = () => {
           </p>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid gap-6 lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px]">
           {renderMainCard()}
 
           <aside className="relative overflow-hidden rounded-3xl border border-white/10 bg-slate-950/70 p-8 text-white shadow-inner shadow-black/40 backdrop-blur">

@@ -182,8 +182,10 @@ export interface AkinatorAnswer {
 }
 
 export interface AkinatorResult {
+  gameId?: number;
   gameName: string;
-  headerImage: string;
+  headerImage?: string;
+  gamePrice?: number;
 }
 
 export interface AkinatorQuestionResponse {
