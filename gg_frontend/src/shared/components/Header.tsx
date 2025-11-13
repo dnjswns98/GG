@@ -90,6 +90,13 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
             전체게임
           </Link>
           <Link
+            to="/recommend"
+            className={isActive('/recommend') ? activeLinkClass : inactiveLinkClass}
+            aria-label="추천 페이지로 이동"
+          >
+            추천
+          </Link>
+          <Link
             to="/game/rankings"
             className={isActive('/game/rankings') ? activeLinkClass : inactiveLinkClass}
             aria-label="랭킹 페이지로 이동"
