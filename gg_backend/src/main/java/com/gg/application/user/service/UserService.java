@@ -186,6 +186,8 @@ public class UserService {
         // 캐시 무효화 및 업데이트
         gameCacheService.invalidateTagFilterEnabled(user.getUserId());
         gameCacheService.setTagFilterEnabled(user.getUserId(), enabled);
+        // 필터 설정 변경 시 게임 목록 count 캐시 무효화 (applyFilter 값이 변경되므로)
+        gameCacheService.invalidateAllCountCache();
         return UserTagFilterResponseDto.builder().enabled(enabled).build();
     }
 
