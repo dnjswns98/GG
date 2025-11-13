@@ -42,9 +42,7 @@ const Sidebar = ({
     filters.maxPrice ?? DEFAULT_MAX_PRICE,
   ]);
   const [minRating, setMinRating] = useState<number>(filters.minRating ?? DEFAULT_MIN_RATING);
-  const [minDiscount, setMinDiscount] = useState<number>(
-    filters.discountFrom ?? 0
-  );
+
   const [showAllGenres, setShowAllGenres] = useState(false);
 
   const genreListId = useId(); // aria-controls 안정화
@@ -96,7 +94,6 @@ const Sidebar = ({
   const handleClear = useCallback(() => {
     setPriceRange([DEFAULT_MIN_PRICE, DEFAULT_MAX_PRICE]);
     setMinRating(DEFAULT_MIN_RATING);
-    setMinDiscount(0);
     if (!shallowEqual(filters, {})) {
       onFilterChange({});
     }
@@ -125,12 +122,7 @@ const Sidebar = ({
     onFilterChange({ ...filters, platforms: next });
   }, [filters, onFilterChange]);
 
-  // 할인율 변경 핸들러
-  const handleDiscountChange = (v: number) => {
-    setMinDiscount(v);
-    // 0%이면 필터에서 제거(undefined), 아니면 해당 값으로 설정
-    onFilterChange({ ...filters, discountFrom: v === 0 ? undefined : v });
-  };
+
 
   const toggleLanguage = useCallback((lang: 'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw') => {
     const current = (filters.languages ?? []) as Array<'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw'>;
@@ -319,7 +311,7 @@ const Sidebar = ({
                 type="range"
                 min={0}
                 max={1000000}
-                step={1000}
+                step={priceRange[0] < 100000 ? 1000 : 10000}
                 value={priceRange[0]}
                 onChange={(e) => {
                   const v = parseInt(e.target.value);
@@ -336,7 +328,7 @@ const Sidebar = ({
                 type="range"
                 min={0}
                 max={1000000}
-                step={1000}
+                step={priceRange[1] < 100000 ? 1000 : 10000}
                 value={priceRange[1]}
                 onChange={(e) => {
                   const v = parseInt(e.target.value);
@@ -350,36 +342,7 @@ const Sidebar = ({
           </div>
         </div>
 
-        {/* 할인율 */}
-        <div>
-          <h3 className="font-semibold mb-3 text-sm text-white">최소 할인율</h3>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-white/90">
-                {minDiscount === 0 ? "모든 할인" : `${minDiscount}% 이상`}
-              </span>
-              <span className="text-xs text-white/70">최대 100%</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="5" // 5% 단위 이동
-              value={minDiscount}
-              onChange={(e) => handleDiscountChange(parseInt(e.target.value))}
-              className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
-              // (선택) 진행률에 따른 배경색 채우기 스타일
-              style={{
-                background: `linear-gradient(to right, white ${minDiscount}%, rgba(255,255,255,0.1) ${minDiscount}%)`,
-              }}
-            />
-            <div className="flex justify-between text-xs text-white/70">
-              <span>0%</span>
-              <span>50%</span>
-              <span>100%</span>
-            </div>
-          </div>
-        </div>
+
 
         {/* 평점 */}
         <div>
