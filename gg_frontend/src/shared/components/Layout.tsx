@@ -6,7 +6,8 @@ import { useQueryParams } from '@/features/game/lib/query';
 import { GameFilters } from '@/features/game/types';
 import MobileMenu from './MobileMenu'; // 모바일 메뉴 컴포넌트 임포트
 import { Button } from './ui/button';
-import { Filter } from 'lucide-react';
+import { Filter, MessageSquare } from 'lucide-react';
+import Chatbot from '@/features/game/components/Chatbot';
 
 
 const Layout = () => {
@@ -27,6 +28,7 @@ const Layout = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isFilterSidebarOpen, setFilterSidebarOpen] = useState(false);
+  const [isChatbotOpen, setIsChatbotOpen] = useState(false);
 
   const handleFilterChange = (newFilters: GameFilters) => {
     setFilters(newFilters);
@@ -69,6 +71,20 @@ const Layout = () => {
           <Outlet />
         </main>
       </div>
+      
+      {/* Global Chatbot Button */}
+      <div className="fixed bottom-6 right-6 z-[9999]">
+        <Button 
+          onClick={() => setIsChatbotOpen(true)}
+          size="lg"
+          className="rounded-full shadow-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-4 text-lg border-2 border-blue-500 hover:border-blue-400 transition-all duration-200 hover:scale-105"
+        >
+          <MessageSquare className="mr-2 h-6 w-6" />
+          추천 챗봇
+        </Button>
+      </div>
+      
+      {isChatbotOpen && <Chatbot onClose={() => setIsChatbotOpen(false)} />}
     </div>
   );
 };
