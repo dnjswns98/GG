@@ -207,7 +207,9 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                         isAsc ? Order.ASC : Order.DESC,
                         avgRatingExpr
                 );
-                query.orderBy(ratingOrderSpecifier, new OrderSpecifier<>(Order.DESC, game.releaseDate));
+                OrderSpecifier<?> releaseOrder = new OrderSpecifier<>(Order.DESC, game.releaseDate);
+                OrderSpecifier<?> idOrder = new OrderSpecifier<>(Order.ASC, game.id);
+                query.orderBy(ratingOrderSpecifier, releaseOrder, idOrder);
             } else {
                 query.orderBy(resolveOrder(sort, false));
             }
