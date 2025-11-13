@@ -135,20 +135,23 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
     @Override
     public Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter) {
+        Sort sort = pageable.getSort();
         BooleanBuilder where = buildWhereClause(req, applyFilter);
 
-        // rating이 필요한지 확인 (WHERE 조건에 사용되거나 정렬에 사용되는 경우)
-        boolean needsRating = req.getMinRating() != null || isRatingSort(pageable.getSort());
+        // rating 관련 조건
+        boolean needsRatingFilter = req.getMinRating() != null;
+        boolean needsRatingSort = isRatingSort(sort);
+        boolean needsRating = needsRatingFilter || needsRatingSort;
 
-        // 필터 조건 기반 캐시 키 생성 (정렬은 count에 영향 없으므로 제외)
-        String filterHash = generateFilterHash(req, applyFilter, needsRating);
+        // 필터 조건 기반 캐시 키 생성 (정렬과 rating sort 여부는 count에 영향 없으므로 제외)
+        String filterHash = generateFilterHash(req, applyFilter);
 
         // 1) total count - 캐시에서 먼저 확인
         Long total = gameCacheService.getCachedCount(filterHash);
 
         if (total == null) {
             // 캐시에 없으면 계산
-            if (needsRating && req.getMinRating() != null) {
+            if (needsRatingFilter) {
                 // minRating 필터가 있는 경우: DB에서 rating 서브쿼리로 필터링
                 BooleanBuilder countWhere = new BooleanBuilder(where);
                 // rating 서브쿼리를 사용하여 minRating 이상인 게임만 카운트
@@ -183,50 +186,43 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         // rating 정렬/필터인 경우 DB에서 rating 서브쿼리로 처리
         List<Long> pageIds;
         if (needsRating) {
-            // rating 정렬 또는 minRating 필터가 있는 경우: DB에서 rating 서브쿼리로 처리
             BooleanBuilder pageWhere = new BooleanBuilder(where);
-            
-            // minRating 필터가 있으면 WHERE 조건에 추가
-            if (req.getMinRating() != null) {
-                NumberExpression<Float> ratingSubquery = avgRating();
-                pageWhere.and(ratingSubquery.goe(req.getMinRating()));
+            NumberExpression<Double> avgRatingExpr = review.rating.avg().coalesce(0.0);
+
+            var query = queryFactory
+                    .select(game.id)
+                    .from(game)
+                    .leftJoin(review).on(review.game.id.eq(game.id))
+                    .where(pageWhere)
+                    .groupBy(game.id);
+
+            if (needsRatingFilter) {
+                query.having(avgRatingExpr.goe(req.getMinRating().doubleValue()));
             }
-            
-            // rating 정렬인 경우 서브쿼리로 정렬
-            if (isRatingSort(pageable.getSort())) {
-                NumberExpression<Float> ratingSubquery = avgRating();
-                Sort.Order ratingOrder = pageable.getSort().getOrderFor("rating");
+
+            if (needsRatingSort) {
+                Sort.Order ratingOrder = sort.getOrderFor("rating");
                 boolean isAsc = ratingOrder != null && ratingOrder.isAscending();
-                
-                pageIds = queryFactory
-                        .select(game.id)
-                        .from(game)
-                        .where(pageWhere)
-                        .orderBy(new OrderSpecifier<>(
-                                isAsc ? Order.ASC : Order.DESC,
-                                ratingSubquery
-                        ))
-                        .offset(pageable.getOffset())
-                        .limit(pageable.getPageSize())
-                        .fetch();
+                OrderSpecifier<Double> ratingOrderSpecifier = new OrderSpecifier<>(
+                        isAsc ? Order.ASC : Order.DESC,
+                        avgRatingExpr
+                );
+                query.orderBy(ratingOrderSpecifier, new OrderSpecifier<>(Order.DESC, game.releaseDate));
             } else {
-                // rating 필터만 있고 정렬은 아닌 경우: 기존 정렬 사용
-                pageIds = queryFactory
-                        .select(game.id)
-                        .from(game)
-                        .where(pageWhere)
-                        .orderBy(resolveOrder(pageable.getSort()))
-                        .offset(pageable.getOffset())
-                        .limit(pageable.getPageSize())
-                        .fetch();
+                query.orderBy(resolveOrder(sort, false));
             }
+
+            pageIds = query
+                    .offset(pageable.getOffset())
+                    .limit(pageable.getPageSize())
+                    .fetch();
         } else {
             // rating 정렬/필터가 아닌 경우: 기존 방식 사용
             pageIds = queryFactory
                     .select(game.id)
                     .from(game)
                     .where(where)
-                    .orderBy(resolveOrder(pageable.getSort()))
+                    .orderBy(resolveOrder(sort, true))
                     .offset(pageable.getOffset())
                     .limit(pageable.getPageSize())
                     .fetch();
@@ -239,7 +235,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         // 3) 게임 기본 정보 조회 (rating은 캐시에서 조회)
         // rating 정렬인 경우 이미 정렬된 pageIds를 사용하므로 orderBy는 pageIds 순서 유지
         List<Tuple> baseRows;
-        if (needsRating && isRatingSort(pageable.getSort())) {
+        if (needsRating && needsRatingSort) {
             // rating 정렬인 경우: pageIds 순서 유지 (이미 정렬됨)
             baseRows = queryFactory
                     .select(
@@ -277,25 +273,21 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                     )
                     .from(game)
                     .where(game.id.in(pageIds))
-                    .orderBy(resolveOrder(pageable.getSort()))
+                    .orderBy(resolveOrder(sort, true))
                     .fetch();
         }
 
         // 4) genres 조회 - IN 절로 한 번에 조회 (최적화)
         Map<Long, List<String>> genresMap = fetchGenresByGameIds(pageIds);
 
-        // 5) rating 조회 - 캐시에서 일괄 조회
-        Map<Long, Float> ratingsMap = needsRating 
-                ? gameCacheService.getRatings(pageIds)
-                : new HashMap<>();
+        // 5) rating 조회 - 캐시에서 일괄 조회 (정렬 종류와 무관하게 항상 조회)
+        Map<Long, Float> ratingsMap = gameCacheService.getRatings(pageIds);
 
         // 6) DTO 리스트 생성
         List<GameListResponseDto> content = baseRows.stream()
                 .map(row -> {
                     Long gameId = row.get(game.id);
-                    Float rating = needsRating 
-                            ? ratingsMap.getOrDefault(gameId, 0.0f)
-                            : 0.0f;
+                    Float rating = ratingsMap.getOrDefault(gameId, 0.0f);
 
                     return GameListResponseDto.builder()
                             .gameId(gameId)
@@ -463,7 +455,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 .exists();
     }
 
-    private OrderSpecifier<?>[] resolveOrder(Sort sort) {
+    private OrderSpecifier<?>[] resolveOrder(Sort sort, boolean includeRating) {
         if (sort == null || sort.isUnsorted()) {
             return new OrderSpecifier[] {
                     new OrderSpecifier<>(Order.DESC, game.releaseDate)
@@ -476,6 +468,9 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                     String key = o.getProperty();
                     // 🔽 rating 정렬은 리뷰 평균으로
                     if ("rating".equalsIgnoreCase(key)) {
+                        if (!includeRating) {
+                            return null;
+                        }
                         return new OrderSpecifier<>(order, avgRating());
                     }
                     ComparableExpressionBase<?> expr = toExpr(key);
@@ -576,12 +571,11 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
      * @param needsRating rating 필요 여부
      * @return 필터 조건의 해시값
      */
-    private String generateFilterHash(GameListRequestDto req, boolean applyFilter, boolean needsRating) {
+    private String generateFilterHash(GameListRequestDto req, boolean applyFilter) {
         try {
             StringBuilder sb = new StringBuilder();
             sb.append("filter:");
             sb.append("applyFilter=").append(applyFilter).append(";");
-            sb.append("needsRating=").append(needsRating).append(";");
             
             if (req.getQ() != null) sb.append("q=").append(req.getQ()).append(";");
             if (req.getMinPrice() != null) sb.append("minPrice=").append(req.getMinPrice()).append(";");
