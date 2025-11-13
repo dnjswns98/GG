@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem, PlayerRankingGameItem } from '@/features/game/types';
@@ -6,14 +6,14 @@ import { gameApi } from '@/features/game/api/gameApi';
 import { getRecommendedGames } from '@/features/game/api/recommendationApi';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
-import RecommendedGameCardWithWishlist from '@/features/game/components/RecommendedGameCardWithWishlist';
 import GameRankingList from '@/features/game/components/GameRankingList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import { Button } from '@/shared/components/ui/button';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Star, Sparkles } from 'lucide-react';
 import Chatbot from '@/features/game/components/Chatbot';
 import { getSafeList } from '@/shared/lib/utils';
 import { useAuth } from '@/shared/contexts/AuthContext';
+import GameCarousel from '../components/GameCarousel';
 
 /**
  * 백엔드 GameListItem을 프론트엔드 Game 타입으로 변환합니다.
@@ -75,6 +75,7 @@ const playerRankingItemToGame = (item: PlayerRankingGameItem): Game => ({
  */
 const Home = () => {
   const [isChatbotOpen, setIsChatbotOpen] = useState(false);
+  const [currentSlide, setCurrentSlide] = useState(0);
   const { user, isLoggedIn } = useAuth();
   
   const [searchParams] = useSearchParams();
@@ -137,18 +138,6 @@ const Home = () => {
     </div>
   );
 
-  /**
-   * 추천 게임 목록을 그리는 헬퍼 함수입니다.
-   */
-  const renderRecommendedGameGrid = (games: Game[], isLoading: boolean) => (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-      {isLoading
-        ? Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
-        : games.map(game => <RecommendedGameCardWithWishlist key={game.game_id} game={game} />)
-      }
-    </div>
-  );
-
   return (
     <div className="flex-1 min-w-0">
       {/* Hero Section with Video Background */}
@@ -188,9 +177,42 @@ const Home = () => {
           </div>
         )}
         
-        {isLoggedIn && (
+        {isLoggedIn ? (
           <Section title={`${user?.user_name}님을 위한 추천 게임`} seeMoreLink={`/recommend`}>
-            {renderRecommendedGameGrid(recommendedGames, loadingRecommended)}
+            <GameCarousel games={recommendedGames} isLoading={loadingRecommended} />
+          </Section>
+        ) : (
+          <Section title="">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center py-1">
+              {/* 왼쪽 이미지 */}
+              <div className="flex justify-center lg:justify-end">
+                <img 
+                  src="/login-prompt.jpeg" 
+                  alt="게임 추천 시스템" 
+                  className="w-[28rem] h-[28rem] object-contain"
+                />
+              </div>
+              
+              {/* 오른쪽 콘텐츠 */}
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-4xl lg:text-5xl font-bold text-blue-600 mb-2">당신을 위한</h2>
+                  <h2 className="text-4xl lg:text-5xl font-bold text-blue-600 mb-6">맞춤 게임 추천 시스템</h2>
+                </div>
+                
+                <p className="text-lg text-muted-foreground leading-relaxed">
+                  Steam 라이브러리, 위시리스트 등 당신의 취향을 바탕으로 게임을 추천해드립니다.
+                </p>
+                
+                <Button 
+                  onClick={() => window.location.href = '/login'}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-semibold text-lg"
+                >
+                  지금 바로 로그인하세요!
+                </Button>
+
+              </div>
+            </div>
           </Section>
         )}
         
