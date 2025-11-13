@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem, PlayerRankingGameItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
-import { getRecommendedGames } from '@/features/game/api/recommendationApi';
+import { getPopularGames, getRecommendedGames } from '@/features/game/api/recommendationApi';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import RecommendedGameCardWithWishlist from '@/features/game/components/RecommendedGameCardWithWishlist';
@@ -88,8 +88,12 @@ const Home = () => {
     isPending: isPopularPending,
     isFetching: isPopularFetching,
   } = useQuery({
-    queryKey: ['games', 'rankings', 'home'],
-    queryFn: () => gameApi.getPlayerRankings({ group: 'top100' }),
+    // queryKey 변경 (고유하게)
+    queryKey: ['games', 'home', 'py-popular', searchParams.toString()],
+
+    // queryFn 변경 (새로 만든 함수 사용)
+    queryFn: () => getPopularGames(popularQueryParams),
+
     placeholderData: keepPreviousData,
   });
 

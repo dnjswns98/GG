@@ -11,7 +11,6 @@ import { useState, useEffect, useMemo, useCallback, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { gameApi, GenreAttribute } from "@/features/game/api/gameApi";
 
-
 interface SidebarProps {
   filters: GameFilters;
   onFilterChange: (newFilters: GameFilters) => void;
@@ -41,7 +40,9 @@ const Sidebar = ({
     filters.minPrice ?? DEFAULT_MIN_PRICE,
     filters.maxPrice ?? DEFAULT_MAX_PRICE,
   ]);
-  const [minRating, setMinRating] = useState<number>(filters.minRating ?? DEFAULT_MIN_RATING);
+  const [minRating, setMinRating] = useState<number>(
+    filters.minRating ?? DEFAULT_MIN_RATING
+  );
   const [minDiscount, setMinDiscount] = useState<number>(
     filters.discountFrom ?? 0
   );
@@ -115,15 +116,18 @@ const Sidebar = ({
     [filters, onFilterChange]
   );
 
-  const togglePlatform = useCallback((p: 'windows' | 'mac' | 'linux') => {
-    // 안전하게 빈 배열로 초기화하여 현재 상태 가져오기
-    const cur = filters.platforms ?? [];
-    const next = cur.includes(p)
-      ? cur.filter(x => x !== p) // 이미 있으면 제거
-      : [...cur, p];             // 없으면 추가
-    
-    onFilterChange({ ...filters, platforms: next });
-  }, [filters, onFilterChange]);
+  const togglePlatform = useCallback(
+    (p: "windows" | "mac" | "linux") => {
+      // 안전하게 빈 배열로 초기화하여 현재 상태 가져오기
+      const cur = filters.platforms ?? [];
+      const next = cur.includes(p)
+        ? cur.filter((x) => x !== p) // 이미 있으면 제거
+        : [...cur, p]; // 없으면 추가
+
+      onFilterChange({ ...filters, platforms: next });
+    },
+    [filters, onFilterChange]
+  );
 
   // 할인율 변경 핸들러
   const handleDiscountChange = (v: number) => {
@@ -132,14 +136,19 @@ const Sidebar = ({
     onFilterChange({ ...filters, discountFrom: v === 0 ? undefined : v });
   };
 
-  const toggleLanguage = useCallback((lang: 'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw') => {
-    const current = (filters.languages ?? []) as Array<'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw'>;
-    const next = current.includes(lang)
-      ? current.filter(l => l !== lang) 
-      : [...current, lang];             
+  const toggleLanguage = useCallback(
+    (lang: "ko" | "en" | "ja" | "zh-cn" | "zh-tw") => {
+      const current = (filters.languages ?? []) as Array<
+        "ko" | "en" | "ja" | "zh-cn" | "zh-tw"
+      >;
+      const next = current.includes(lang)
+        ? current.filter((l) => l !== lang)
+        : [...current, lang];
 
-    onFilterChange({ ...filters, languages: next });
-  }, [filters, onFilterChange]);
+      onFilterChange({ ...filters, languages: next });
+    },
+    [filters, onFilterChange]
+  );
 
   // --- sliders: local -> debounced filter sync
   useEffect(() => {
@@ -318,11 +327,17 @@ const Sidebar = ({
               <input
                 type="range"
                 min={0}
-                max={1000000}
-                step={1000}
-                value={priceRange[0]}
+                max={1000}
+                step={1}
+                value={priceRange[0] / 1000}
                 onChange={(e) => {
-                  const v = parseInt(e.target.value);
+                  const sliderValue = parseInt(e.target.value, 10);
+                  let v;
+                  if (sliderValue <= 100) {
+                    v = sliderValue * 1000; // 10만원 이하: 1000원 단위
+                  } else {
+                    v = Math.round(sliderValue / 10) * 10000; // 10만원 이상: 1만원 단위
+                  }
                   setPriceRange((prev) =>
                     v <= prev[1] ? ([v, prev[1]] as [number, number]) : prev
                   );
@@ -335,48 +350,23 @@ const Sidebar = ({
               <input
                 type="range"
                 min={0}
-                max={1000000}
-                step={1000}
-                value={priceRange[1]}
+                max={1000}
+                step={1}
+                value={priceRange[1] / 1000}
                 onChange={(e) => {
-                  const v = parseInt(e.target.value);
+                  const sliderValue = parseInt(e.target.value, 10);
+                  let v;
+                  if (sliderValue <= 100) {
+                    v = sliderValue * 1000; // 10만원 이하: 1000원 단위
+                  } else {
+                    v = Math.round(sliderValue / 10) * 10000; // 10만원 이상: 1만원 단위
+                  }
                   setPriceRange((prev) =>
                     prev[0] <= v ? ([prev[0], v] as [number, number]) : prev
                   );
                 }}
                 className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
               />
-            </div>
-          </div>
-        </div>
-
-        {/* 할인율 */}
-        <div>
-          <h3 className="font-semibold mb-3 text-sm text-white">최소 할인율</h3>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-white/90">
-                {minDiscount === 0 ? "모든 할인" : `${minDiscount}% 이상`}
-              </span>
-              <span className="text-xs text-white/70">최대 100%</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="5" // 5% 단위 이동
-              value={minDiscount}
-              onChange={(e) => handleDiscountChange(parseInt(e.target.value))}
-              className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
-              // (선택) 진행률에 따른 배경색 채우기 스타일
-              style={{
-                background: `linear-gradient(to right, white ${minDiscount}%, rgba(255,255,255,0.1) ${minDiscount}%)`,
-              }}
-            />
-            <div className="flex justify-between text-xs text-white/70">
-              <span>0%</span>
-              <span>50%</span>
-              <span>100%</span>
             </div>
           </div>
         </div>
@@ -419,22 +409,22 @@ const Sidebar = ({
             {(() => {
               const currentPlatforms = filters.platforms ?? [];
               return [
-                { label: 'Windows', value: 'windows' as const },
-                { label: 'Mac', value: 'mac' as const },
-                { label: 'Linux', value: 'linux' as const },
+                { label: "Windows", value: "windows" as const },
+                { label: "Mac", value: "mac" as const },
+                { label: "Linux", value: "linux" as const },
               ].map((p) => {
                 // 안전한 배열에서 포함 여부 확인
                 const active = currentPlatforms.includes(p.value);
                 return (
                   <Button
                     key={p.value}
-                    variant={active ? 'default' : 'outline'}
+                    variant={active ? "default" : "outline"}
                     size="sm"
                     onClick={() => togglePlatform(p.value)}
                     className={`rounded-full text-xs px-3 py-1 h-auto border ${
                       active
-                        ? 'bg-white text-black hover:bg-white/90 border-white'
-                        : 'bg-transparent border-white/25 text-white hover:bg-white/10'
+                        ? "bg-white text-black hover:bg-white/90 border-white"
+                        : "bg-transparent border-white/25 text-white hover:bg-white/10"
                     }`}
                   >
                     {p.label}
@@ -450,14 +440,14 @@ const Sidebar = ({
           <h3 className="font-semibold mb-3 text-sm text-white">지원 언어</h3>
           <div className="flex flex-wrap gap-2">
             {(() => {
-               const currentLanguages = filters.languages ?? [];
-               // 모든 지원 언어 목록 정의
-               const allLanguages = [
-                { label: '한국어', value: 'ko' as const },
-                { label: '영어', value: 'en' as const },
-                { label: '일본어', value: 'ja' as const },
-                { label: '중국어(간체)', value: 'zh-cn' as const },
-                { label: '중국어(번체)', value: 'zh-tw' as const },
+              const currentLanguages = filters.languages ?? [];
+              // 모든 지원 언어 목록 정의
+              const allLanguages = [
+                { label: "한국어", value: "ko" as const },
+                { label: "영어", value: "en" as const },
+                { label: "일본어", value: "ja" as const },
+                { label: "중국어(간체)", value: "zh-cn" as const },
+                { label: "중국어(번체)", value: "zh-tw" as const },
               ];
 
               return allLanguages.map((lang) => {
@@ -467,13 +457,13 @@ const Sidebar = ({
                 return (
                   <Button
                     key={lang.value}
-                    variant={active ? 'default' : 'outline'}
+                    variant={active ? "default" : "outline"}
                     size="sm"
                     onClick={() => toggleLanguage(lang.value)}
                     className={`rounded-full text-xs px-3 py-1 h-auto border ${
                       active
-                        ? 'bg-white text-black hover:bg-white/90 border-white'
-                        : 'bg-transparent border-white/25 text-white hover:bg-white/10'
+                        ? "bg-white text-black hover:bg-white/90 border-white"
+                        : "bg-transparent border-white/25 text-white hover:bg-white/10"
                     }`}
                   >
                     {lang.label}
