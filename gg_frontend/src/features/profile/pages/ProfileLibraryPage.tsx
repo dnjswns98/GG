@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Game } from '@/features/game/types';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
@@ -8,6 +8,8 @@ import { useAuth } from '@/shared/contexts/AuthContext';
 import { dedupeGamesById, libraryItemToGame } from '@/features/profile/lib/userGameMappers';
 import { userApi } from '@/features/profile/api/userApi';
 import { Button } from '@/shared/components/ui/button';
+import { ArrowDownWideNarrow, ArrowUpWideNarrow } from 'lucide-react';
+import { useQueryParams } from '@/features/game/lib/query';
 
 /**
  * 사용자의 라이브러리에 있는 모든 게임을 표시하는 페이지 컴포넌트입니다.
@@ -16,6 +18,8 @@ import { Button } from '@/shared/components/ui/button';
 const ProfileLibrary = () => {
   const { username } = useParams<{ username: string }>();
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { filters } = useQueryParams();
   const [games, setGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,8 +27,11 @@ const ProfileLibrary = () => {
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [sortOption, setSortOption] = useState<'ownedPlaytimeForever' | 'rating' | 'like'>('ownedPlaytimeForever');
+
   const isFetchingRef = useRef(false);
+
+  const sortOption = (filters.sort as any) || 'ownedPlaytimeForever';
+  const order = filters.order || 'desc';
 
   useEffect(() => {
     const init = async () => {
@@ -55,7 +62,8 @@ const ProfileLibrary = () => {
           page: 0,
           size: 20,
           sort: sortOption,
-          order: 'desc'
+          order,
+          ...filters
         });
 
         const loadedGames = dedupeGamesById(response.content.map(libraryItemToGame));
@@ -72,7 +80,7 @@ const ProfileLibrary = () => {
     };
 
     init();
-  }, [user, username]);
+  }, [user, username, searchParams.toString()]);
 
   // 추가 페이지 로드 함수
   const loadMore = useCallback(async () => {
@@ -84,7 +92,8 @@ const ProfileLibrary = () => {
         page,
         size: 20,
         sort: sortOption,
-        order: 'desc'
+        order,
+        ...filters
       });
 
       const newGames = dedupeGamesById(response.content.map(libraryItemToGame));
@@ -103,32 +112,24 @@ const ProfileLibrary = () => {
     } finally {
       setLoadingMore(false);
     }
-  }, [page, hasMore, loadingMore, sortOption]);
+  }, [page, hasMore, loadingMore, sortOption, order, filters]);
 
-  // 정렬 옵션 변경 시 초기화
-  const handleSortChange = useCallback(async (newSort: typeof sortOption) => {
-    if (newSort === sortOption) return;
+  const handleSortChange = useCallback((newSort: string) => {
+    const newParams = new URLSearchParams(searchParams);
+    newParams.set('sort', newSort);
+    newParams.delete('page');
+    setSearchParams(newParams);
+  }, [searchParams, setSearchParams]);
 
-    setLoading(true);
-    try {
-      const response = await userApi.getLibrary({
-        page: 0,
-        size: 20,
-        sort: newSort,
-        order: 'desc'
-      });
+  const toggleOrder = useCallback(() => {
+    const newOrder = order === 'asc' ? 'desc' : 'asc';
+    const newParams = new URLSearchParams(searchParams);
+    newParams.set('order', newOrder);
+    newParams.delete('page');
+    setSearchParams(newParams);
+  }, [order, searchParams, setSearchParams]);
 
-      const newGames = dedupeGamesById(response.content.map(libraryItemToGame));
-      setGames(newGames);
-      setPage(1);
-      setHasMore(response.hasNext);
-      setSortOption(newSort); // 데이터 로드 후 sortOption 업데이트
-    } catch (err) {
-      console.error('Failed to sort games:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [sortOption]);
+
 
   if (!isAuthChecked) {
     return (
@@ -158,20 +159,43 @@ const ProfileLibrary = () => {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold">{displayName}님의 라이브러리</h1>
+      <h1 className="text-3xl font-bold mb-4">{displayName}님의 라이브러리</h1>
+      
+      <div className="bg-surface p-4 rounded-lg mb-8 flex flex-col sm:flex-row sm:items-center gap-4 shadow-soft">
         <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-500">정렬:</span>
+          <span className="text-muted text-sm shrink-0">정렬 기준</span>
           <select
             value={sortOption}
-            onChange={(e) => handleSortChange(e.target.value as typeof sortOption)}
-            className="px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md bg-white dark:bg-gray-800 text-sm"
+            onChange={(e) => handleSortChange(e.target.value)}
+            className="p-2 bg-background border border-lines rounded-md text-text-primary focus:outline-none focus:border-accent hover:border-accent transition-colors w-full sm:w-auto"
           >
-            <option value="ownedPlaytimeForever">플레이타임</option>
-            <option value="rating">평점</option>
-            <option value="like">좋아요</option>
+            <option value="ownedPlaytimeForever" className="bg-surface text-text-primary">내 플레이타임순</option>
+            <option value="averagePlaytimeForever" className="bg-surface text-text-primary">평균 플레이타임순</option>
+            <option value="rating" className="bg-surface text-text-primary">평점순</option>
+            <option value="price" className="bg-surface text-text-primary">가격순</option>
+            <option value="releaseDate" className="bg-surface text-text-primary">출시일순</option>
+            <option value="like" className="bg-surface text-text-primary">좋아요순</option>
           </select>
         </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          onClick={toggleOrder}
+          className="flex items-center gap-2 shrink-0"
+        >
+          {order === 'asc' ? (
+            <>
+              <ArrowUpWideNarrow className="w-4 h-4" />
+              오름차순
+            </>
+          ) : (
+            <>
+              <ArrowDownWideNarrow className="w-4 h-4" />
+              내림차순
+            </>
+          )}
+        </Button>
       </div>
 
       {games.length > 0 ? (
