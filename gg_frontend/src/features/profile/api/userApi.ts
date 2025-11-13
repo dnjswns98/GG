@@ -7,6 +7,14 @@ export interface UserAvatarResponse {
   avatarUrl: string;
 }
 
+export interface AdultContentFilterResponse {
+  enabled: boolean;
+}
+
+export interface AdultContentFilterRequest {
+  enabled: boolean;
+}
+
 export const userApi = {
   getWishlist: async (params?: GameFilters): Promise<WishlistGameItem[]> => {
     const response = await api.get<WishlistGameItem[]>('/api/wishlist/me', { params });
@@ -39,5 +47,12 @@ export const userApi = {
   getAvatar: async (): Promise<UserAvatarResponse> => {
     const response = await api.get<UserAvatarResponse>('/api/user/avatar');
     return response.data;
+  },
+  getAdultContentFilter: async (): Promise<AdultContentFilterResponse> => {
+    const response = await api.get<AdultContentFilterResponse>('/api/user/tag');
+    return response.data;
+  },
+  updateAdultContentFilter: async (data: AdultContentFilterRequest): Promise<void> => {
+    await api.patch('/api/user/tag', data);
   },
 };

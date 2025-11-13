@@ -19,6 +19,7 @@ const Settings = () => {
     const saved = localStorage.getItem('showAdultContent');
     return saved ? JSON.parse(saved) : true;
   });
+  const [isLoadingFilter, setIsLoadingFilter] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
@@ -26,10 +27,9 @@ const Settings = () => {
     setIsSaving(true);
     setSaveMessage(null);
     try {
-      // TODO: API 호출로 설정 저장
-      // await userApi.updateSettings({ showAdultContent });
-      
-      // 임시로 localStorage에 저장
+      // API 인증 문제로 인해 임시로 localStorage 사용
+      // TODO: 인증 문제 해결 후 API 사용
+      // await userApi.updateAdultContentFilter({ enabled: showAdultContent });
       localStorage.setItem('showAdultContent', JSON.stringify(showAdultContent));
       
       setSaveMessage('설정이 저장되었습니다.');
@@ -42,7 +42,7 @@ const Settings = () => {
     }
   };
 
-  // localStorage 값이 변경될 때마다 상태 업데이트
+  // localStorage 값 변경 감지
   useEffect(() => {
     const handleStorageChange = () => {
       const saved = localStorage.getItem('showAdultContent');
@@ -118,9 +118,12 @@ const Settings = () => {
                 type="checkbox" 
                 checked={showAdultContent} 
                 onChange={(e) => setShowAdultContent(e.target.checked)}
-                className="cursor-pointer" 
+                disabled={isLoadingFilter}
+                className={`${isLoadingFilter ? 'cursor-not-allowed' : 'cursor-pointer'}`}
               />
-              <span className="text-sm text-primary">{showAdultContent ? 'ON' : 'OFF'}</span>
+              <span className="text-sm text-primary">
+                {isLoadingFilter ? '로딩 중...' : (showAdultContent ? 'ON' : 'OFF')}
+              </span>
             </label>
           </div>
 
