@@ -14,10 +14,12 @@ from app.core.llm.llm_client import LLMClient
 from app.services.intent_classifier import IntentClassifier, IntentType
 from app.services.search_strategy import get_search_strategy
 from app.core.user_games_service import user_games_service
+from app.core.chat_memory import get_memory_manager
 from app.core.metrics import (
     intent_classification_total,
     game_recommendations_total,
-    game_recommendations_no_results
+    game_recommendations_no_results,
+    invalid_query_total
 )
 from loguru import logger
 import time
@@ -52,6 +54,8 @@ class GameRecommendationRAG:
         self.llm_client = LLMClient()
         self.game_formatter = GameContextFormatter()
         self.user_formatter = UserContextFormatter()
+        self.memory_manager = get_memory_manager()
+        logger.info("✓ Chat memory manager loaded")
     
     def search_vector(self, query: str, limit: int = 10):
         """Vector Search (하위 호환성 유지)"""
@@ -78,13 +82,36 @@ class GameRecommendationRAG:
         query: str,
         user_id: Optional[str] = None
     ) -> Dict[str, Any]:
-        """게임 추천 메인 로직"""
+        """게임 추천 메인 로직 (채팅 기록 포함)"""
         start_time = time.time()
         logger.info(f"[RAG] Recommend START - query: {query[:50]}")
+        
+        # 사용자 ID 문자열 변환 (세션 키로 사용)
+        user_session_id = str(user_id) if user_id else "anonymous"
+        
+        # 1. 대화 기록 로드
+        chat_history = self.memory_manager.format_history_for_prompt(user_session_id)
+        logger.info(f"[RAG] Loaded chat history for user: {user_session_id} ({len(chat_history)} chars)")
+        
+        # 2. 사용자 메시지 저장
+        self.memory_manager.add_user_message(user_session_id, query)
         
         intent = IntentClassifier.classify(query, user_id)
         intent_classification_total.labels(intent_type=intent.value).inc()
         logger.info(f"✓ Intent: {intent.value}")
+        
+        # 무효 입력 조기 반환 (메모리에서 마지막 메시지 제거)
+        if intent == IntentType.INVALID:
+            invalid_query_total.inc()
+            # 무효 질문은 기록에서 제거
+            self.memory_manager.clear_session(user_session_id)
+            elapsed = time.time() - start_time
+            logger.warning(f"[RAG] Invalid query rejected - COMPLETED in {elapsed:.3f}s")
+            return {
+                "answer": "질문을 이해할 수 없습니다. 게임 관련 질문을 구체적으로 입력해주세요. 예: 'FPS 게임 추천', '요즘 인기 게임', '발할라 어때?'",
+                "source_games": [],
+                "invalid_query": True
+            }
         
         strategy = get_search_strategy(intent)
         user_id_int = self._parse_user_id(user_id)
@@ -103,21 +130,23 @@ class GameRecommendationRAG:
         
         # 빈 라이브러리 처리
         if empty_library:
+            answer = (
+                "현재 라이브러리에 게임이 없습니다. "
+                "Steam 계정을 연동하거나 관심 있는 장르를 말씀해주시면 "
+                "맞춤 게임을 추천해드릴게요."
+            )
+            self.memory_manager.add_ai_message(user_session_id, answer)
             elapsed = time.time() - start_time
             logger.info(f"[RAG] Empty library detected - COMPLETED in {elapsed:.3f}s")
             return {
-                "answer": (
-                    "현재 라이브러리에 게임이 없습니다. "
-                    "Steam 계정을 연동하거나 관심 있는 장르를 말씀해주시면 "
-                    "맞춤 게임을 추천해드릴게요."
-                ),
+                "answer": answer,
                 "source_games": [],
                 "empty_library": True
             }
         
         if not relevant_games:
             game_recommendations_no_results.labels(intent_type=intent.value).inc()
-            return self._no_results_response(intent)
+            return self._no_results_response(intent, user_session_id)
         
         game_recommendations_total.labels(intent_type=intent.value).inc()
         
@@ -130,9 +159,14 @@ class GameRecommendationRAG:
             logger.info(f"[RAG] User context reused from strategy (length: {len(user_context)} chars)")
         
         system_prompt = PromptTemplates.get(intent)
-        full_prompt = self._build_prompt(system_prompt, game_context, user_context, query)
+        
+        # 3. 채팅 기록 포함한 프롬프트 생성
+        full_prompt = self._build_prompt(system_prompt, game_context, user_context, query, chat_history)
         
         answer = await self.llm_client.generate(full_prompt)
+        
+        # 4. AI 응답 저장
+        self.memory_manager.add_ai_message(user_session_id, answer)
         
         elapsed = time.time() - start_time
         logger.info(f"[RAG] Recommend COMPLETED in {elapsed:.3f}s")
@@ -195,14 +229,18 @@ class GameRecommendationRAG:
         system_prompt: str,
         game_context: str,
         user_context: str,
-        query: str
+        query: str,
+        chat_history: str = ""
     ) -> str:
-        """전체 프롬프트 구성"""
+        """전체 프롬프트 구성 (대화 기록 포함)"""
+        # 대화 기록 섹션 (있을 때만 추가)
+        history_section = f"\n{chat_history}\n" if chat_history else ""
+        
         # 사용자 정보 섹션 (있을 때만 추가)
         user_info_section = f"\n사용자 정보:\n{user_context}\n" if user_context else ""
         
         full_prompt = f"""{system_prompt}
-{user_info_section}
+{history_section}{user_info_section}
 참고할 게임 정보:
 {game_context}
 
@@ -214,22 +252,23 @@ class GameRecommendationRAG:
         logger.info(
             f"[RAG] Prompt built - "
             f"system: {len(system_prompt)} chars, "
+            f"history: {len(chat_history)} chars, "
             f"user_context: {len(user_context)} chars, "
             f"game_context: {len(game_context)} chars, "
             f"total: {len(full_prompt)} chars"
         )
         
-        if user_context:
-            logger.debug(f"[RAG] Prompt includes user context!")
-        else:
-            logger.warning(f"[RAG] Prompt WITHOUT user context!")
-        
         return full_prompt
     
-    def _no_results_response(self, intent: IntentType) -> Dict[str, Any]:
-        """검색 결과 없음 응답"""
+    def _no_results_response(self, intent: IntentType, user_session_id: str = "anonymous") -> Dict[str, Any]:
+        """검색 결과 없음 응답 (메모리에 저장)"""
+        answer = "관련 게임을 찾을 수 없습니다. 다른 키워드로 검색해보세요."
+        
+        # AI 응답 저장
+        self.memory_manager.add_ai_message(user_session_id, answer)
+        
         return {
-            "answer": "관련 게임을 찾을 수 없습니다. 다른 키워드로 검색해보세요.",
+            "answer": answer,
             "source_games": [],
             "intent": intent.value
         }
