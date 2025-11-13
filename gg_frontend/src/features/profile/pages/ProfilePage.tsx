@@ -9,7 +9,7 @@ import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
-import { wishlistItemToGame, libraryItemToGame } from '@/features/profile/lib/userGameMappers';
+import { wishlistItemToGame, libraryItemToGame, dedupeGamesById } from '@/features/profile/lib/userGameMappers';
 import MyReviewCard from '@/features/profile/components/MyReviewCard';
 import MyLikedReviewCard from '@/features/profile/components/MyLikedReviewCard';
 import type { MyReviewListItem, MyLikedReviewItem, UserSummary } from '@/features/profile/types';
@@ -25,6 +25,7 @@ import { useWishlist } from '@/features/profile/hooks/useWishlist';
 import { useMyReviews } from '@/features/profile/hooks/useMyReviews';
 import { useMyLikedReviews } from '@/features/profile/hooks/useMyLikedReviews';
 import { useUserSummary } from '@/features/profile/hooks/useUserSummary';
+import { userApi } from '@/features/profile/api/userApi';
 
 // 파이 차트 색상 배열
 const CHART_COLORS = ['#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#6366f1', '#14b8a6', '#f97316'];
@@ -166,7 +167,7 @@ const renderOuterLabel = (props: PieLabelProps, chartKey: string) => {
 const Profile = () => {
   const { username } = useParams<{ username: string }>();
   const { user: authUser } = useAuth();
-  const { isGameOwned, libraryGames: contextLibraryGames } = useLibrary();
+  const { isGameOwned } = useLibrary();
   const [wishlistGames, setWishlistGames] = useState<Game[]>([]);
   const [libraryGames, setLibraryGames] = useState<Game[]>([]);
   const [myReviews, setMyReviews] = useState<MyReviewListItem[]>([]);
@@ -203,8 +204,15 @@ const Profile = () => {
       setError(null);
 
       try {
-        // 위시리스트/리뷰/요약은 React Query 훅으로 대체하여 중복 호출 방지
-        setLibraryGames(contextLibraryGames.map(libraryItemToGame));
+        const response = await userApi.getLibrary({
+          page: 0,
+          size: 50,
+          sort: 'ownedPlaytimeForever',
+          order: 'desc',
+        });
+
+        const games = dedupeGamesById(response.content.map(libraryItemToGame));
+        setLibraryGames(games);
       } catch (err) {
         console.error(err);
         setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
@@ -213,7 +221,7 @@ const Profile = () => {
       }
     };
     fetchProfileData();
-  }, [authUser, username, contextLibraryGames]);
+  }, [authUser, username]);
 
   // React Query 훅을 사용해 데이터 구독 (중복 호출 방지 + staleTime 적용)
   const { wishlist } = useWishlist();

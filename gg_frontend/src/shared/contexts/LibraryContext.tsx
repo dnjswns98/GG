@@ -1,11 +1,9 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from 'react';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { userApi } from '@/features/profile/api/userApi';
-import type { LibraryGameItem } from '@/features/profile/types';
 
 interface LibraryContextType {
   ownedGameIds: Set<number>;
-  libraryGames: LibraryGameItem[];
   isGameOwned: (gameId: number) => boolean;
   refreshLibrary: () => Promise<void>;
   isLoading: boolean;
@@ -16,7 +14,6 @@ const LibraryContext = createContext<LibraryContextType | undefined>(undefined);
 export const LibraryProvider = ({ children }: { children: ReactNode }) => {
   const { isLoggedIn } = useAuth();
   const [ownedGameIds, setOwnedGameIds] = useState<Set<number>>(new Set());
-  const [libraryGames, setLibraryGames] = useState<LibraryGameItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const isFetchingRef = useRef(false);
   // 개발 모드 더블마운트 및 DB 초기화 직후 자동 동기화 1회 시도 가드
@@ -26,7 +23,6 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
     async (options?: { forceSync?: boolean }) => {
       if (!isLoggedIn) {
         setOwnedGameIds(new Set());
-        setLibraryGames([]);
         return;
       }
 
@@ -38,23 +34,21 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
       setIsLoading(true);
 
       try {
-        let library = await userApi.getLibrary();
+        let response = await userApi.getLibrary({ page: 0, size: 20 });
 
-        if ((options?.forceSync || (!autoSyncTriedRef.current && library.length === 0))) {
+        if ((options?.forceSync || (!autoSyncTriedRef.current && response.content.length === 0))) {
           autoSyncTriedRef.current = true;
           try {
             await userApi.syncLibrary();
-            library = await userApi.getLibrary();
+            response = await userApi.getLibrary({ page: 0, size: 20 });
           } catch (syncErr) {
             console.warn('Auto sync for library failed:', syncErr);
           }
         }
 
-        setLibraryGames(library);
-        setOwnedGameIds(new Set(library.map((item) => item.gameId)));
+        setOwnedGameIds(new Set(response.content.map((item) => item.gameId)));
       } catch (error) {
         console.error('Failed to load library:', error);
-        setLibraryGames([]);
         setOwnedGameIds(new Set());
       } finally {
         isFetchingRef.current = false;
@@ -68,7 +62,6 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
     if (!isLoggedIn) {
       autoSyncTriedRef.current = false;
       setOwnedGameIds(new Set());
-      setLibraryGames([]);
       setIsLoading(false);
       return;
     }
@@ -85,7 +78,7 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <LibraryContext.Provider value={{ ownedGameIds, libraryGames, isGameOwned, refreshLibrary, isLoading }}>
+    <LibraryContext.Provider value={{ ownedGameIds, isGameOwned, refreshLibrary, isLoading }}>
       {children}
     </LibraryContext.Provider>
   );

@@ -47,6 +47,22 @@ export interface LibraryGameItem {
   genres?: string[];
 }
 
+export interface LibraryApiParams {
+  page?: number;
+  size?: number;
+  sort?: 'ownedPlaytimeForever' | 'rating' | 'price' | 'releaseDate' | 'like' | 'averagePlaytimeForever';
+  order?: 'asc' | 'desc';
+  q?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
+  genres?: number[];
+  tags?: number[];
+  categories?: number[];
+  platforms?: string[];
+  languages?: string[];
+}
+
 export interface Review {
   review_id: number;
   user_id: number;
