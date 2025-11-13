@@ -205,13 +205,13 @@ const Home = () => {
       </div>
 
       {/* Chatbot Button */}
-      <div className="fixed bottom-4 right-4 z-50 z-[9999]">
+      <div className="fixed bottom-6 right-6 z-[9999]">
         <Button 
           onClick={() => setIsChatbotOpen(true)}
           size="lg"
-          className="rounded-full shadow-lg"
+          className="rounded-full shadow-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-4 text-lg border-2 border-blue-500 hover:border-blue-400 transition-all duration-200 hover:scale-105"
         >
-          <MessageSquare className="mr-2 h-5 w-5" />
+          <MessageSquare className="mr-2 h-6 w-6" />
           추천 챗봇
         </Button>
       </div>
