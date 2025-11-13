@@ -348,7 +348,7 @@ const Akinator = () => {
         </div>
       </div>
 
-      {/* <AdBanner
+     {/* <AdBanner
         position="left"
         imageSrc="https://s0.2mdn.net/simgad/10630988051662655178"
         linkUrl="https://www.google.com/url?sa=i&url=https%3A%2F%2Fwww.band.us%2Fband%2F56617084%2Fpost%2F3&psig=AOvVaw1w9bAKNT_cb5_N005oT3y5&ust=1762917645551000&source=images&cd=vfe&opi=89978449&ved=0CBUQjRxqFwoTCKjjzpOS6ZADFQAAAAAdAAAAABAE"
