@@ -16,6 +16,7 @@ import com.gg.application.user.entity.OwnedGame;
 import com.gg.application.user.entity.User;
 import com.gg.application.user.repository.OwnedGameRepository;
 import com.gg.application.user.repository.UserRepository;
+import com.gg.application.game.service.GameService;
 import com.gg.application.game.service.GameCacheService;
 import com.gg.common.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,7 @@ public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final OwnedGameRepository ownedGameRepository;
     private final ReviewHelpfulRepository reviewHelpfulRepository;
+    private final GameService gameService;
     private final GameCacheService gameCacheService;
 
     @Transactional
@@ -75,8 +77,8 @@ public class ReviewService {
         Review review = Review.of(user, game, req.getContent(), req.getRating(), playtimeHours);
         reviewRepository.save(review);
 
-        // 평점 캐시 갱신
-        gameCacheService.refreshRating(gameId);
+        // 게임 평점 갱신
+        gameService.refreshGameRating(gameId);
     }
 
     @Transactional
@@ -94,8 +96,8 @@ public class ReviewService {
 
         reviewRepository.delete(review);
 
-        // 평점 캐시 갱신
-        gameCacheService.refreshRating(gameId);
+        // 게임 평점 갱신
+        gameService.refreshGameRating(gameId);
     }
 
     @Transactional
@@ -124,9 +126,9 @@ public class ReviewService {
 
         review.update(req.getContent(), req.getRating(), playtimeHours);
 
-        // 평점이 변경되었으면 캐시 갱신
+        // 평점이 변경되었으면 갱신
         if (ratingChanged) {
-            gameCacheService.refreshRating(gameId);
+            gameService.refreshGameRating(gameId);
         }
     }
 

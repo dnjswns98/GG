@@ -1,4 +1,5 @@
-import { useSearchParams } from 'react-router-dom';
+import { useMemo } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
@@ -9,6 +10,7 @@ import EmptyState from '@/shared/components/EmptyState';
 import FilterBar from '@/features/game/components/FilterBar';
 import { Button } from '@/shared/components/ui/button';
 import { getSafeList } from '@/shared/lib/utils';
+import { buildSearchParamsKey } from '@/shared/lib/queryKey';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
 
 /**
@@ -44,14 +46,20 @@ const gameListItemToGame = (item: GameListItem): Game => ({
  * 필터에 따라 게임을 검색하고 결과를 표시합니다.
  */
 const AllGamesPage = () => {
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { filters } = useQueryParams();
   const { isGameOwned } = useLibrary();
   const pageParam = searchParams.get('page');
   const page = pageParam ? parseInt(pageParam, 10) : 0;
 
+  const queryKey = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return ['games', 'all', buildSearchParamsKey(params)] as const;
+  }, [location.search]);
+
   const { data, isPending, isFetching } = useQuery({
-    queryKey: ['games', 'all', searchParams.toString()],
+    queryKey,
     queryFn: () => gameApi.getGames({
       size: 24,
       page,
