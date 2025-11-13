@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem, PlayerRankingGameItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
-import { getPopularGames, getRecommendedGames } from '@/features/game/api/recommendationApi';
+import { getRecommendedGames } from '@/features/game/api/recommendationApi';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import RecommendedGameCardWithWishlist from '@/features/game/components/RecommendedGameCardWithWishlist';
@@ -205,13 +205,13 @@ const Home = () => {
       </div>
 
       {/* Chatbot Button */}
-      <div className="fixed bottom-6 right-6 z-[9999]">
+      <div className="fixed bottom-4 right-4 z-50 z-[9999]">
         <Button 
           onClick={() => setIsChatbotOpen(true)}
           size="lg"
-          className="rounded-full shadow-2xl bg-blue-600 hover:bg-blue-700 text-white border-2 border-white/20 backdrop-blur-sm px-6 py-3 text-base font-semibold"
+          className="rounded-full shadow-lg"
         >
-          <MessageSquare className="mr-2 h-6 w-6" />
+          <MessageSquare className="mr-2 h-5 w-5" />
           추천 챗봇
         </Button>
       </div>

@@ -138,6 +138,7 @@ const GameCard = ({
   );
 
   // 페이지 이동 (React Router Link 사용)
+  // 페이지 이동 (React Router Link 사용)
   return (
     <Link
       to={`/game/${game.game_id}`}
