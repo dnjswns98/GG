@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from 'react';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { userApi } from '@/features/profile/api/userApi';
+import type { LibraryGameItem } from '@/features/profile/types';
 
 interface LibraryContextType {
   ownedGameIds: Set<number>;
@@ -10,6 +11,8 @@ interface LibraryContextType {
 }
 
 const LibraryContext = createContext<LibraryContextType | undefined>(undefined);
+const OWNED_PAGE_SIZE = 200;
+const OWNED_MAX_PAGES = 15;
 
 export const LibraryProvider = ({ children }: { children: ReactNode }) => {
   const { isLoggedIn } = useAuth();
@@ -18,6 +21,51 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
   const isFetchingRef = useRef(false);
   // 개발 모드 더블마운트 및 DB 초기화 직후 자동 동기화 1회 시도 가드
   const autoSyncTriedRef = useRef(false);
+
+  const fetchOwnedPage = useCallback(
+    (page: number) =>
+      userApi.getLibrary({
+        page,
+        size: OWNED_PAGE_SIZE,
+        sort: 'ownedPlaytimeForever',
+        order: 'desc',
+      }),
+    [],
+  );
+
+  const collectOwnedGameIds = useCallback(
+    async (firstResponse: Awaited<ReturnType<typeof fetchOwnedPage>>) => {
+      const ids = new Set<number>();
+      const addItems = (items: LibraryGameItem[]) => {
+        for (const item of items) {
+          if (item?.gameId != null) {
+            ids.add(item.gameId);
+          }
+        }
+      };
+
+      addItems(firstResponse.content);
+
+      let hasNext = firstResponse.hasNext;
+      let nextPage = 1;
+
+      while (hasNext && nextPage < OWNED_MAX_PAGES) {
+        const response = await fetchOwnedPage(nextPage);
+        addItems(response.content);
+        hasNext = response.hasNext;
+        nextPage += 1;
+      }
+
+      if (hasNext) {
+        console.warn(
+          `Owned game fetch truncated after ${OWNED_MAX_PAGES * OWNED_PAGE_SIZE} entries. Some games may not be marked as owned.`,
+        );
+      }
+
+      return ids;
+    },
+    [fetchOwnedPage],
+  );
 
   const loadLibrary = useCallback(
     async (options?: { forceSync?: boolean }) => {
@@ -34,19 +82,20 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
       setIsLoading(true);
 
       try {
-        let response = await userApi.getLibrary({ page: 0, size: 20 });
+        let response = await fetchOwnedPage(0);
 
         if ((options?.forceSync || (!autoSyncTriedRef.current && response.content.length === 0))) {
           autoSyncTriedRef.current = true;
           try {
             await userApi.syncLibrary();
-            response = await userApi.getLibrary({ page: 0, size: 20 });
+            response = await fetchOwnedPage(0);
           } catch (syncErr) {
             console.warn('Auto sync for library failed:', syncErr);
           }
         }
 
-        setOwnedGameIds(new Set(response.content.map((item) => item.gameId)));
+        const ids = await collectOwnedGameIds(response);
+        setOwnedGameIds(ids);
       } catch (error) {
         console.error('Failed to load library:', error);
         setOwnedGameIds(new Set());
@@ -55,7 +104,7 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
         setIsLoading(false);
       }
     },
-    [isLoggedIn],
+    [collectOwnedGameIds, fetchOwnedPage, isLoggedIn],
   );
 
   useEffect(() => {
