@@ -88,12 +88,8 @@ const Home = () => {
     isPending: isPopularPending,
     isFetching: isPopularFetching,
   } = useQuery({
-    // queryKey 변경 (고유하게)
-    queryKey: ['games', 'home', 'py-popular', searchParams.toString()],
-
-    // queryFn 변경 (새로 만든 함수 사용)
-    queryFn: () => getPopularGames(popularQueryParams),
-
+    queryKey: ['games', 'rankings', 'home'],
+    queryFn: () => gameApi.getPlayerRankings({ group: 'top100' }),
     placeholderData: keepPreviousData,
   });
 
