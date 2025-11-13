@@ -1,15 +1,8 @@
 package com.gg.application.user.repository;
 
 import com.gg.application.game.dto.request.GameListRequestDto;
-import com.gg.application.game.dto.response.GameIdNamePair;
 import com.gg.application.game.entity.AttributeType;
-import com.gg.application.game.entity.Game;
-import com.gg.application.game.entity.QGame;
-import com.gg.application.game.repository.GameRepository;
-import com.gg.application.game.service.GameCacheService;
 import com.gg.common.query.GameFilterPredicates;
-import com.gg.application.user.entity.OwnedGame;
-import com.gg.application.user.entity.QOwnedGame;
 import com.gg.application.user.dto.response.OwnedGameListResponseDto;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
@@ -21,7 +14,6 @@ import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -35,7 +27,6 @@ import java.util.stream.Collectors;
 import static com.gg.application.game.entity.QGame.game;
 import static com.gg.application.game.entity.QGameAttribute.gameAttribute;
 import static com.gg.application.game.entity.QAttribute.attribute;
-import static com.gg.application.review.entity.QReview.review;
 import static com.gg.application.user.entity.QOwnedGame.ownedGame;
 
 @Repository
@@ -45,16 +36,11 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
     private final GameFilterPredicates gameFilterPredicates;
-    private final GameRepository gameRepository;
-    @Lazy
-    private final GameCacheService gameCacheService;
-
     @Override
     public Page<OwnedGameListResponseDto> searchOwnedGames(Integer userId, GameListRequestDto req, Pageable pageable, boolean applyFilter) {
         BooleanBuilder where = buildWhereClause(userId, req, applyFilter);
 
-        // rating이 필요한지 확인
-        boolean needsRating = req.getMinRating() != null || isRatingSort(pageable.getSort());
+        boolean needsRatingSort = isRatingSort(pageable.getSort());
 
         // 1) total count
         Long total = queryFactory
@@ -71,9 +57,8 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
 
         // 2) 페이지 대상 id 목록
         List<Long> pageIds;
-        if (needsRating && isRatingSort(pageable.getSort())) {
-            // rating 정렬인 경우
-            NumberExpression<Float> ratingSubquery = avgRating();
+        if (needsRatingSort) {
+            NumberExpression<Float> ratingExpr = avgRating();
             Sort.Order ratingOrder = pageable.getSort().getOrderFor("rating");
             boolean isAsc = ratingOrder != null && ratingOrder.isAscending();
 
@@ -82,15 +67,15 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
                     .from(ownedGame)
                     .join(ownedGame.game, game)
                     .where(where)
-                    .orderBy(new OrderSpecifier<>(
-                            isAsc ? Order.ASC : Order.DESC,
-                            ratingSubquery
-                    ))
+                    .orderBy(
+                            new OrderSpecifier<>(isAsc ? Order.ASC : Order.DESC, ratingExpr),
+                            new OrderSpecifier<>(Order.DESC, game.releaseDate),
+                            new OrderSpecifier<>(Order.ASC, ownedGame.game.id)
+                    )
                     .offset(pageable.getOffset())
                     .limit(pageable.getPageSize())
                     .fetch();
         } else {
-            // 일반 정렬
             pageIds = queryFactory
                     .select(ownedGame.game.id)
                     .from(ownedGame)
@@ -104,8 +89,8 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
 
         // 3) 기본 데이터 조회 (likeCount 포함)
         List<Tuple> baseRows;
-        if (needsRating && isRatingSort(pageable.getSort())) {
-            NumberExpression<Float> ratingSubquery = avgRating();
+        if (needsRatingSort) {
+            NumberExpression<Float> ratingExpr = avgRating();
             Sort.Order ratingOrder = pageable.getSort().getOrderFor("rating");
             boolean isAsc = ratingOrder != null && ratingOrder.isAscending();
 
@@ -117,17 +102,18 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
                             ownedGame.playtime2weeks,
                             ownedGame.playtimeForever,
                             game.likeCount,
-                            ratingSubquery
+                            game.avgRating
                     )
                     .from(ownedGame)
                     .join(ownedGame.game, game)
                     .where(ownedGame.game.id.in(pageIds)
                             .and(ownedGame.user.userId.eq(userId))
                             .and(ownedGame.isDeleted.isFalse()))
-                    .orderBy(new OrderSpecifier<>(
-                            isAsc ? Order.ASC : Order.DESC,
-                            ratingSubquery
-                    ))
+                    .orderBy(
+                            new OrderSpecifier<>(isAsc ? Order.ASC : Order.DESC, ratingExpr),
+                            new OrderSpecifier<>(Order.DESC, game.releaseDate),
+                            new OrderSpecifier<>(Order.ASC, ownedGame.game.id)
+                    )
                     .fetch();
         } else {
             baseRows = queryFactory
@@ -137,7 +123,8 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
                             ownedGame.game.headerImage,
                             ownedGame.playtime2weeks,
                             ownedGame.playtimeForever,
-                            game.likeCount
+                            game.likeCount,
+                            game.avgRating
                     )
                     .from(ownedGame)
                     .join(ownedGame.game, game)
@@ -151,20 +138,17 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
         // 4) genres 조회
         Map<Long, List<String>> genresMap = fetchGenresByGameIds(pageIds);
 
-        // 5) rating 조회 (항상 조회)
-        Map<Long, Float> ratingsMap = gameCacheService.getRatings(pageIds);
-
-        // 6) DTO 리스트 생성 (likeCount는 baseRows에서 직접 가져옴)
+        // 5) DTO 리스트 생성 (likeCount와 rating은 baseRows에서 직접 가져옴)
         List<OwnedGameListResponseDto> content = baseRows.stream()
                 .map(row -> {
                     Long gameId = row.get(ownedGame.game.id);
-                    Float rating = ratingsMap.getOrDefault(gameId, 0.0f);
+                    Float rating = row.get(game.avgRating);
                     Integer likeCount = row.get(game.likeCount);
 
                     return OwnedGameListResponseDto.builder()
                             .gameId(gameId)
                             .gameName(row.get(ownedGame.game.gameName))
-                            .rating(rating)
+                            .rating(rating != null ? rating : 0.0f)
                             .likeCount(likeCount != null ? likeCount : 0)
                             .playtime2weeks(row.get(ownedGame.playtime2weeks))
                             .playtimeForever(row.get(ownedGame.playtimeForever))
@@ -250,16 +234,7 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
     }
 
     private NumberExpression<Float> avgRating() {
-        var avg = JPAExpressions
-                .select(review.rating.avg())
-                .from(review)
-                .where(review.game.id.eq(game.id));
-
-        return com.querydsl.core.types.dsl.Expressions.numberTemplate(
-                Float.class,
-                "cast(round(coalesce({0}, 0), 1) as float)",
-                avg
-        );
+        return game.avgRating.coalesce(0.0f);
     }
 
     private boolean isRatingSort(Sort sort) {

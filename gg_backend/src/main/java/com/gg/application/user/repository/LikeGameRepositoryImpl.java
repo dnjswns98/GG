@@ -2,12 +2,7 @@ package com.gg.application.user.repository;
 
 import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.entity.AttributeType;
-import com.gg.application.game.entity.QGame;
-import com.gg.application.game.repository.GameRepository;
-import com.gg.application.game.service.GameCacheService;
 import com.gg.common.query.GameFilterPredicates;
-import com.gg.application.user.entity.LikeGame;
-import com.gg.application.user.entity.QLikeGame;
 import com.gg.application.user.dto.response.LikeGameResponseDto;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
@@ -16,7 +11,6 @@ import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,7 +20,6 @@ import java.util.stream.Collectors;
 import static com.gg.application.game.entity.QGame.game;
 import static com.gg.application.game.entity.QGameAttribute.gameAttribute;
 import static com.gg.application.game.entity.QAttribute.attribute;
-import static com.gg.application.review.entity.QReview.review;
 import static com.gg.application.user.entity.QLikeGame.likeGame;
 
 @Repository
@@ -36,9 +29,6 @@ public class LikeGameRepositoryImpl implements LikeGameRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
     private final GameFilterPredicates gameFilterPredicates;
-    private final GameRepository gameRepository;
-    @Lazy
-    private final GameCacheService gameCacheService;
 
     @Override
     public List<LikeGameResponseDto> searchLikeGames(Integer userId, GameListRequestDto req, boolean applyFilter) {
@@ -66,7 +56,8 @@ public class LikeGameRepositoryImpl implements LikeGameRepositoryCustom {
                         likeGame.game.gameDiscount,
                         likeGame.game.gameFinalPrice,
                         likeGame.game.headerImage,
-                        game.likeCount
+                        game.likeCount,
+                        game.avgRating
                 )
                 .from(likeGame)
                 .join(likeGame.game, game)
@@ -77,9 +68,6 @@ public class LikeGameRepositoryImpl implements LikeGameRepositoryCustom {
         // genres 조회
         Map<Long, List<String>> genresMap = fetchGenresByGameIds(gameIds);
 
-        // rating 조회 (항상 조회)
-        Map<Long, Float> ratingsMap = gameCacheService.getRatings(gameIds);
-
         // DTO 리스트 생성 (중복 제거)
         Map<Long, LikeGameResponseDto> dtoMap = new LinkedHashMap<>();
         for (Tuple row : baseRows) {
@@ -87,7 +75,7 @@ public class LikeGameRepositoryImpl implements LikeGameRepositoryCustom {
             if (dtoMap.containsKey(gameId)) {
                 continue; // 이미 추가된 게임은 건너뛰기
             }
-            Float rating = ratingsMap.getOrDefault(gameId, 0.0f);
+            Float rating = row.get(game.avgRating);
             Integer likeCount = row.get(game.likeCount);
 
             dtoMap.put(gameId, LikeGameResponseDto.builder()
@@ -177,16 +165,7 @@ public class LikeGameRepositoryImpl implements LikeGameRepositoryCustom {
     }
 
     private NumberExpression<Float> avgRating() {
-        var avg = JPAExpressions
-                .select(review.rating.avg())
-                .from(review)
-                .where(review.game.id.eq(game.id));
-
-        return com.querydsl.core.types.dsl.Expressions.numberTemplate(
-                Float.class,
-                "cast(round(coalesce({0}, 0), 1) as float)",
-                avg
-        );
+        return game.avgRating.coalesce(0.0f);
     }
 
     private Map<Long, List<String>> fetchGenresByGameIds(List<Long> gameIds) {

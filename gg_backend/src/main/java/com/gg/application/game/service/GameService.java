@@ -84,9 +84,6 @@ public class GameService {
         if (screenshots.isEmpty()) screenshots = null;
         if (movies.isEmpty()) movies = null;
 
-        // rating은 캐시에서 조회
-        Float rating = gameCacheService.getRating(gameId);
-        
         // DTO 새로 생성 (모든 필드 + attributes 채워서)
         return new GameDetailResponseDto(
                 dto.getGameId(), dto.getGameName(), dto.getReleaseDate(),
@@ -94,7 +91,7 @@ public class GameService {
                 dto.getGameDescription(), dto.getPositive(), dto.getNegative(),
                 dto.getIsWindow(), dto.getIsMac(), dto.getIsLinux(),
                 dto.getAveragePlaytime2weeks(), dto.getAveragePlaytimeForever(),
-                dto.getPeakCcu(), rating, dto.getLikeCount(),
+                dto.getPeakCcu(), dto.getRating(), dto.getLikeCount(),
                 byType.getOrDefault("developer", List.of()),
                 byType.getOrDefault("publisher", List.of()),
                 byType.getOrDefault("genre", List.of()),
@@ -221,9 +218,6 @@ public class GameService {
             gameIdToGenres.computeIfAbsent(pair.getGameId(), k -> new ArrayList<>()).add(pair.getName());
         }
 
-        // rating 일괄 조회 (캐시 사용)
-        Map<Long, Float> gameIdToRating = gameCacheService.getRatings(gameIds);
-
         // DTO 생성
         List<PlayerRankingResponseDto> rankings = new ArrayList<>();
         int rank = (int) ((long) p * s) + 1; // 페이지네이션에 맞는 rank 계산
@@ -241,7 +235,7 @@ public class GameService {
                     .gameInitialPrice(game.getGameInitialPrice())
                     .gameDiscount(game.getGameDiscount())
                     .gameFinalPrice(game.getGameFinalPrice())
-                    .rating(gameIdToRating.get(gameId))
+                    .rating(game.getAvgRating() != null ? game.getAvgRating() : 0.0f)
                     .headerImage(game.getHeaderImage())
                     .genres(gameIdToGenres.getOrDefault(gameId, List.of()))
                     .build());
@@ -253,6 +247,43 @@ public class GameService {
         
         // PageResponse로 변환 (sort와 order는 랭킹이므로 고정)
         return PageResponse.of(resultPage, "playerCount", "desc");
+    }
+
+    @Transactional(readOnly = true)
+    public Float getGameRating(Long gameId) {
+        if (gameId == null) return null;
+        Float rating = gameRepository.findAvgRatingByGameId(gameId);
+        return rating != null ? rating : 0.0f;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, Float> getGameRatings(List<Long> gameIds) {
+        Map<Long, Float> result = new HashMap<>();
+        if (gameIds == null || gameIds.isEmpty()) {
+            return result;
+        }
+
+        List<Object[]> ratings = gameRepository.findAvgRatingsByGameIds(gameIds);
+        for (Object[] row : ratings) {
+            Long id = ((Number) row[0]).longValue();
+            Float rating = row[1] != null ? ((Number) row[1]).floatValue() : 0.0f;
+            result.put(id, rating);
+        }
+
+        for (Long gameId : gameIds) {
+            result.putIfAbsent(gameId, 0.0f);
+        }
+
+        return result;
+    }
+
+    @Transactional
+    public void refreshGameRating(Long gameId) {
+        if (gameId == null) return;
+        Float rating = gameRepository.calculateAvgRatingFromReviews(gameId);
+        Float normalized = rating != null ? rating : 0.0f;
+        gameRepository.updateAvgRating(gameId, normalized);
+        log.debug("avg_rating 갱신: gameId={}, rating={}", gameId, normalized);
     }
 
     private PageResponse<PlayerRankingResponseDto> createEmptyPageResponse(int page, int size) {

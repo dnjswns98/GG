@@ -19,19 +19,32 @@ public interface GameRepository extends JpaRepository<Game, Long>, GameRepositor
     Optional<String> findHeaderImageById(@Param("gameId") Long gameId);
 
     @Query("""
-        select cast(round(coalesce(avg(r.rating), 0), 1) as float)
-        from Review r
-        where r.game.id = :gameId
+        select g.avgRating
+        from Game g
+        where g.id = :gameId
     """)
     Float findAvgRatingByGameId(@Param("gameId") Long gameId);
 
     @Query("""
-        select r.game.id as gameId, cast(round(coalesce(avg(r.rating), 0), 1) as float) as rating
-        from Review r
-        where r.game.id in :gameIds
-        group by r.game.id
+        select g.id as gameId, g.avgRating as rating
+        from Game g
+        where g.id in :gameIds
     """)
     List<Object[]> findAvgRatingsByGameIds(@Param("gameIds") List<Long> gameIds);
+
+    @Query("""
+        select cast(round(coalesce(avg(r.rating), 0), 1) as float)
+        from Review r
+        where r.game.id = :gameId
+    """)
+    Float calculateAvgRatingFromReviews(@Param("gameId") Long gameId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        update Game g set g.avgRating = :rating, g.updatedAt = CURRENT_TIMESTAMP
+        where g.id = :gameId
+    """)
+    void updateAvgRating(@Param("gameId") Long gameId, @Param("rating") Float rating);
 
     @Query("select new com.gg.application.game.dto.response.GameIdNamePair(ga.id.gameId, a.name) " +
             "from GameAttribute ga " +
