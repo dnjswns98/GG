@@ -217,16 +217,18 @@ const Sidebar = ({
   const sidebarContent = (
     <>
       {/* 헤더 (접기 버튼만) */}
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/15">
+      <div className={`flex items-center mb-6 pb-4 border-b border-white/15 ${
+        isCollapsed ? 'justify-center' : 'justify-between'
+      }`}>
         <button
           onClick={onToggleCollapse}
           aria-label={isCollapsed ? "사이드바 펼치기" : "사이드바 접기"}
-          className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 transition-colors"
+          className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 transition-colors flex-shrink-0"
         >
           {isCollapsed ? (
-            <ChevronRight className="w-4 h-4 text-white" />
+            <ChevronRight className="w-4 h-4 text-white flex-shrink-0" />
           ) : (
-            <ChevronLeft className="w-4 h-4 text-white" />
+            <ChevronLeft className="w-4 h-4 text-white flex-shrink-0" />
           )}
         </button>
       </div>
