@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Section from '@/shared/components/Section';
 import { useAuth } from '@/shared/contexts/AuthContext';
@@ -15,6 +15,45 @@ const Settings = () => {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [showAdultContent, setShowAdultContent] = useState(() => {
+    const saved = localStorage.getItem('showAdultContent');
+    return saved ? JSON.parse(saved) : true;
+  });
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  const handleSaveSettings = async () => {
+    setIsSaving(true);
+    setSaveMessage(null);
+    try {
+      // TODO: API 호출로 설정 저장
+      // await userApi.updateSettings({ showAdultContent });
+      
+      // 임시로 localStorage에 저장
+      localStorage.setItem('showAdultContent', JSON.stringify(showAdultContent));
+      
+      setSaveMessage('설정이 저장되었습니다.');
+      setTimeout(() => setSaveMessage(null), 3000);
+    } catch (error) {
+      console.error('설정 저장 실패:', error);
+      setSaveMessage('설정 저장 중 오류가 발생했습니다.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // localStorage 값이 변경될 때마다 상태 업데이트
+  useEffect(() => {
+    const handleStorageChange = () => {
+      const saved = localStorage.getItem('showAdultContent');
+      if (saved) {
+        setShowAdultContent(JSON.parse(saved));
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
 
   const handleDeleteAccount = async () => {
     setIsDeleting(true);
@@ -69,6 +108,22 @@ const Settings = () => {
             </label>
           </div>
 
+          <div className="flex items-center justify-between">
+            <div>
+              <label className="block text-sm font-medium text-muted">선정적 콘텐츠 필터</label>
+              <p className="text-muted text-sm">성인 콘텐츠가 포함된 게임을 검색 결과에서 숨깁니다.</p>
+            </div>
+            <label className="inline-flex items-center gap-3">
+              <input 
+                type="checkbox" 
+                checked={showAdultContent} 
+                onChange={(e) => setShowAdultContent(e.target.checked)}
+                className="cursor-pointer" 
+              />
+              <span className="text-sm text-primary">{showAdultContent ? 'ON' : 'OFF'}</span>
+            </label>
+          </div>
+
           <div>
             <label className="block text-sm font-medium text-muted">자기소개</label>
             <textarea
@@ -80,9 +135,27 @@ const Settings = () => {
             />
           </div>
 
+          {saveMessage && (
+            <div className={`p-3 rounded-md text-sm ${
+              saveMessage.includes('오류') 
+                ? 'bg-red-500/10 border border-red-500 text-red-500'
+                : 'bg-green-500/10 border border-green-500 text-green-500'
+            }`}>
+              {saveMessage}
+            </div>
+          )}
+
           <div className="flex gap-3 justify-end">
             <button type="button" onClick={() => navigate(-1)} className="py-2 px-4 rounded-md border border-lines bg-background text-primary hover:bg-accent/5">
               돌아가기
+            </button>
+            <button 
+              type="button" 
+              onClick={handleSaveSettings}
+              disabled={isSaving}
+              className="py-2 px-4 rounded-md bg-accent text-white hover:bg-accent/90 focus-ring disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isSaving ? '저장 중...' : '설정 저장'}
             </button>
           </div>
         </div>
