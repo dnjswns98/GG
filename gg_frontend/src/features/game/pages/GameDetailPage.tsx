@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Game, GameDetailResponse, SimilarGameItem } from '@/features/game/types';
-import { Game, GameDetailResponse, SimilarGameItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
@@ -13,7 +12,6 @@ import EmptyState from '@/shared/components/EmptyState';
 import { formatKRW } from '@/shared/lib/utils';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useWishlist } from '@/features/profile/hooks/useWishlist';
-import { getSimilarGames } from '@/features/game/api/recommendationApi';
 import { getSimilarGames } from '@/features/game/api/recommendationApi';
 
 // ... (convertToGameType 함수는 기존과 동일) ...
@@ -97,7 +95,6 @@ const GameDetail = () => {
   const { isWishlisted: checkWishlisted, toggle, isLoading: wishlistLoading, isPending } = useWishlist();
 
   useEffect(() => {
-  useEffect(() => {
     const fetchGameData = async () => {
       if (!id) return;
       setLoading(true);
@@ -105,19 +102,6 @@ const GameDetail = () => {
 
       try {
         const numericId = parseInt(id, 10);
-        
-        // 1. 메인 게임 상세 정보 병렬 요청 시작
-        const gameDetailPromise = gameApi.getGameDetail(numericId);
-        // 2. 유사 게임 정보 병렬 요청 시작 (새로운 최적화된 API 사용)
-        const similarGamesPromise = getSimilarGames(numericId, { size: 4 });
-
-        // 두 요청이 모두 완료될 때까지 대기 (Promise.all로 병렬 처리하여 속도 향상)
-        const [gameData, similarResponse] = await Promise.all([
-          gameDetailPromise,
-          similarGamesPromise
-        ]);
-
-        // 메인 게임 정보 변환 및 설정
         
         // 1. 메인 게임 상세 정보 병렬 요청 시작
         const gameDetailPromise = gameApi.getGameDetail(numericId);
