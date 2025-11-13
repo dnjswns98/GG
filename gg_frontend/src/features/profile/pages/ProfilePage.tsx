@@ -238,7 +238,8 @@ const Profile = () => {
   // 훅 데이터가 갱신되면 화면 상태 반영
   useEffect(() => {
     setWishlistGames((prev) => {
-      const mapped = dedupeGamesById(wishlist.map(wishlistItemToGame));
+      const safeWishlist = Array.isArray(wishlist) ? wishlist : [];
+      const mapped = dedupeGamesById(safeWishlist.map(wishlistItemToGame));
       if (prev.length === mapped.length && prev.every((game, idx) => game.game_id === mapped[idx].game_id)) {
         return prev;
       }
