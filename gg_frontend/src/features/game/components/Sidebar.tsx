@@ -8,6 +8,7 @@ import {
 import { GameFilters } from "@/features/game/types";
 import { Button } from "@/shared/components/ui/button";
 import { useState, useEffect, useMemo, useCallback, useId } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { gameApi, GenreAttribute } from "@/features/game/api/gameApi";
 
 
@@ -44,26 +45,21 @@ const Sidebar = ({
   const [minDiscount, setMinDiscount] = useState<number>(
     filters.discountFrom ?? 0
   );
-  const [genreList, setGenreList] = useState<GenreAttribute[]>([]);
   const [showAllGenres, setShowAllGenres] = useState(false);
 
   const genreListId = useId(); // aria-controls 안정화
 
-  // --- fetch genres (once)
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const data = await gameApi.getGenres();
-        if (mounted) setGenreList(data);
-      } catch (err) {
-        console.error("장르 목록 로드 실패:", err);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  const { data: genreList = [] } = useQuery<GenreAttribute[]>({
+    queryKey: ["genreAttributes"],
+    queryFn: () => gameApi.getGenres(),
+    staleTime: 1000 * 60 * 60,
+    gcTime: 1000 * 60 * 60,
+    retry: 1,
+    throwOnError: false,
+    onError: (err) => {
+      console.error("장르 목록 로드 실패:", err);
+    },
+  });
 
   // --- derive/memo
   const selectedGenreIds = useMemo(
