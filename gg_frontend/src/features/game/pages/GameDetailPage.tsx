@@ -7,7 +7,7 @@ import GameCardWithWishlist from '@/features/profile/components/GameCardWithWish
 import ReviewList from '@/features/profile/components/ReviewList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import ImageWithFallback from '@/shared/components/ImageWithFallback';
-import { Star, Tag, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight, Globe, Building2, User, Hash } from 'lucide-react';
+import { Star, Calendar, Gamepad, Heart, ChevronLeft, ChevronRight, Building2, User, Hash, ExternalLink, Play } from 'lucide-react';
 import EmptyState from '@/shared/components/EmptyState';
 import { formatKRW } from '@/shared/lib/utils';
 import { useAuth } from '@/shared/contexts/AuthContext';
@@ -42,6 +42,8 @@ const convertToGameType = (response: GameDetailResponse): Game => {
     publishers: response.publishers,
     supported_languages: response.languages,
     header_image: '',
+    screenshots: response.screenshots || [],
+    movies: response.movies || [],
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     is_deleted: false,
@@ -116,7 +118,7 @@ const GameDetail = () => {
         const convertedGame = convertToGameType(gameData);
         convertedGame.header_image = gameData.headerImage || '';
         setGame(convertedGame);
-        setActiveScreenshot(0);
+        setActiveMedia(0);
 
         // ✅ [최적화] 유사 게임 정보 변환 및 설정 (추가 API 호출 없음)
         if (similarResponse && similarResponse.items) {
