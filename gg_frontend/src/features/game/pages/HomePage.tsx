@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem, PlayerRankingGameItem } from '@/features/game/types';
@@ -6,7 +6,6 @@ import { gameApi } from '@/features/game/api/gameApi';
 import { getRecommendedGames } from '@/features/game/api/recommendationApi';
 import Section from '@/shared/components/Section';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
-import RecommendedGameCardWithWishlist from '@/features/game/components/RecommendedGameCardWithWishlist';
 import GameRankingList from '@/features/game/components/GameRankingList';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import { Button } from '@/shared/components/ui/button';
@@ -14,6 +13,7 @@ import { MessageSquare } from 'lucide-react';
 import Chatbot from '@/features/game/components/Chatbot';
 import { getSafeList } from '@/shared/lib/utils';
 import { useAuth } from '@/shared/contexts/AuthContext';
+import GameCarousel from '../components/GameCarousel';
 
 /**
  * 백엔드 GameListItem을 프론트엔드 Game 타입으로 변환합니다.
@@ -75,6 +75,7 @@ const playerRankingItemToGame = (item: PlayerRankingGameItem): Game => ({
  */
 const Home = () => {
   const [isChatbotOpen, setIsChatbotOpen] = useState(false);
+  const [currentSlide, setCurrentSlide] = useState(0);
   const { user, isLoggedIn } = useAuth();
   
   const [searchParams] = useSearchParams();
@@ -137,18 +138,6 @@ const Home = () => {
     </div>
   );
 
-  /**
-   * 추천 게임 목록을 그리는 헬퍼 함수입니다.
-   */
-  const renderRecommendedGameGrid = (games: Game[], isLoading: boolean) => (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-      {isLoading
-        ? Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
-        : games.map(game => <RecommendedGameCardWithWishlist key={game.game_id} game={game} />)
-      }
-    </div>
-  );
-
   return (
     <div className="flex-1 min-w-0">
       {/* Hero Section with Video Background */}
@@ -190,7 +179,7 @@ const Home = () => {
         
         {isLoggedIn && (
           <Section title={`${user?.user_name}님을 위한 추천 게임`} seeMoreLink={`/recommend`}>
-            {renderRecommendedGameGrid(recommendedGames, loadingRecommended)}
+            <GameCarousel games={recommendedGames} isLoading={loadingRecommended} />
           </Section>
         )}
         
