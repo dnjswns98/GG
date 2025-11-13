@@ -89,8 +89,6 @@ public class OwnedGameService {
                 return Sort.by(dir, "likeCount");
             case "rating":
                 return Sort.by(dir, "rating");
-            case "averageplaytimeforever":
-                return Sort.by(dir, "averagePlaytimeForever");
             case "ownedplaytimeforever":
                 return Sort.by(dir, "playtimeForever");
             default:
