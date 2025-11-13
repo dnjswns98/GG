@@ -121,7 +121,9 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
                     )
                     .from(ownedGame)
                     .join(ownedGame.game, game)
-                    .where(ownedGame.game.id.in(pageIds))
+                    .where(ownedGame.game.id.in(pageIds)
+                            .and(ownedGame.user.userId.eq(userId))
+                            .and(ownedGame.isDeleted.isFalse()))
                     .orderBy(new OrderSpecifier<>(
                             isAsc ? Order.ASC : Order.DESC,
                             ratingSubquery
@@ -139,7 +141,9 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
                     )
                     .from(ownedGame)
                     .join(ownedGame.game, game)
-                    .where(ownedGame.game.id.in(pageIds))
+                    .where(ownedGame.game.id.in(pageIds)
+                            .and(ownedGame.user.userId.eq(userId))
+                            .and(ownedGame.isDeleted.isFalse()))
                     .orderBy(resolveOwnedGameOrder(pageable.getSort()))
                     .fetch();
         }
@@ -147,18 +151,14 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
         // 4) genres 조회
         Map<Long, List<String>> genresMap = fetchGenresByGameIds(pageIds);
 
-        // 5) rating 조회
-        Map<Long, Float> ratingsMap = needsRating
-                ? gameCacheService.getRatings(pageIds)
-                : new HashMap<>();
+        // 5) rating 조회 (항상 조회)
+        Map<Long, Float> ratingsMap = gameCacheService.getRatings(pageIds);
 
         // 6) DTO 리스트 생성 (likeCount는 baseRows에서 직접 가져옴)
         List<OwnedGameListResponseDto> content = baseRows.stream()
                 .map(row -> {
                     Long gameId = row.get(ownedGame.game.id);
-                    Float rating = needsRating
-                            ? ratingsMap.getOrDefault(gameId, 0.0f)
-                            : 0.0f;
+                    Float rating = ratingsMap.getOrDefault(gameId, 0.0f);
                     Integer likeCount = row.get(game.likeCount);
 
                     return OwnedGameListResponseDto.builder()
@@ -303,9 +303,8 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
             case "like":
             case "likecount":
                 return game.likeCount;
-            case "averageplaytimeforever":
-                return game.averagePlaytimeForever;
             case "ownedplaytimeforever":
+            case "playtimeforever":
                 return ownedGame.playtimeForever.coalesce(0);
             default:
                 return null;

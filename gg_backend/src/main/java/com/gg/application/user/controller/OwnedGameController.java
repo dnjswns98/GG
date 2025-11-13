@@ -42,7 +42,7 @@ public class OwnedGameController {
             @ParameterObject GameListRequestDto req,
             @Parameter(description = "페이지(0-base)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") int size,
-            @Parameter(description = "정렬 키(rating|price|releaseDate|like|averagePlaytimeForever|ownedPlaytimeForever)") @RequestParam(defaultValue = "ownedPlaytimeForever") String sort,
+            @Parameter(description = "정렬 키(rating|price|releaseDate|like|ownedPlaytimeForever)") @RequestParam(defaultValue = "ownedPlaytimeForever") String sort,
             @Parameter(description = "정렬 방향(asc|desc)") @RequestParam(defaultValue = "desc") String order,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         PageResponse<OwnedGameListResponseDto> result = ownedGameService.getOwnedGames(userDetails, req, page, size, sort, order);
