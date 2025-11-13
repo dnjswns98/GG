@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
@@ -8,6 +8,7 @@ import { useLibrary } from '@/shared/contexts/LibraryContext';
 import { wishlistItemToGame } from '@/features/profile/lib/userGameMappers';
 import { userApi } from '@/features/profile/api/userApi';
 import { useQuery } from '@tanstack/react-query';
+import { useQueryParams } from '@/features/game/lib/query';
 
 /**
  * 사용자가 '위시리스트'에 담은 모든 게임을 표시하는 페이지 컴포넌트입니다.
@@ -17,13 +18,15 @@ const ProfileWishlist = () => {
   const { username } = useParams<{ username: string }>();
   const { user } = useAuth();
   const { isGameOwned } = useLibrary();
+  const [searchParams] = useSearchParams();
+  const { filters } = useQueryParams();
   const [error, setError] = useState<string | null>(null);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
 
 
   const { data: wishlistData, isLoading: wishlistLoading } = useQuery({
-    queryKey: ['wishlist', 'me'],
-    queryFn: () => userApi.getWishlist(),
+    queryKey: ['wishlist', 'me', searchParams.toString()],
+    queryFn: () => userApi.getWishlist(filters),
     enabled: isAuthChecked && !!user && (!username || username === user.user_name),
     staleTime: 300000,
   });

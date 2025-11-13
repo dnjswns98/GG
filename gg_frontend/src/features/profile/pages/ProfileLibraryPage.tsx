@@ -170,7 +170,6 @@ const ProfileLibrary = () => {
             className="p-2 bg-background border border-lines rounded-md text-text-primary focus:outline-none focus:border-accent hover:border-accent transition-colors w-full sm:w-auto"
           >
             <option value="ownedPlaytimeForever" className="bg-surface text-text-primary">내 플레이타임순</option>
-            <option value="averagePlaytimeForever" className="bg-surface text-text-primary">평균 플레이타임순</option>
             <option value="rating" className="bg-surface text-text-primary">평점순</option>
             <option value="price" className="bg-surface text-text-primary">가격순</option>
             <option value="releaseDate" className="bg-surface text-text-primary">출시일순</option>
