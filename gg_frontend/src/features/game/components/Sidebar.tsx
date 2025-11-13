@@ -11,6 +11,7 @@ import { useState, useEffect, useMemo, useCallback, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { gameApi, GenreAttribute } from "@/features/game/api/gameApi";
 
+
 interface SidebarProps {
   filters: GameFilters;
   onFilterChange: (newFilters: GameFilters) => void;
@@ -40,12 +41,8 @@ const Sidebar = ({
     filters.minPrice ?? DEFAULT_MIN_PRICE,
     filters.maxPrice ?? DEFAULT_MAX_PRICE,
   ]);
-  const [minRating, setMinRating] = useState<number>(
-    filters.minRating ?? DEFAULT_MIN_RATING
-  );
-  const [minDiscount, setMinDiscount] = useState<number>(
-    filters.discountFrom ?? 0
-  );
+  const [minRating, setMinRating] = useState<number>(filters.minRating ?? DEFAULT_MIN_RATING);
+
   const [showAllGenres, setShowAllGenres] = useState(false);
 
   const genreListId = useId(); // aria-controls 안정화
@@ -97,7 +94,6 @@ const Sidebar = ({
   const handleClear = useCallback(() => {
     setPriceRange([DEFAULT_MIN_PRICE, DEFAULT_MAX_PRICE]);
     setMinRating(DEFAULT_MIN_RATING);
-    setMinDiscount(0);
     if (!shallowEqual(filters, {})) {
       onFilterChange({});
     }
@@ -116,39 +112,26 @@ const Sidebar = ({
     [filters, onFilterChange]
   );
 
-  const togglePlatform = useCallback(
-    (p: "windows" | "mac" | "linux") => {
-      // 안전하게 빈 배열로 초기화하여 현재 상태 가져오기
-      const cur = filters.platforms ?? [];
-      const next = cur.includes(p)
-        ? cur.filter((x) => x !== p) // 이미 있으면 제거
-        : [...cur, p]; // 없으면 추가
+  const togglePlatform = useCallback((p: 'windows' | 'mac' | 'linux') => {
+    // 안전하게 빈 배열로 초기화하여 현재 상태 가져오기
+    const cur = filters.platforms ?? [];
+    const next = cur.includes(p)
+      ? cur.filter(x => x !== p) // 이미 있으면 제거
+      : [...cur, p];             // 없으면 추가
+    
+    onFilterChange({ ...filters, platforms: next });
+  }, [filters, onFilterChange]);
 
-      onFilterChange({ ...filters, platforms: next });
-    },
-    [filters, onFilterChange]
-  );
 
-  // 할인율 변경 핸들러
-  const handleDiscountChange = (v: number) => {
-    setMinDiscount(v);
-    // 0%이면 필터에서 제거(undefined), 아니면 해당 값으로 설정
-    onFilterChange({ ...filters, discountFrom: v === 0 ? undefined : v });
-  };
 
-  const toggleLanguage = useCallback(
-    (lang: "ko" | "en" | "ja" | "zh-cn" | "zh-tw") => {
-      const current = (filters.languages ?? []) as Array<
-        "ko" | "en" | "ja" | "zh-cn" | "zh-tw"
-      >;
-      const next = current.includes(lang)
-        ? current.filter((l) => l !== lang)
-        : [...current, lang];
+  const toggleLanguage = useCallback((lang: 'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw') => {
+    const current = (filters.languages ?? []) as Array<'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw'>;
+    const next = current.includes(lang)
+      ? current.filter(l => l !== lang) 
+      : [...current, lang];             
 
-      onFilterChange({ ...filters, languages: next });
-    },
-    [filters, onFilterChange]
-  );
+    onFilterChange({ ...filters, languages: next });
+  }, [filters, onFilterChange]);
 
   // --- sliders: local -> debounced filter sync
   useEffect(() => {
@@ -327,17 +310,11 @@ const Sidebar = ({
               <input
                 type="range"
                 min={0}
-                max={1000}
-                step={1}
-                value={priceRange[0] / 1000}
+                max={1000000}
+                step={priceRange[0] < 100000 ? 1000 : 10000}
+                value={priceRange[0]}
                 onChange={(e) => {
-                  const sliderValue = parseInt(e.target.value, 10);
-                  let v;
-                  if (sliderValue <= 100) {
-                    v = sliderValue * 1000; // 10만원 이하: 1000원 단위
-                  } else {
-                    v = Math.round(sliderValue / 10) * 10000; // 10만원 이상: 1만원 단위
-                  }
+                  const v = parseInt(e.target.value);
                   setPriceRange((prev) =>
                     v <= prev[1] ? ([v, prev[1]] as [number, number]) : prev
                   );
@@ -350,17 +327,11 @@ const Sidebar = ({
               <input
                 type="range"
                 min={0}
-                max={1000}
-                step={1}
-                value={priceRange[1] / 1000}
+                max={1000000}
+                step={priceRange[1] < 100000 ? 1000 : 10000}
+                value={priceRange[1]}
                 onChange={(e) => {
-                  const sliderValue = parseInt(e.target.value, 10);
-                  let v;
-                  if (sliderValue <= 100) {
-                    v = sliderValue * 1000; // 10만원 이하: 1000원 단위
-                  } else {
-                    v = Math.round(sliderValue / 10) * 10000; // 10만원 이상: 1만원 단위
-                  }
+                  const v = parseInt(e.target.value);
                   setPriceRange((prev) =>
                     prev[0] <= v ? ([prev[0], v] as [number, number]) : prev
                   );
@@ -370,6 +341,8 @@ const Sidebar = ({
             </div>
           </div>
         </div>
+
+
 
         {/* 평점 */}
         <div>
@@ -409,22 +382,22 @@ const Sidebar = ({
             {(() => {
               const currentPlatforms = filters.platforms ?? [];
               return [
-                { label: "Windows", value: "windows" as const },
-                { label: "Mac", value: "mac" as const },
-                { label: "Linux", value: "linux" as const },
+                { label: 'Windows', value: 'windows' as const },
+                { label: 'Mac', value: 'mac' as const },
+                { label: 'Linux', value: 'linux' as const },
               ].map((p) => {
                 // 안전한 배열에서 포함 여부 확인
                 const active = currentPlatforms.includes(p.value);
                 return (
                   <Button
                     key={p.value}
-                    variant={active ? "default" : "outline"}
+                    variant={active ? 'default' : 'outline'}
                     size="sm"
                     onClick={() => togglePlatform(p.value)}
                     className={`rounded-full text-xs px-3 py-1 h-auto border ${
                       active
-                        ? "bg-white text-black hover:bg-white/90 border-white"
-                        : "bg-transparent border-white/25 text-white hover:bg-white/10"
+                        ? 'bg-white text-black hover:bg-white/90 border-white'
+                        : 'bg-transparent border-white/25 text-white hover:bg-white/10'
                     }`}
                   >
                     {p.label}
@@ -440,14 +413,14 @@ const Sidebar = ({
           <h3 className="font-semibold mb-3 text-sm text-white">지원 언어</h3>
           <div className="flex flex-wrap gap-2">
             {(() => {
-              const currentLanguages = filters.languages ?? [];
-              // 모든 지원 언어 목록 정의
-              const allLanguages = [
-                { label: "한국어", value: "ko" as const },
-                { label: "영어", value: "en" as const },
-                { label: "일본어", value: "ja" as const },
-                { label: "중국어(간체)", value: "zh-cn" as const },
-                { label: "중국어(번체)", value: "zh-tw" as const },
+               const currentLanguages = filters.languages ?? [];
+               // 모든 지원 언어 목록 정의
+               const allLanguages = [
+                { label: '한국어', value: 'ko' as const },
+                { label: '영어', value: 'en' as const },
+                { label: '일본어', value: 'ja' as const },
+                { label: '중국어(간체)', value: 'zh-cn' as const },
+                { label: '중국어(번체)', value: 'zh-tw' as const },
               ];
 
               return allLanguages.map((lang) => {
@@ -457,13 +430,13 @@ const Sidebar = ({
                 return (
                   <Button
                     key={lang.value}
-                    variant={active ? "default" : "outline"}
+                    variant={active ? 'default' : 'outline'}
                     size="sm"
                     onClick={() => toggleLanguage(lang.value)}
                     className={`rounded-full text-xs px-3 py-1 h-auto border ${
                       active
-                        ? "bg-white text-black hover:bg-white/90 border-white"
-                        : "bg-transparent border-white/25 text-white hover:bg-white/10"
+                        ? 'bg-white text-black hover:bg-white/90 border-white'
+                        : 'bg-transparent border-white/25 text-white hover:bg-white/10'
                     }`}
                   >
                     {lang.label}
