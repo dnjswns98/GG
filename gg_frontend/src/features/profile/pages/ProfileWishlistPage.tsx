@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { Game } from '@/features/game/types';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
 import { wishlistItemToGame } from '@/features/profile/lib/userGameMappers';
-import { useWishlist } from '@/features/profile/hooks/useWishlist';
+import { userApi } from '@/features/profile/api/userApi';
+import { useQuery } from '@tanstack/react-query';
 
 /**
  * 사용자가 '위시리스트'에 담은 모든 게임을 표시하는 페이지 컴포넌트입니다.
@@ -17,38 +17,34 @@ const ProfileWishlist = () => {
   const { username } = useParams<{ username: string }>();
   const { user } = useAuth();
   const { isGameOwned } = useLibrary();
-  const [games, setGames] = useState<Game[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
-  const { wishlist, isLoading: wishlistLoading } = useWishlist();
+
+
+  const { data: wishlistData, isLoading: wishlistLoading } = useQuery({
+    queryKey: ['wishlist', 'me'],
+    queryFn: () => userApi.getWishlist(),
+    enabled: isAuthChecked && !!user && (!username || username === user.user_name),
+    staleTime: 300000,
+  });
+
+  const games = wishlistData ? wishlistData.map(wishlistItemToGame) : [];
 
   useEffect(() => {
-    const init = async () => {
-      if (!user) {
-        setIsAuthChecked(true);
-        setLoading(false);
-        return;
-      }
-
+    if (!user) {
       setIsAuthChecked(true);
+      return;
+    }
 
-      if (username && username !== user.user_name) {
-        setError('다른 사용자의 위시리스트는 조회할 수 없습니다.');
-        setLoading(false);
-        return;
-      }
+    setIsAuthChecked(true);
 
-      setLoading(false);
-    };
-
-    init();
+    if (username && username !== user.user_name) {
+      setError('다른 사용자의 위시리스트는 조회할 수 없습니다.');
+      return;
+    }
   }, [user, username]);
 
-  // React Query 위시리스트 훅 데이터 반영
-  useEffect(() => {
-    setGames(wishlist.map(wishlistItemToGame));
-  }, [wishlist]);
+
 
   if (!isAuthChecked) {
     return (
@@ -66,7 +62,7 @@ const ProfileWishlist = () => {
     return <EmptyState message={error} />;
   }
 
-  if ((loading || wishlistLoading) && games.length === 0) {
+  if (wishlistLoading && games.length === 0) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6">
         {Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} />)}
@@ -87,11 +83,6 @@ const ProfileWishlist = () => {
                 key={game.game_id}
                 game={game}
                 initialWishlisted
-                onWishlistChange={(next) => {
-                  if (!next) {
-                    setGames(prev => prev.filter(g => g.game_id !== game.game_id));
-                  }
-                }}
                 isOwned={isGameOwned(game.game_id)}
               />
             ))}

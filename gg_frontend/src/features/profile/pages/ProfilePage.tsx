@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { Game } from '@/features/game/types';
@@ -9,7 +10,7 @@ import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
-import { wishlistItemToGame, libraryItemToGame } from '@/features/profile/lib/userGameMappers';
+import { wishlistItemToGame, libraryItemToGame, dedupeGamesById } from '@/features/profile/lib/userGameMappers';
 import MyReviewCard from '@/features/profile/components/MyReviewCard';
 import MyLikedReviewCard from '@/features/profile/components/MyLikedReviewCard';
 import type { MyReviewListItem, MyLikedReviewItem, UserSummary } from '@/features/profile/types';
@@ -25,6 +26,7 @@ import { useWishlist } from '@/features/profile/hooks/useWishlist';
 import { useMyReviews } from '@/features/profile/hooks/useMyReviews';
 import { useMyLikedReviews } from '@/features/profile/hooks/useMyLikedReviews';
 import { useUserSummary } from '@/features/profile/hooks/useUserSummary';
+import { userApi } from '@/features/profile/api/userApi';
 
 // 파이 차트 색상 배열
 const CHART_COLORS = ['#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#6366f1', '#14b8a6', '#f97316'];
@@ -166,13 +168,11 @@ const renderOuterLabel = (props: PieLabelProps, chartKey: string) => {
 const Profile = () => {
   const { username } = useParams<{ username: string }>();
   const { user: authUser } = useAuth();
-  const { isGameOwned, libraryGames: contextLibraryGames } = useLibrary();
+  const { isGameOwned } = useLibrary();
   const [wishlistGames, setWishlistGames] = useState<Game[]>([]);
-  const [libraryGames, setLibraryGames] = useState<Game[]>([]);
   const [myReviews, setMyReviews] = useState<MyReviewListItem[]>([]);
   const [myLikedReviews, setMyLikedReviews] = useState<MyLikedReviewItem[]>([]);
   const [userSummary, setUserSummary] = useState<UserSummary | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [activeChartTab, setActiveChartTab] = useState<'owned' | 'total' | 'recent'>('owned');
@@ -183,37 +183,51 @@ const Profile = () => {
   const myReviewsRef = useRef<HTMLDivElement>(null);
   const likedReviewsRef = useRef<HTMLDivElement>(null);
 
+  const shouldFetchLibrary = Boolean(authUser) && (!username || username === authUser?.user_name);
+  const {
+    data: fetchedLibraryGames = [],
+    isLoading: libraryLoading,
+    error: libraryFetchError,
+  } = useQuery<Game[]>({
+    queryKey: ['profileLibrary', authUser?.user_name],
+    queryFn: async () => {
+      const response = await userApi.getLibrary({
+        page: 0,
+        size: 50,
+        sort: 'ownedPlaytimeForever',
+        order: 'desc',
+      });
+      return dedupeGamesById(response.content.map(libraryItemToGame));
+    },
+    enabled: shouldFetchLibrary,
+    staleTime: 1000 * 60 * 5,
+  });
+  const libraryGames = fetchedLibraryGames;
+
   useEffect(() => {
-    const fetchProfileData = async () => {
-      if (!authUser) {
-        setIsAuthChecked(true);
-        setLoading(false);
-        return;
-      }
-
+    if (!authUser) {
       setIsAuthChecked(true);
-
-      if (username && username !== authUser.user_name) {
-        setError('본인 계정만 조회할 수 있습니다.');
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
       setError(null);
+      return;
+    }
 
-      try {
-        // 위시리스트/리뷰/요약은 React Query 훅으로 대체하여 중복 호출 방지
-        setLibraryGames(contextLibraryGames.map(libraryItemToGame));
-      } catch (err) {
-        console.error(err);
-        setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProfileData();
-  }, [authUser, username, contextLibraryGames]);
+    setIsAuthChecked(true);
+
+    if (username && username !== authUser.user_name) {
+      setError('본인 계정만 조회할 수 있습니다.');
+    } else {
+      setError(null);
+    }
+  }, [authUser, username]);
+
+  useEffect(() => {
+    if (libraryFetchError) {
+      console.error('Failed to load profile library:', libraryFetchError);
+      setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+    }
+  }, [libraryFetchError]);
+
+  const isProfileLoading = !isAuthChecked || (shouldFetchLibrary && libraryLoading);
 
   // React Query 훅을 사용해 데이터 구독 (중복 호출 방지 + staleTime 적용)
   const { wishlist } = useWishlist();
@@ -223,7 +237,13 @@ const Profile = () => {
 
   // 훅 데이터가 갱신되면 화면 상태 반영
   useEffect(() => {
-    setWishlistGames(wishlist.map(wishlistItemToGame));
+    setWishlistGames((prev) => {
+      const mapped = dedupeGamesById(wishlist.map(wishlistItemToGame));
+      if (prev.length === mapped.length && prev.every((game, idx) => game.game_id === mapped[idx].game_id)) {
+        return prev;
+      }
+      return mapped;
+    });
   }, [wishlist]);
 
   useEffect(() => {
@@ -278,7 +298,7 @@ const Profile = () => {
     getWishlistProps?: (game: Game) => Partial<GameCardWithWishlistProps>,
     showPlaytime: boolean = false,
   ) => {
-    if (loading) {
+    if (isProfileLoading) {
       return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
           {Array.from({ length: 5 }).map((_, i) => <SkeletonCard key={i} />)}
@@ -332,7 +352,7 @@ const Profile = () => {
     return <EmptyState message="프로필을 확인하려면 먼저 로그인해주세요." />;
   }
 
-  if (loading) {
+  if (isProfileLoading) {
     return <div className="text-muted-foreground">프로필 로딩 중...</div>;
   }
 
@@ -537,7 +557,7 @@ const Profile = () => {
           </Section>
           <div ref={myReviewsRef}>
             <Section title="내가 쓴 리뷰">
-              {loading ? (
+              {isProfileLoading ? (
                 <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
               ) : myReviews.length === 0 ? (
                 <EmptyState message="아직 작성한 리뷰가 없습니다." />
@@ -583,7 +603,7 @@ const Profile = () => {
           </div>
           <div ref={likedReviewsRef}>
             <Section title="도움돼요 누른 리뷰">
-              {loading ? (
+              {isProfileLoading ? (
                 <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
               ) : myLikedReviews.length === 0 ? (
                 <EmptyState message="아직 도움돼요를 누른 리뷰가 없습니다." />

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { X, Send } from 'lucide-react';
+import { X, Send, MessageSquare } from 'lucide-react';
 import { chatApi } from '@/features/game/api/chatApi';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import type { ChatMessage } from '@/features/game/types';
@@ -78,46 +78,54 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 w-96 bg-surface rounded-lg shadow-lg flex flex-col h-[600px] z-[9999]">
+    <div className="fixed bottom-6 right-6 w-[420px] bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/10 flex flex-col h-[650px] z-[9999]">
       {/* Header */}
-      <div className="flex justify-between items-center p-4 border-b border-border">
-        <h3 className="text-lg font-bold">게임 추천 챗봇</h3>
+      <div className="flex justify-between items-center p-6 border-b border-white/10 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-t-2xl">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center">
+            <MessageSquare className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-white">게임 추천 챗봇</h3>
+
+          </div>
+        </div>
         <button
           onClick={onClose}
-          className="text-muted-foreground hover:text-primary transition-colors"
+          className="text-white/70 hover:text-white transition-colors p-2 hover:bg-white/10 rounded-full"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gradient-to-b from-zinc-900/50 to-zinc-900/80 scrollbar-thin scrollbar-thumb-zinc-600 scrollbar-track-transparent hover:scrollbar-thumb-zinc-500">
         {messages.map((message, index) => (
           <div
             key={index}
             className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             <div
-              className={`max-w-[80%] rounded-lg p-3 ${message.role === 'user'
-                  ? 'bg-accent text-primary'
-                  : 'bg-muted text-foreground'
+              className={`max-w-[85%] rounded-2xl p-4 shadow-lg ${message.role === 'user'
+                  ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white ml-auto'
+                  : 'bg-white/10 backdrop-blur-sm text-white border border-white/20'
                 }`}
             >
-              <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
 
               {/* Display game recommendations if available */}
               {message.sourceGames && message.sourceGames.length > 0 && (
-                <div className="mt-3 space-y-2">
-                  <p className="text-xs font-semibold mb-2">추천 게임 목록:</p>
+                <div className="mt-4 space-y-2">
+                  <p className="text-xs font-semibold mb-3 text-blue-300">🎮 추천 게임 목록:</p>
                   {message.sourceGames.map((game, idx) => (
                     <a
                       key={idx}
                       href={game.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block bg-surface rounded p-2 text-xs hover:bg-muted transition-colors"
+                      className="block bg-white/5 hover:bg-white/10 rounded-xl p-3 text-xs transition-all duration-200 border border-white/10 hover:border-blue-400/50 group"
                     >
-                      <p className="font-semibold text-accent hover:underline">
+                      <p className="font-semibold text-white group-hover:text-blue-300 transition-colors">
                         {game.name}
                       </p>
                     </a>
@@ -129,50 +137,50 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
         ))}
 
         {loading && (
-       <div className="flex justify-start">
-         <div className="bg-muted text-foreground rounded-lg p-3">
-           <div className="flex items-center gap-2">
-             <span className="text-sm">답변을 생성하고 있습니다</span>
-             <div className="flex gap-1 items-center">
-               <span
-                 className="w-2 h-2 bg-violet-400 rounded-full animate-bounce"
-                 style={{ animationDelay: '0s' }}
-               ></span>
-               <span
-                 className="w-2 h-2 bg-blue-600 rounded-full animate-bounce"
-                 style={{ animationDelay: '0.15s' }}
-               ></span>
-               <span
-                 className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce"
-                 style={{ animationDelay: '0.3s' }}
-               ></span>
-             </div>
-           </div>
-         </div>
-       </div>
-     )}
+          <div className="flex justify-start">
+            <div className="bg-white/10 backdrop-blur-sm text-white rounded-2xl p-4 border border-white/20 shadow-lg">
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-white/80">답변을 생성하고 있습니다</span>
+                <div className="flex gap-1 items-center">
+                  <span
+                    className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"
+                    style={{ animationDelay: '0s' }}
+                  ></span>
+                  <span
+                    className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"
+                    style={{ animationDelay: '0.15s' }}
+                  ></span>
+                  <span
+                    className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"
+                    style={{ animationDelay: '0.3s' }}
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div ref={messagesEndRef} />
       </div>
 
       {/* Input */}
-      <div className="p-4 border-t border-border">
-        <div className="flex gap-2">
+      <div className="p-6 border-t border-white/10 bg-zinc-900/80 rounded-b-2xl">
+        <div className="flex gap-3">
           <input
             type="text"
             value={inputMessage}
             onChange={(e) => setInputMessage(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="메시지를 입력하세요..."
+            placeholder="게임 추천을 요청해보세요..."
             disabled={loading}
-            className="flex-1 px-3 py-2 bg-muted rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
+            className="flex-1 px-4 py-3 bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50 transition-all"
           />
           <button
             onClick={handleSendMessage}
             disabled={loading || !inputMessage.trim()}
-            className="px-4 py-2 bg-accent text-primary rounded-md font-semibold hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl font-semibold hover:from-blue-700 hover:to-blue-800 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-5 h-5" />
           </button>
         </div>
       </div>

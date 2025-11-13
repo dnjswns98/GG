@@ -126,6 +126,7 @@ const GameDetail = () => {
              setSimilarGames(convertedSimilarGames);
         }
 
+
       } catch (err) {
         console.error('Failed to fetch game data:', err);
         setError('게임 정보를 불러오는데 실패했습니다.');
@@ -134,6 +135,7 @@ const GameDetail = () => {
         setLoading(false);
       }
     };
+
 
     fetchGameData();
   }, [id]);

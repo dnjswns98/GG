@@ -12,6 +12,8 @@ interface WishlistMutationPayload {
   headerImage?: string;
 }
 
+const EMPTY_WISHLIST: WishlistGameItem[] = [];
+
 export const useWishlist = () => {
   const queryClient = useQueryClient();
   const { isLoggedIn } = useAuth();
@@ -106,7 +108,7 @@ export const useWishlist = () => {
   const isPending = addMutation.isPending || removeMutation.isPending;
 
   return {
-    wishlist: wishlistQuery.data ?? [],
+    wishlist: wishlistQuery.data ?? EMPTY_WISHLIST,
     isLoading: wishlistQuery.isLoading,
     isFetching: wishlistQuery.isFetching,
     error: wishlistQuery.error,

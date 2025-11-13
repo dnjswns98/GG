@@ -44,7 +44,6 @@ const GameCardWithWishlist = ({ game, initialWishlisted, onWishlistChange, isOwn
             gameId: game.game_id,
             gameName: game.game_name,
             headerImage: game.header_image,
-            
           },
           next
         );

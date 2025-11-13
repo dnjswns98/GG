@@ -1,5 +1,6 @@
 import { api } from '@/shared/api/client';
-import type { WishlistGameItem, LibraryGameItem, UserSummary, TagResponse } from '@/features/profile/types';
+import type { WishlistGameItem, LibraryGameItem, LibraryApiParams, UserSummary, TagResponse } from '@/features/profile/types';
+import type { PageResponse } from '@/shared/types';
 
 export interface UserAvatarResponse {
   avatarUrl: string;
@@ -10,8 +11,8 @@ export const userApi = {
     const response = await api.get<WishlistGameItem[]>('/api/wishlist/me');
     return response.data;
   },
-  getLibrary: async (): Promise<LibraryGameItem[]> => {
-    const response = await api.get<LibraryGameItem[]>('/api/library/me');
+  getLibrary: async (params?: LibraryApiParams): Promise<PageResponse<LibraryGameItem>> => {
+    const response = await api.get<PageResponse<LibraryGameItem>>('/api/library/me', { params });
     return response.data;
   },
   syncLibrary: async (): Promise<void> => {
