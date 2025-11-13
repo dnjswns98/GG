@@ -5,20 +5,9 @@ import GameCardWithWishlist from '@/features/profile/components/GameCardWithWish
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
-import { libraryItemToGame } from '@/features/profile/lib/userGameMappers';
+import { dedupeGamesById, libraryItemToGame } from '@/features/profile/lib/userGameMappers';
 import { userApi } from '@/features/profile/api/userApi';
 import { Button } from '@/shared/components/ui/button';
-
-const dedupeGamesById = (list: Game[]): Game[] => {
-  const seen = new Set<number>();
-  return list.filter((game) => {
-    if (seen.has(game.game_id)) {
-      return false;
-    }
-    seen.add(game.game_id);
-    return true;
-  });
-};
 
 /**
  * 사용자의 라이브러리에 있는 모든 게임을 표시하는 페이지 컴포넌트입니다.
