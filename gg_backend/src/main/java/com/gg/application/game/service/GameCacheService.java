@@ -1,5 +1,10 @@
 package com.gg.application.game.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gg.application.game.dto.response.AttributeResponseDto;
+import com.gg.application.game.dto.response.GameDetailResponseDto;
+import com.gg.application.game.entity.AttributeType;
 import com.gg.application.user.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -8,6 +13,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -21,18 +27,25 @@ public class GameCacheService {
     private static final Logger log = LoggerFactory.getLogger(GameCacheService.class);
     private static final String COUNT_CACHE_KEY_PREFIX = "game_count:";
     private static final String TAG_FILTER_CACHE_KEY_PREFIX = "user_tag_filter:";
+    private static final String GAME_DETAIL_CACHE_KEY_PREFIX = "game:detail:";
+    private static final String ATTRIBUTES_CACHE_KEY_PREFIX = "attributes:";
     private static final long COUNT_CACHE_TTL_HOURS = 1; // 1시간 캐시 유지 (더 짧게)
     private static final long TAG_FILTER_CACHE_TTL_HOURS = 1; // 1시간 캐시 유지
+    private static final long GAME_DETAIL_CACHE_TTL_HOURS = 2; // 2시간 캐시 유지
+    private static final long ATTRIBUTES_CACHE_TTL_HOURS = 24; // 24시간 캐시 유지 (속성은 거의 변경되지 않음)
 
     private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
     @Lazy
     private final UserRepository userRepository;
 
     public GameCacheService(
             StringRedisTemplate redisTemplate,
+            ObjectMapper objectMapper,
             @Lazy UserRepository userRepository
     ) {
         this.redisTemplate = redisTemplate;
+        this.objectMapper = objectMapper;
         this.userRepository = userRepository;
     }
 
@@ -203,6 +216,159 @@ public class GameCacheService {
             log.debug("tag_filter_enabled 캐시 무효화: userId={}", userId);
         } catch (Exception e) {
             log.error("tag_filter_enabled 캐시 무효화 실패: userId={}", userId, e);
+        }
+    }
+
+    // ========== Game Detail 캐싱 ==========
+
+    /**
+     * 게임 상세 정보를 캐시에서 조회합니다.
+     *
+     * @param gameId 게임 ID
+     * @return 캐시된 게임 상세 정보 (없으면 null)
+     */
+    public GameDetailResponseDto getCachedGameDetail(Long gameId) {
+        if (gameId == null) return null;
+
+        String key = GAME_DETAIL_CACHE_KEY_PREFIX + gameId;
+        try {
+            String cached = redisTemplate.opsForValue().get(key);
+            if (cached != null) {
+                return objectMapper.readValue(cached, GameDetailResponseDto.class);
+            }
+        } catch (Exception e) {
+            log.warn("게임 상세 정보 캐시 조회 실패: gameId={}", gameId, e);
+            redisTemplate.delete(key);
+        }
+        return null;
+    }
+
+    /**
+     * 게임 상세 정보를 캐시에 저장합니다.
+     *
+     * @param gameId 게임 ID
+     * @param detail 게임 상세 정보
+     */
+    public void setCachedGameDetail(Long gameId, GameDetailResponseDto detail) {
+        if (gameId == null || detail == null) return;
+
+        String key = GAME_DETAIL_CACHE_KEY_PREFIX + gameId;
+        try {
+            String json = objectMapper.writeValueAsString(detail);
+            redisTemplate.opsForValue().set(key, json, GAME_DETAIL_CACHE_TTL_HOURS, TimeUnit.HOURS);
+        } catch (Exception e) {
+            log.error("게임 상세 정보 캐시 저장 실패: gameId={}", gameId, e);
+        }
+    }
+
+    /**
+     * 게임 상세 정보 캐시를 무효화합니다.
+     * 게임 정보가 변경될 때 호출됩니다.
+     *
+     * @param gameId 게임 ID
+     */
+    public void invalidateGameDetail(Long gameId) {
+        if (gameId == null) return;
+
+        String key = GAME_DETAIL_CACHE_KEY_PREFIX + gameId;
+        try {
+            redisTemplate.delete(key);
+            log.debug("게임 상세 정보 캐시 무효화: gameId={}", gameId);
+        } catch (Exception e) {
+            log.error("게임 상세 정보 캐시 무효화 실패: gameId={}", gameId, e);
+        }
+    }
+
+    // ========== Attributes 캐싱 ==========
+
+    /**
+     * 속성 목록을 캐시에서 조회합니다.
+     *
+     * @param type 속성 타입
+     * @return 캐시된 속성 목록 (없으면 null)
+     */
+    public List<AttributeResponseDto> getCachedAttributes(AttributeType type) {
+        if (type == null) return null;
+
+        String key = ATTRIBUTES_CACHE_KEY_PREFIX + type.name();
+        try {
+            String cached = redisTemplate.opsForValue().get(key);
+            if (cached != null) {
+                return objectMapper.readValue(cached, new TypeReference<List<AttributeResponseDto>>() {});
+            }
+        } catch (Exception e) {
+            log.warn("속성 목록 캐시 조회 실패: type={}", type, e);
+            redisTemplate.delete(key);
+        }
+        return null;
+    }
+
+    /**
+     * 속성 목록을 캐시에 저장합니다.
+     *
+     * @param type 속성 타입
+     * @param attributes 속성 목록
+     */
+    public void setCachedAttributes(AttributeType type, List<AttributeResponseDto> attributes) {
+        if (type == null || attributes == null) return;
+
+        String key = ATTRIBUTES_CACHE_KEY_PREFIX + type.name();
+        try {
+            String json = objectMapper.writeValueAsString(attributes);
+            redisTemplate.opsForValue().set(key, json, ATTRIBUTES_CACHE_TTL_HOURS, TimeUnit.HOURS);
+        } catch (Exception e) {
+            log.error("속성 목록 캐시 저장 실패: type={}", type, e);
+        }
+    }
+
+    /**
+     * 속성 목록 캐시를 무효화합니다.
+     * 속성이 추가/삭제될 때 호출됩니다.
+     *
+     * @param type 속성 타입 (null이면 모든 속성 캐시 무효화)
+     */
+    @SuppressWarnings("deprecation")
+    public void invalidateAttributes(AttributeType type) {
+        if (type == null) {
+            // 모든 속성 타입 캐시 무효화
+            try {
+                String pattern = ATTRIBUTES_CACHE_KEY_PREFIX + "*";
+                Set<String> keys = redisTemplate.execute((org.springframework.data.redis.core.RedisCallback<Set<String>>) connection -> {
+                    Set<String> result = new java.util.HashSet<>();
+                    org.springframework.data.redis.core.Cursor<byte[]> cursor = connection.scan(
+                            org.springframework.data.redis.core.ScanOptions.scanOptions()
+                                    .match(pattern)
+                                    .count(100)
+                                    .build());
+                    try {
+                        while (cursor.hasNext()) {
+                            byte[] keyBytes = cursor.next();
+                            result.add(new String(keyBytes, java.nio.charset.StandardCharsets.UTF_8));
+                        }
+                    } finally {
+                        try {
+                            cursor.close();
+                        } catch (Exception e) {
+                            log.debug("Cursor 닫기 실패", e);
+                        }
+                    }
+                    return result;
+                });
+                if (keys != null && !keys.isEmpty()) {
+                    redisTemplate.delete(keys);
+                    log.debug("모든 속성 목록 캐시 무효화: {}건", keys.size());
+                }
+            } catch (Exception e) {
+                log.error("속성 목록 캐시 무효화 실패", e);
+            }
+        } else {
+            String key = ATTRIBUTES_CACHE_KEY_PREFIX + type.name();
+            try {
+                redisTemplate.delete(key);
+                log.debug("속성 목록 캐시 무효화: type={}", type);
+            } catch (Exception e) {
+                log.error("속성 목록 캐시 무효화 실패: type={}", type, e);
+            }
         }
     }
 }

@@ -63,6 +63,13 @@ public class GameService {
     }
 
     public GameDetailResponseDto getGameDetail(long gameId) {
+        // 캐시에서 먼저 조회
+        GameDetailResponseDto cached = gameCacheService.getCachedGameDetail(gameId);
+        if (cached != null) {
+            return cached;
+        }
+
+        // 캐시에 없으면 DB에서 조회
         GameDetailResponseDto dto = gameRepository.findGameBase(gameId)
                 .orElseThrow(() -> new NotFoundException("게임을 찾을 수 없습니다."));
 
@@ -85,7 +92,7 @@ public class GameService {
         if (movies.isEmpty()) movies = null;
 
         // DTO 새로 생성 (모든 필드 + attributes 채워서)
-        return new GameDetailResponseDto(
+        GameDetailResponseDto result = new GameDetailResponseDto(
                 dto.getGameId(), dto.getGameName(), dto.getReleaseDate(),
                 dto.getGameInitialPrice(), dto.getGameDiscount(), dto.getGameFinalPrice(),
                 dto.getGameDescription(), dto.getPositive(), dto.getNegative(),
@@ -101,6 +108,11 @@ public class GameService {
                 dto.getHeaderImage(),
                 screenshots, movies
         );
+
+        // 캐시에 저장
+        gameCacheService.setCachedGameDetail(gameId, result);
+
+        return result;
     }
 
     public PageResponse<GameListResponseDto> getGames(GameListRequestDto req, int page, int size, String sort, String order, @Nullable CustomUserDetails user) {
