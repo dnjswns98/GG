@@ -49,6 +49,8 @@ public class ReviewService {
         if (req == null) throw new IllegalArgumentException("body is required");
         if (req.getContent() == null || req.getContent().isBlank())
             throw new IllegalArgumentException("내용이 있어야 합니다.");
+        if (req.getContent().length() > 100)
+            throw new IllegalArgumentException("리뷰 내용은 100자 이하여야 합니다.");
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("user not found"));
@@ -104,6 +106,8 @@ public class ReviewService {
     public void updateMyReview(Integer reviewId, Long gameId, Integer userId, ReviewRequestDto req){
         if (req.getContent() == null || req.getContent().isBlank())
             throw new IllegalArgumentException("내용이 있어야 합니다.");
+        if (req.getContent().length() > 100)
+            throw new IllegalArgumentException("리뷰 내용은 100자 이하여야 합니다.");
 
         Review review = reviewRepository.findByIdAndUser_UserId(reviewId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("리뷰가 없거나 권한이 없습니다."));
