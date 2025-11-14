@@ -1,10 +1,13 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Header
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from app.core.rag_chain import get_rag_chain
 from app.core.chat_memory import get_memory_manager
 from loguru import logger
 import time
+import json
+import asyncio
+from typing import Optional
 
 
 router = APIRouter()
@@ -20,11 +23,15 @@ class ChatResponse(BaseModel):
     answer: str
     source_games: list
 
-@router.post("/chat", response_model=ChatResponse)
-async def chat(payload: ChatRequest):
-    """일반 방식 채팅 (JSON 응답)"""
+@router.post("/chat")
+async def chat(payload: ChatRequest, accept: Optional[str] = Header(None)):
+    """통합 채팅 엔드포인트 (SSE 또는 JSON)"""
     start_time = time.time()
-    logger.info(f"[TIMING] /chat REQUEST - user_id: {payload.user_id}, query: {payload.message[:50]}")
+    
+    # Accept 헤더로 스트리밍 여부 판단
+    is_streaming = accept and "text/event-stream" in accept
+    
+    logger.info(f"[TIMING] /chat REQUEST (stream={is_streaming}) - user_id: {payload.user_id}, query: {payload.message[:50]}")
 
     try:
         rag_chain = get_rag_chain()
@@ -32,19 +39,58 @@ async def chat(payload: ChatRequest):
             user_id_int = int(payload.user_id)
         except ValueError:
             raise HTTPException(status_code=400, detail="user_id must be numeric")
-        result = await rag_chain.recommend_games(
-            query=payload.message,
-            user_id=user_id_int
-        )
+        
+        if is_streaming:
+            # SSE 스트리밍 응답
+            async def event_generator():
+                try:
+                    async for chunk in rag_chain.recommend_games(
+                        query=payload.message,
+                        user_id=user_id_int,
+                        stream=True
+                    ):
+                        # SSE 형식: "data: {json}\n\n"
+                        yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n"
+                        await asyncio.sleep(0.01)  # 버퍼링 방지
+                    
+                    # 종료 신호
+                    yield "data: [DONE]\n\n"
+                    
+                    elapsed = time.time() - start_time
+                    logger.info(f"[TIMING] /chat STREAM - COMPLETED in {elapsed:.3f}s")
+                    
+                except Exception as e:
+                    logger.exception(f"[SSE] Error: {e}")
+                    yield f"data: {json.dumps({'type': 'error', 'data': {'message': str(e)}}, ensure_ascii=False)}\n\n"
+            
+            return StreamingResponse(
+                event_generator(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Connection": "keep-alive",
+                    "X-Accel-Buffering": "no",
+                }
+            )
+        else:
+            # 일반 JSON 응답 (하위 호환성)
+            result = None
+            async for chunk in rag_chain.recommend_games(
+                query=payload.message,
+                user_id=user_id_int,
+                stream=False
+            ):
+                result = chunk
+                break  # 첫 번째(유일한) 결과만 사용
+            
+            elapsed = time.time() - start_time
+            logger.info(f"[TIMING] /chat RESPONSE - COMPLETED in {elapsed:.3f}s")
 
-        elapsed = time.time() - start_time
-        logger.info(f"[TIMING] /chat RESPONSE - COMPLETED in {elapsed:.3f}s")
-
-        return ChatResponse(
-            user_id=payload.user_id,
-            answer=result["answer"],
-            source_games=result["source_games"]
-        )
+            return ChatResponse(
+                user_id=payload.user_id,
+                answer=result["answer"],
+                source_games=result["source_games"]
+            )
     except Exception as e:
         elapsed = time.time() - start_time
         logger.exception(f"[TIMING] /chat RESPONSE - FAILED after {elapsed:.3f}s")

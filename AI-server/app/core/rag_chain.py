@@ -1,4 +1,4 @@
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, AsyncGenerator
 from pymongo.collection import Collection
 from langchain_mongodb import MongoDBAtlasVectorSearch
 from app.core.config import settings
@@ -80,11 +80,12 @@ class GameRecommendationRAG:
     async def recommend_games(
         self,
         query: str,
-        user_id: Optional[str] = None
-    ) -> Dict[str, Any]:
-        """게임 추천 메인 로직 (채팅 기록 포함)"""
+        user_id: Optional[str] = None,
+        stream: bool = False
+    ) -> AsyncGenerator[Dict[str, Any], None]:
+        """게임 추천 메인 로직 (스트리밍 지원)"""
         start_time = time.time()
-        logger.info(f"[RAG] Recommend START - query: {query[:50]}")
+        logger.info(f"[RAG] Recommend START (stream={stream}) - query: {query[:50]}")
         
         # 사용자 ID 문자열 변환 (세션 키로 사용)
         user_session_id = str(user_id) if user_id else "anonymous"
@@ -100,30 +101,37 @@ class GameRecommendationRAG:
         intent_classification_total.labels(intent_type=intent.value).inc()
         logger.info(f"✓ Intent: {intent.value}")
         
-        # 무효 입력 조기 반환 (메모리에서 마지막 메시지 제거)
+        # 무효 입력 조기 반환
         if intent == IntentType.INVALID:
             invalid_query_total.inc()
-            # 무효 질문은 기록에서 제거
             self.memory_manager.clear_session(user_session_id)
             elapsed = time.time() - start_time
             logger.warning(f"[RAG] Invalid query rejected - COMPLETED in {elapsed:.3f}s")
-            return {
-                "answer": "질문을 이해할 수 없습니다. 게임 관련 질문을 구체적으로 입력해주세요. 예: 'FPS 게임 추천', '요즘 인기 게임', '발할라 어때?'",
-                "source_games": [],
-                "invalid_query": True
-            }
+            
+            error_msg = "질문을 이해할 수 없습니다. 게임 관련 질문을 구체적으로 입력해주세요. 예: 'FPS 게임 추천', '요즘 인기 게임', '발할라 어때?'"
+            if stream:
+                yield {
+                    "type": "error",
+                    "data": {"message": error_msg}
+                }
+            else:
+                yield {
+                    "answer": error_msg,
+                    "source_games": [],
+                    "invalid_query": True
+                }
+            return
         
         strategy = get_search_strategy(intent)
         user_id_int = self._parse_user_id(user_id)
         search_result = await strategy.search(query, user_id_int, self)
         
-        # 딕셔너리 형태로 받음 (중복 호출 방지)
+        # 딕셔너리 형태로 받음
         if isinstance(search_result, dict):
             relevant_games = search_result.get("games", [])
             user_games = search_result.get("user_games")
             empty_library = search_result.get("empty_library", False)
         else:
-            # 하위 호환성 (기존 list 반환 방식)
             relevant_games = search_result
             user_games = None
             empty_library = False
@@ -136,51 +144,113 @@ class GameRecommendationRAG:
                 "맞춤 게임을 추천해드릴게요."
             )
             self.memory_manager.add_ai_message(user_session_id, answer)
-            elapsed = time.time() - start_time
-            logger.info(f"[RAG] Empty library detected - COMPLETED in {elapsed:.3f}s")
-            return {
-                "answer": answer,
-                "source_games": [],
-                "empty_library": True
-            }
+            
+            if stream:
+                yield {
+                    "type": "token",
+                    "data": {"token": answer}
+                }
+                yield {
+                    "type": "done",
+                    "data": {
+                        "games": source_games
+                    }
+                }
+            else:
+                yield {
+                    "answer": answer,
+                    "source_games": [],
+                    "empty_library": True
+                }
+            return
         
+        # 검색 결과 없음
         if not relevant_games:
             game_recommendations_no_results.labels(intent_type=intent.value).inc()
-            return self._no_results_response(intent, user_session_id)
+            answer = "관련 게임을 찾을 수 없습니다. 다른 키워드로 검색해보세요."
+            self.memory_manager.add_ai_message(user_session_id, answer)
+            
+            if stream:
+                yield {
+                    "type": "token",
+                    "data": {"token": answer}
+                }
+                yield {
+                    "type": "done",
+                    "data": {
+                        "games": source_games
+                    }
+                }
+            else:
+                yield {
+                    "answer": answer,
+                    "source_games": [],
+                    "intent": intent.value
+                }
+            return
         
         game_recommendations_total.labels(intent_type=intent.value).inc()
         
+        # 게임 정보 준비
+        source_games = [
+            {
+                "name": game.get("name", "Unknown"),
+                "url": f"https://goodgamefinder.xyz/game/{game.get('game_id', 0)}"
+            }
+            for game in relevant_games
+        ]
+        
+        # 스트리밍일 때 먼저 게임 정보 전송
+        if stream:
+            yield {
+                "type": "games",
+                "data": {"games": source_games}
+            }
+        
+        # 프롬프트 생성
         game_context = self.game_formatter.format(relevant_games)
         
-        # user_games 재사용 (중복 호출 제거)
         user_context = ""
         if intent == IntentType.USER_CENTRIC and user_games:
             user_context = self.user_formatter.format(user_games)
             logger.info(f"[RAG] User context reused from strategy (length: {len(user_context)} chars)")
         
         system_prompt = PromptTemplates.get(intent)
-        
-        # 3. 채팅 기록 포함한 프롬프트 생성
         full_prompt = self._build_prompt(system_prompt, game_context, user_context, query, chat_history)
         
-        answer = await self.llm_client.generate(full_prompt)
-        
-        # 4. AI 응답 저장
-        self.memory_manager.add_ai_message(user_session_id, answer)
+        # LLM 응답 생성
+        if stream:
+            # 스트리밍 모드
+            full_answer = ""
+            async for chunk in self.llm_client.generate_stream(full_prompt):
+                full_answer += chunk
+                yield {
+                    "type": "token",
+                    "data": {"token": chunk}
+                }
+            
+            # AI 응답 저장
+            self.memory_manager.add_ai_message(user_session_id, full_answer)
+            
+            # 완료 신호
+            yield {
+                "type": "done",
+                "data": {
+                    "games": source_games
+                }
+            }
+        else:
+            # 일반 모드 (하위 호환성)
+            answer = await self.llm_client.generate(full_prompt)
+            self.memory_manager.add_ai_message(user_session_id, answer)
+            
+            yield {
+                "answer": answer,
+                "source_games": source_games
+            }
         
         elapsed = time.time() - start_time
         logger.info(f"[RAG] Recommend COMPLETED in {elapsed:.3f}s")
-        
-        return {
-            "answer": answer,
-            "source_games": [
-                {
-                    "name": game.get("name", "Unknown"),
-                    "url": f"https://goodgamefinder.xyz/game/{game.get('game_id', 0)}"
-                }
-                for game in relevant_games
-            ]
-        }
     
     def _parse_user_id(self, user_id: Optional[str]) -> Optional[int]:
         """사용자 ID 파싱"""
