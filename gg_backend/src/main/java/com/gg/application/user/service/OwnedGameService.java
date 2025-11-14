@@ -151,6 +151,7 @@ public class OwnedGameService {
 
             // 1) Steam API → 요청 DTO 리스트
             List<OwnedGameRequestDto> list = steamApiClient.getOwnedGames(userId, steamId);
+            log.info("Steam API에서 가져온 게임 수: userId={}, steamId={}, count={}", userId, steamId, list.size());
             if (list.isEmpty()) return;
 
             // 2) games 존재하는 appId만 허용 (사전 로딩)
@@ -163,6 +164,7 @@ public class OwnedGameService {
             Boolean enabled = cached != null ? cached : true;
 
             Set<Long> allowedAppIds = gameRepository.findAllowedAppIdsExcludingThreeTags(appIds, enabled);
+            log.info("DB에 존재하는 게임 수: userId={}, total={}, allowed={}", userId, appIds.size(), allowedAppIds.size());
             if (allowedAppIds.isEmpty()) return;
 
             Map<Long, Game> gameMap = gameRepository.findAllById(allowedAppIds).stream()
@@ -190,6 +192,7 @@ public class OwnedGameService {
             
             // 배치 크기로 나눠서 INSERT 처리 (배치 크기: 100)
             int batchSize = 100;
+            log.info("동기화 시작: userId={}, INSERT={}, UPDATE={}", userId, toInsert.size(), toUpdate.size());
             for (int i = 0; i < toInsert.size(); i += batchSize) {
                 int end = Math.min(i + batchSize, toInsert.size());
                 List<OwnedGameRequestDto> batch = toInsert.subList(i, end);
@@ -206,6 +209,7 @@ public class OwnedGameService {
                     ownedGameRepository.updateFromDto(dto);
                 }
             }
+            log.info("동기화 완료: userId={}, INSERT={}, UPDATE={}", userId, toInsert.size(), toUpdate.size());
         } catch (Exception e) {
             log.error("Async Steam sync failed. userId={}", userDetails.getUserId(), e);
         }
