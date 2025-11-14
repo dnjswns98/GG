@@ -15,8 +15,21 @@ import java.util.List;
 public class AttributeService {
 
     private final AttributeRepository attributeRepository;
+    private final GameCacheService gameCacheService;
 
     public List<AttributeResponseDto> getAttributes(AttributeType type) {
-        return attributeRepository.findByType(type);
+        // 캐시에서 먼저 조회
+        List<AttributeResponseDto> cached = gameCacheService.getCachedAttributes(type);
+        if (cached != null) {
+            return cached;
+        }
+
+        // 캐시에 없으면 DB에서 조회
+        List<AttributeResponseDto> result = attributeRepository.findByType(type);
+
+        // 캐시에 저장
+        gameCacheService.setCachedAttributes(type, result);
+
+        return result;
     }
 }
