@@ -8,15 +8,15 @@ import { gameApi } from "@/features/game/api/gameApi";
 interface GameRankingListProps {
   games: Game[];
   isLoading: boolean;
-  selectedGroup: RankingGroup; // 현재 선택된 그룹 (top100, top500 등)
+  selectedGroup: string; // 현재 선택된 그룹 (top100, top500 등)
   page: number; // 현재 페이지 번호
 }
 
 const GameRankingList = ({
   games,
   isLoading,
-  selectedGroup,
-  page,
+  selectedGroup = "top100",
+  page = 1,
 }: GameRankingListProps) => {
   const navigate = useNavigate();
   // 마우스 올린 게임
@@ -220,7 +220,7 @@ const GameRankingList = ({
               ))}
             </div>
 
-            {hoveredGame.genres?.length > 0 && (
+            {hoveredGame?.genres && hoveredGame.genres.length > 0 && (
               <div className="text-[16px] text-muted-foreground">
                 {hoveredGame.genres.slice(0, 4).join(" • ")}
               </div>
