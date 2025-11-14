@@ -1,20 +1,21 @@
-import { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Game, PlayerRankingGameItem } from '@/features/game/types';
-import { gameApi } from '@/features/game/api/gameApi';
-import GameRankingList from '@/features/game/components/GameRankingList';
-import EmptyState from '@/shared/components/EmptyState';
-import { Button } from '@/shared/components/ui/button';
-import { getSafeList } from '@/shared/lib/utils';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Game, PlayerRankingGameItem } from "@/features/game/types";
+import { gameApi } from "@/features/game/api/gameApi";
+import GameRankingList from "@/features/game/components/GameRankingList";
+import EmptyState from "@/shared/components/EmptyState";
+import { Button } from "@/shared/components/ui/button";
+import { getSafeList } from "@/shared/lib/utils";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
-type RankingGroup = 'top100' | 'top500' | 'top1000' | 'all';
+type RankingGroup = "top100" | "top500" | "top1000" | "all";
 
 const rankingGroups: { id: RankingGroup; label: string }[] = [
-  { id: 'top100', label: 'Top 100' },
-  { id: 'top500', label: 'Top 500' },
-  { id: 'top1000', label: 'Top 1000' },
-  { id: 'all', label: '전체' },
+  { id: "top100", label: "Top 100" },
+  { id: "top500", label: "Top 500" },
+  { id: "top1000", label: "Top 1000" },
+  { id: "all", label: "전체" },
 ];
 
 const playerRankingItemToGame = (item: PlayerRankingGameItem): Game => ({
@@ -25,9 +26,9 @@ const playerRankingItemToGame = (item: PlayerRankingGameItem): Game => ({
   game_final_price: item.gameFinalPrice,
   rating: item.rating,
   genres: item.genres,
-  header_image: item.headerImage || '',
-  release_date: '',
-  game_description: '',
+  header_image: item.headerImage || "",
+  release_date: "",
+  game_description: "",
   positive: 0,
   negative: 0,
   is_window: false,
@@ -37,24 +38,26 @@ const playerRankingItemToGame = (item: PlayerRankingGameItem): Game => ({
   average_playtime_forever: 0,
   peak_ccu: item.playerCount,
   like_count: 0,
-  created_at: '',
-  updated_at: '',
+  created_at: "",
+  updated_at: "",
   is_deleted: false,
   rank: item.rank,
 });
 
 const PlayerRankingPage = () => {
-  const [selectedGroup, setSelectedGroup] = useState<RankingGroup>('top100');
-  const [page, setPage] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  useEffect(() => {
-    setPage(0);
-  }, [selectedGroup]);
+  const initialGroup = (searchParams.get("group") as RankingGroup) ?? "top100";
+  const initialPage = Number(searchParams.get("page") ?? "0");
+
+  const [selectedGroup, setSelectedGroup] =
+    useState<RankingGroup>(initialGroup);
+  const [page, setPage] = useState(initialPage);
 
   const pageSize = 100;
 
   const { data, isPending, isFetching } = useQuery({
-    queryKey: ['games', 'rankings', selectedGroup, page],
+    queryKey: ["games", "rankings", selectedGroup, page],
     queryFn: () => {
       return gameApi.getPlayerRankings({
         group: selectedGroup,
@@ -64,7 +67,9 @@ const PlayerRankingPage = () => {
     },
   });
 
-  const games = getSafeList<PlayerRankingGameItem>(data?.content).map(playerRankingItemToGame);
+  const games = getSafeList<PlayerRankingGameItem>(data?.content).map(
+    playerRankingItemToGame
+  );
   const isInitialLoading = !data && isPending;
 
   const totalPages = data?.totalPages ?? 0;
@@ -81,13 +86,22 @@ const PlayerRankingPage = () => {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {rankingGroups.map(group => (
+          {rankingGroups.map((group) => (
             <Button
               key={group.id}
-              variant={selectedGroup === group.id ? 'default' : 'outline'}
-              onClick={() => setSelectedGroup(group.id)}
+              variant={selectedGroup === group.id ? "default" : "outline"}
+              onClick={() => {
+                const nextGroup = group.id;
+                setSelectedGroup(nextGroup);
+                setPage(0);
+                setSearchParams({ group: nextGroup, page: "0" });
+              }}
               size="sm"
-              className={selectedGroup === group.id ? 'bg-blue-600 hover:bg-blue-700 text-white font-bold' : ''}
+              className={
+                selectedGroup === group.id
+                  ? "bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                  : ""
+              }
             >
               {group.label}
             </Button>
@@ -102,10 +116,15 @@ const PlayerRankingPage = () => {
       )}
 
       {games.length > 0 || isInitialLoading ? (
-        <GameRankingList games={games} isLoading={isInitialLoading} />
+        <GameRankingList
+          games={games}
+          isLoading={isInitialLoading}
+          selectedGroup={selectedGroup}
+          page={page}
+        />
       ) : (
         <div className="mt-8">
-          <EmptyState message={'랭킹 정보를 불러올 수 없습니다.'} />
+          <EmptyState message={"랭킹 정보를 불러올 수 없습니다."} />
         </div>
       )}
 
@@ -114,19 +133,34 @@ const PlayerRankingPage = () => {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setPage(p => p - 1)}
+            onClick={() => {
+              const nextPage = page - 1;
+              setPage(nextPage);
+              setSearchParams({
+                group: selectedGroup,
+                page: String(nextPage),
+              });
+            }}
             disabled={!hasPrevious}
           >
             <ChevronLeft className="w-4 h-4 mr-1" />
             이전
           </Button>
+
           <span className="text-sm text-muted-foreground">
             {page + 1} / {totalPages}
           </span>
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setPage(p => p + 1)}
+            onClick={() => {
+              const nextPage = page + 1;
+              setPage(nextPage);
+              setSearchParams({
+                group: selectedGroup,
+                page: String(nextPage),
+              });
+            }}
             disabled={!hasNext}
           >
             다음
