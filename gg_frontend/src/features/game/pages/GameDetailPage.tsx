@@ -14,9 +14,7 @@ import { useAuth } from '@/shared/contexts/AuthContext';
 import { useWishlist } from '@/features/profile/hooks/useWishlist';
 import { getSimilarGames } from '@/features/game/api/recommendationApi';
 
-// ... (convertToGameType 함수는 기존과 동일) ...
 const convertToGameType = (response: GameDetailResponse): Game => {
-    // ... 기존 코드 유지 ...
   return {
     game_id: response.gameId,
     game_name: response.gameName,

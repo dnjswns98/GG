@@ -21,7 +21,6 @@ const ReviewForm = ({
   onCancel,
   submitLabel = '리뷰 작성',
   isEdit = false,
-  // ✨ [중요] 여기 아래 두 줄이 빠져 있어서 에러가 났습니다. 추가해주세요!
   disabled = false,
   disabledMessage = '',
 }: ReviewFormProps) => {
@@ -36,11 +35,6 @@ const ReviewForm = ({
 
     if (!content.trim()) {
       setError('리뷰 내용을 입력해주세요.');
-      return;
-    }
-
-    if (content.trim().length < 10) {
-      setError('리뷰 내용은 최소 10자 이상이어야 합니다.');
       return;
     }
 
@@ -115,8 +109,9 @@ const ReviewForm = ({
         </label>
         <textarea
           value={content}
-          onChange={(e) => setContent(e.target.value)}
-          placeholder={disabled ? disabledMessage : "게임에 대한 리뷰를 작성해주세요 (최소 10자)"}
+          onChange={(e) => setContent(e.target.value.slice(0, 100))}
+          maxLength={100}
+          placeholder={disabled ? disabledMessage : "게임에 대한 리뷰를 작성해주세요 (최대 100자)"}
           rows={5}
           disabled={loading || disabled}
           className={`w-full px-3 py-2 bg-muted rounded-md text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent ${disabled ? 'cursor-not-allowed text-muted-foreground' : ''}`}
