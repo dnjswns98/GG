@@ -35,6 +35,7 @@ const ProfileLibrary = () => {
     games: ReturnType<typeof libraryItemToGame>[];
     hasNext: boolean;
     page: number;
+    totalElements: number;
   };
 
   const {
@@ -55,10 +56,16 @@ const ProfileLibrary = () => {
         order,
         ...filters,
       });
+      const totalElements =
+        typeof response.totalElements === 'number'
+          ? response.totalElements
+          : response.content.length ?? 0;
+
       return {
         games: dedupeGamesById(response.content.map(libraryItemToGame)),
         hasNext: response.hasNext,
         page: pageParam,
+        totalElements,
       };
     },
     getNextPageParam: (lastPage) => {
@@ -73,6 +80,8 @@ const ProfileLibrary = () => {
     if (!data) return [];
     return data.pages.flatMap((page) => page.games);
   }, [data]);
+
+  const totalGamesCount = data?.pages?.[0]?.totalElements ?? games.length ?? 0;
 
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
@@ -119,7 +128,12 @@ const ProfileLibrary = () => {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-4">{displayName}님의 라이브러리</h1>
+      <div className="mb-4">
+        <h1 className="text-3xl font-bold">{displayName}님의 라이브러리</h1>
+        <p className="text-muted-foreground text-sm sm:text-base mt-2">
+          총 {totalGamesCount.toLocaleString()}개의 게임
+        </p>
+      </div>
       
       <div className="bg-surface p-4 rounded-lg mb-8 flex flex-col sm:flex-row sm:items-center gap-4 shadow-soft">
         <div className="flex items-center gap-2">

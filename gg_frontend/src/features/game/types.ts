@@ -148,9 +148,9 @@ export interface PaginatedGames {
 
 // Chatbot types
 export interface SourceGame {
-       name: string;
-       url: string;
-     }
+  name: string;
+  url: string;
+}
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
@@ -274,3 +274,11 @@ export interface GetPlayerRankingsParams {
   size?: number;
 }
 
+export interface StreamChunk {
+  type: 'games' | 'token' | 'done' | 'error';
+  data: {
+    games?: SourceGame[];
+    token?: string;
+    message?: string;
+  };
+}
