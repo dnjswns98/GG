@@ -3,9 +3,10 @@ package com.gg.application.akinator.service;
 import com.gg.application.akinator.dto.AnswerType;
 import com.gg.application.akinator.dto.GameCriteria;
 import com.gg.application.akinator.dto.UserPreferences;
+import com.gg.application.akinator.dto.request.UserAnswerRequestDto;
 import com.gg.application.akinator.dto.response.AkinatorResultDto;
 import com.gg.application.akinator.dto.response.AnswerDto;
-import com.gg.application.akinator.dto.response.QuestionListDto;
+import com.gg.application.akinator.dto.response.QuestionDto;
 import com.gg.application.akinator.entity.Answers;
 import com.gg.application.akinator.entity.Questions;
 import com.gg.application.akinator.entity.UserAnswers;
@@ -29,8 +30,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static java.lang.Math.abs;
-
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -48,97 +47,80 @@ public class AkinatorService {
     private final GameRepository gameRepository;
 
     /**
-     * 사용자가 API 호출 시 질문, 선택지 리스트를 리턴
+     * 사용자가 API 호출 시 모든 질문과 선택지 리스트를 한 번에 리턴
      *
      * @param userId 유저 ID 값
-     * @return 해당 질문과 선택지들이 담긴 QuestionListDto 객체를 반환
+     * @return 모든 질문과 선택지들이 담긴 QuestionDto 리스트
      */
-    public QuestionListDto getQuestions(Integer userId) {
+    public List<QuestionDto> getQuestions(Integer userId) {
+        //0. 이전 응답 정보 정리 (새로운 질문 시작 시)
+        userAnswersRepository.deleteAllByUser_UserId(userId);
+        
+        //1. 질문, 선택지 조회
+        List<Questions> allQuestions = questionsRepository.findAllByOrderById();
+        List<Answers> allAnswers = answersRepository.findAllByOrderByQuestion_Id();
 
-        //0. 사용자 단계를 조회
-        Integer sequence = getCache(userId);
-        if (sequence == null) sequence = 1;
+        //2. 질문별로 답변을 그룹화
+        Map<Integer, List<AnswerDto>> answersByQuestionId = allAnswers.stream()
+                .collect(Collectors.groupingBy(
+                        answer -> answer.getQuestion().getId(),
+                        Collectors.mapping(
+                                answer -> AnswerDto.builder()
+                                        .id(answer.getId())
+                                        .content(answer.getContent())
+                                        .build(),
+                                Collectors.toList()
+                        )
+                ));
 
-        //1. 만약 마지막 단계라면 결과를 보냄
-        if (sequence == 9) {
-            AkinatorResultDto results = akinatorResult(userId);
-            return QuestionListDto.builder()
-                    .isLastStep(true)
-                    .result(results)
-                    .build();
-        }
-
-        //2. 질문 조회
-        Questions questions = questionsRepository.findById(sequence).orElseThrow(() -> new RuntimeException("존재하지 않는 질문번호 입니다."));
-
-        //3. 선택지 조회
-        List<Answers> answersList = answersRepository.findAllByQuestion_Id(sequence);
-        if (answersList.isEmpty()) throw new RuntimeException("선택지를 생성할 수 없습니다.");
-
-        //4. 객체 생성 후 리턴
-        List<AnswerDto> answers = answersList.stream()
-                .map(answer -> AnswerDto.builder()
-                        .id(answer.getId())
-                        .content(answer.getContent())
+        //3. 질문과 답변을 함께 QuestionDto로 변환
+        return allQuestions.stream()
+                .map(question -> QuestionDto.builder()
+                        .id(question.getId())
+                        .content(question.getContent())
+                        .answers(answersByQuestionId.getOrDefault(question.getId(), Collections.emptyList()))
                         .build())
                 .collect(Collectors.toList());
-
-        return QuestionListDto.builder()
-                .isLastStep(false)
-                .answer(answers)
-                .questions(questions)
-                .build();
     }
 
     /**
-     * 사용자 응답을 저장 , 결과 리턴
+     * 사용자 응답들을 저장하고 결과를 리턴
      *
      * @param userId   사용자 ID 값
-     * @param answerId 사용자가 선택한 답변의 id값
+     * @param answers  사용자가 선택한 질문-답변 리스트
+     * @return 아키네이터 결과
      */
-    public void saveUserAnswer(Integer userId, Integer answerId) {
-        UserAnswersId userAnswersId = UserAnswersId.builder()
-                .answerId(answerId)
-                .userId(userId).build();
-
-        User user = entityManager.getReference(User.class, userId);
-        Answers answer = entityManager.getReference(Answers.class, answerId);
-
-        UserAnswers userAnswers = UserAnswers.builder()
-                .id(userAnswersId)
-                .user(user)
-                .answer(answer)
-                .build();
-
-        userAnswersRepository.save(userAnswers);
-    }
-
-    /**
-     * @param userId 유저 ID 값
-     * @return 유저의 질문 진행도 (1~10)
-     *
-     */
-    private Integer getCache(Integer userId) {
-        Cache cache = cacheManager.getCache("questions");
-        String key = "akinator" + userId;
-        if (cache == null) throw new NullPointerException("캐시가 비었어요");
-        Cache.ValueWrapper wrapper = cache.get(key);
-
-        Integer sequence;
-        if (wrapper != null) {
-            sequence = (Integer) wrapper.get();
-            log.debug(sequence.toString());
-            if (sequence < 9) {
-                sequence = sequence + 1;
-                log.debug(sequence.toString());
-                cache.put(key, sequence);
+    public AkinatorResultDto saveUserAnswers(Integer userId, List<UserAnswerRequestDto> answers) {
+        // 1. 유효성 검사
+        if (answers == null || answers.isEmpty()) {
+            throw new RuntimeException("답변 리스트가 비어있습니다.");
+        }
+        
+        // 2. 모든 답변을 DB에 저장
+        for (UserAnswerRequestDto answerDto : answers) {
+            if (answerDto.getQuestionId() == null || answerDto.getAnswerId() == null) {
+                throw new RuntimeException("questionId, answerId가 비었음");
             }
-        } else {
-            sequence = 1;
-            cache.put(key, sequence);
+            
+            UserAnswersId userAnswersId = UserAnswersId.builder()
+                    .answerId(answerDto.getAnswerId())
+                    .userId(userId)
+                    .build();
+
+            User user = entityManager.getReference(User.class, userId);
+            Answers answer = entityManager.getReference(Answers.class, answerDto.getAnswerId());
+
+            UserAnswers userAnswers = UserAnswers.builder()
+                    .id(userAnswersId)
+                    .user(user)
+                    .answer(answer)
+                    .build();
+
+            userAnswersRepository.save(userAnswers);
         }
 
-        return sequence;
+        // 3. 결과 계산 및 반환
+        return akinatorResult(userId);
     }
 
     /**
@@ -234,12 +216,6 @@ public class AkinatorService {
         } finally {
             long endTime = System.currentTimeMillis();
             log.debug("timeDiff  : {} 초", (endTime - start) / 1000.0);
-            // 캐시 정리
-            if (getCache(userId) != null) {
-                cacheManager.getCache("questions").evict("akinator" + userId);
-            }
-            // 유저 응답정보 db 정리
-            userAnswersRepository.deleteAllByUser_UserId(userId);
         }
     }
 
