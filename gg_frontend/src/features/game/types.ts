@@ -171,14 +171,20 @@ export interface ChatResponse {
 }
 
 // Akinator types
-export interface AkinatorQuestion {
+export interface AkinatorAnswer {
   id: number;
   content: string;
 }
 
-export interface AkinatorAnswer {
+export interface AkinatorQuestion {
   id: number;
   content: string;
+  answers: AkinatorAnswer[];
+}
+
+export interface AkinatorUserAnswer {
+  questionId: number;
+  answerId: number;
 }
 
 export interface AkinatorResult {
@@ -186,13 +192,6 @@ export interface AkinatorResult {
   gameName: string;
   headerImage?: string;
   gamePrice?: number;
-}
-
-export interface AkinatorQuestionResponse {
-  isLastStep: boolean;
-  questions: AkinatorQuestion | null;
-  answer: AkinatorAnswer[] | null;
-  result: AkinatorResult | null;
 }
 
 
