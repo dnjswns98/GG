@@ -51,6 +51,8 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
     const controller = new AbortController();
     setAbortController(controller);
 
+    let hasCompleted = false;
+
     try {
       const userId = user?.user_id?.toString() || user?.steam_id?.toString() || 'guest';
       let accumulatedText = '';
@@ -67,6 +69,10 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
             accumulatedText += chunk.data.token;
             setStreamingText(accumulatedText);
           } else if (chunk.type === 'done') {
+            if (hasCompleted) {
+              return;
+            }
+            hasCompleted = true;
             const assistantMessage: ChatMessage = {
               role: 'assistant',
               content: accumulatedText || '응답을 생성하지 못했습니다.',
@@ -141,7 +147,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 w-[min(420px,calc(100vw-2rem))] bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/10 flex flex-col h-[min(650px,calc(100vh-2rem))] z-[9999] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)]">
+    <div className="fixed bottom-4 right-4 w-[min(1080px,calc(100vw-2rem))] bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/10 flex flex-col h-[min(780px,calc(100vh-2rem))] z-[9999] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)]">
       {/* Header */}
       <div className="flex justify-between items-center p-6 border-b border-white/10 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-t-2xl">
         <div className="flex items-center gap-3">
@@ -168,7 +174,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
             className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             <div
-              className={`max-w-[85%] rounded-2xl p-3 shadow-lg ${
+              className={`${message.role === 'user' ? 'max-w-[70%]' : 'w-full max-w-full'} rounded-2xl p-3 shadow-lg ${
                 message.role === 'user'
                   ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white ml-auto'
                   : 'bg-white/10 backdrop-blur-sm text-white border border-white/20'
@@ -201,7 +207,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
         {/* 스트리밍 중인 메시지 표시 */}
         {loading && streamingText && (
           <div className="flex justify-start">
-            <div className="max-w-[85%] rounded-2xl p-3 shadow-lg bg-white/10 backdrop-blur-sm text-white border border-white/20">
+            <div className="w-full max-w-full rounded-2xl p-3 shadow-lg bg-white/10 backdrop-blur-sm text-white border border-white/20">
               <p className="text-sm leading-relaxed whitespace-pre-wrap">{streamingText}</p>
               
               {streamingGames.length > 0 && (
