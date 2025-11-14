@@ -223,7 +223,6 @@ const Home = () => {
         )}
         
         <Section title="최다 플레이 게임" seeMoreLink={`/game/rankings`}>
-          {/* 기존 renderGameGrid 대신 GameRankingList 사용 */}
           <GameRankingList games={popularGames} isLoading={loadingPopular} />
         </Section>
 

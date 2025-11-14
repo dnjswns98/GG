@@ -117,7 +117,7 @@ const ReviewForm = ({
           className={`w-full px-3 py-2 bg-muted rounded-md text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent ${disabled ? 'cursor-not-allowed text-muted-foreground' : ''}`}
         />
         <div className="text-xs text-muted-foreground mt-1">
-          {content.length}자
+          {content.length}/100자
         </div>
       </div>
 
