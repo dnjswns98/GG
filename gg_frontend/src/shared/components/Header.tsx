@@ -130,13 +130,15 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
           >
             라이브러리
           </Link>
-          <Link
-             to="/akinator"
-             className={isActive('/akinator') ? activeLinkClass : inactiveLinkClass}
-             aria-label="아키네이터로 이동"
-          >
-             아키네이터
-          </Link>
+          {isLoggedIn && (
+            <Link
+              to="/akinator"
+              className={isActive('/akinator') ? activeLinkClass : inactiveLinkClass}
+              aria-label="아키네이터로 이동"
+            >
+              아키네이터
+            </Link>
+          )}
         </div>
 
         <div className="flex items-center gap-2 sm:gap-4">
