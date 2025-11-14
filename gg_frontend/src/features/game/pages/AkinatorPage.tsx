@@ -5,7 +5,7 @@ import { useAuth } from '@/shared/contexts/AuthContext';
 import { akinatorApi } from '@/features/game/api/akinatorApi';
 import { formatKRW } from '@/shared/lib/utils';
 // import AdBanner from '@/features/game/components/AdBanner';
-import type { AkinatorQuestionResponse } from '@/features/game/types';
+import type { AkinatorQuestion, AkinatorResult, AkinatorUserAnswer } from '@/features/game/types';
 
 const DETECTIVE_VARIANTS = {
   idle: '/akinator/Conan_default.png',
@@ -19,18 +19,18 @@ const DECORATIVE_DETECTIVES = [
   DETECTIVE_VARIANTS.searching,
   DETECTIVE_VARIANTS.running,
 ];
-const MAX_STEPS = 7;
-
 const Akinator = () => {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
 
-  const [questionData, setQuestionData] = useState<AkinatorQuestionResponse | null>(null);
+  const [questions, setQuestions] = useState<AkinatorQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quizStarted, setQuizStarted] = useState(false);
   const [isAwaitingResult, setIsAwaitingResult] = useState(false);
-  const [stepCount, setStepCount] = useState(0);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [userAnswers, setUserAnswers] = useState<AkinatorUserAnswer[]>([]);
+  const [result, setResult] = useState<AkinatorResult | null>(null);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -38,78 +38,70 @@ const Akinator = () => {
     }
   }, [isLoggedIn, navigate]);
 
-  const fetchQuestion = async ({
-    awaitingResult = false,
-  }: {
-    awaitingResult?: boolean;
-  } = {}): Promise<AkinatorQuestionResponse | null> => {
-    setLoading(true);
-    setError(null);
-    setIsAwaitingResult(awaitingResult);
-
-    try {
-      const data = await akinatorApi.getQuestion();
-      setQuestionData(data);
-
-      if (data.isLastStep) {
-        setQuizStarted(false);
-      }
-      setIsAwaitingResult(false);
-      return data;
-    } catch (err) {
-      console.error('Failed to fetch question:', err);
-      setError('질문을 불러오는 중 오류가 발생했습니다. 다시 시도해주세요.');
-      setIsAwaitingResult(false);
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleStart = async () => {
     setQuizStarted(true);
-    setStepCount(1);
-    const data = await fetchQuestion();
-    if (!data) {
+    setLoading(true);
+    setError(null);
+    setQuestions([]);
+    setResult(null);
+    setUserAnswers([]);
+    setCurrentQuestionIndex(0);
+
+    try {
+      const data = await akinatorApi.getQuestions();
+      setQuestions(data);
+    } catch (err) {
+      console.error('Failed to fetch questions:', err);
+      setError('질문을 불러오는 중 오류가 발생했습니다. 다시 시도해주세요.');
       setQuizStarted(false);
-      setStepCount(0);
-      return;
-    }
-    if (data.isLastStep) {
-      setStepCount(MAX_STEPS);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleAnswer = async (answerId: number) => {
-    setLoading(true);
+  const handleAnswer = async (questionId: number, answerId: number) => {
+    if (isAwaitingResult) return;
+
+    const updatedAnswers = [
+      ...userAnswers.filter((answer) => answer.questionId !== questionId),
+      { questionId, answerId },
+    ];
+    setUserAnswers(updatedAnswers);
+
+    const isLastQuestion = currentQuestionIndex >= questions.length - 1;
+
+    if (!isLastQuestion) {
+      setCurrentQuestionIndex((prev) => Math.min(prev + 1, questions.length - 1));
+      return;
+    }
+
+    setIsAwaitingResult(true);
     setError(null);
 
     try {
-      await akinatorApi.submitAnswer(answerId);
-      const data = await fetchQuestion({ awaitingResult: true });
-      if (data?.isLastStep) {
-        setStepCount(MAX_STEPS);
-      } else {
-        setStepCount((prev) => Math.min(Math.max(prev, 1) + 1, MAX_STEPS - 1));
-      }
+      const response = await akinatorApi.submitAnswers(updatedAnswers);
+      setResult(response);
+      setQuizStarted(false);
     } catch (err) {
-      console.error('Failed to submit answer:', err);
-      setError('답변을 전송하는 중 오류가 발생했습니다. 다시 시도해주세요.');
+      console.error('Failed to submit answers:', err);
+      setError('추천 결과를 불러오는 중 오류가 발생했습니다. 다시 시도해주세요.');
     } finally {
-      setLoading(false);
+      setIsAwaitingResult(false);
     }
   };
 
   const handleReset = () => {
-    setQuestionData(null);
+    setQuestions([]);
     setQuizStarted(false);
     setError(null);
     setIsAwaitingResult(false);
-    setStepCount(0);
+    setCurrentQuestionIndex(0);
+    setUserAnswers([]);
+    setResult(null);
   };
 
   const handleViewGameDetail = () => {
-    const gameId = questionData?.result?.gameId;
+    const gameId = result?.gameId;
     if (gameId) {
       navigate(`/game/${gameId}`);
     }
@@ -119,60 +111,29 @@ const Akinator = () => {
     return null;
   }
 
-  const activeDetectiveImage = questionData?.isLastStep
+  const totalQuestions = questions.length;
+  const currentQuestion = questions[currentQuestionIndex];
+  const answeredCount = userAnswers.length;
+  const hasResult = Boolean(result);
+
+  const activeDetectiveImage = hasResult
     ? DETECTIVE_VARIANTS.searching
     : isAwaitingResult
       ? DETECTIVE_VARIANTS.running
-      : quizStarted && questionData
+      : quizStarted && currentQuestion
         ? DETECTIVE_VARIANTS.thinking
         : DETECTIVE_VARIANTS.idle;
 
-  const progressPercent =
-    stepCount > 0 ? Math.min((stepCount / MAX_STEPS) * 100, questionData?.isLastStep ? 100 : 99) : 0;
+  const progressPercent = hasResult
+    ? 100
+    : totalQuestions > 0
+      ? Math.min((answeredCount / totalQuestions) * 100, quizStarted ? 99 : 0)
+      : 0;
   const detectiveCardClass =
     'h-full rounded-3xl border border-white/10 bg-slate-950/70 p-8 text-white shadow-2xl shadow-black/40 backdrop-blur';
 
   const renderMainCard = () => {
-    if (!quizStarted && !questionData?.isLastStep) {
-      return (
-        <div className={detectiveCardClass}>
-          <div className="inline-flex items-center gap-2 rounded-full bg-primary/20 px-3 py-1 text-xs font-semibold text-primary">
-            NEW
-            <span className="text-white">꼬마 탐정국</span>
-          </div>
-          <h2 className="mt-6 text-3xl font-semibold leading-tight text-white">
-            내 취향을 딱 맞춰줄
-            <br />
-            감정형 게임 추천
-          </h2>
-          <p className="mt-4 text-base text-white/70">
-            꼬마 탐정이 취향을 파악할 수 있도록 간단한 질문에 답해주세요. 답변이 모일수록 사건
-            기록이 풍부해지고 추천 정확도가 올라갑니다.
-          </p>
-
-          <div className="mt-8 grid gap-4 text-sm text-white/70">
-            <div className="flex items-center gap-3 rounded-2xl border border-white/10 px-4 py-3">
-              <span className="h-2 w-2 rounded-full bg-primary" />
-              맞춤 질문으로 취향의 방향을 정밀 추적해요.
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-white/10 px-4 py-3">
-              <span className="h-2 w-2 rounded-full bg-primary" />
-              답변 기록은 세션 종료 시 함께 초기화됩니다.
-            </div>
-          </div>
-
-          <Button
-            onClick={handleStart}
-            className="mt-8 w-full py-6 text-lg font-semibold"
-            disabled={loading}
-          >
-            탐정 호출하기
-          </Button>
-        </div>
-      );
-    }
-
-    if (questionData?.isLastStep) {
+    if (result) {
       return (
         <div className={detectiveCardClass}>
           <div className="inline-flex items-center gap-2 rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-semibold text-emerald-300">
@@ -181,26 +142,26 @@ const Akinator = () => {
           <h2 className="mt-6 text-3xl font-semibold text-white">꼬마 탐정이 찾아낸 게임</h2>
           <p className="mt-2 text-white/70">방금 전의 답변을 기반으로 사건 보고서를 정리했어요.</p>
 
-          {questionData.result && questionData.result.gameName ? (
+          {result.gameName ? (
             <div className="mt-8 rounded-2xl border border-[#f5d7a1]/10 bg-black/30 p-6">
-              {questionData.result.headerImage && (
+              {result.headerImage && (
                 <div className="overflow-hidden rounded-xl border border-white/10">
                   <img
-                    src={questionData.result.headerImage}
-                    alt={questionData.result.gameName}
+                    src={result.headerImage}
+                    alt={result.gameName}
                     className="h-56 w-full object-cover"
                   />
                 </div>
               )}
               <h3 className="mt-6 text-2xl font-semibold text-primary">
-                {questionData.result.gameName}
+                {result.gameName}
               </h3>
               <p className="mt-2 text-sm text-white/70">스팀 스토어에서 자세한 정보를 확인해보세요.</p>
-              {typeof questionData.result.gamePrice === 'number' && (
+              {typeof result.gamePrice === 'number' && (
                 <div className="mt-4 flex items-center justify-between rounded-xl bg-black/20 px-4 py-3">
                   <span className="text-sm text-white/70">예상 정가</span>
                   <span className="text-2xl font-semibold text-primary">
-                    {formatKRW(questionData.result.gamePrice)}
+                    {formatKRW(result.gamePrice)}
                   </span>
                 </div>
               )}
@@ -218,7 +179,7 @@ const Akinator = () => {
             <Button
               variant="outline"
               onClick={handleViewGameDetail}
-              disabled={!questionData.result?.gameId}
+              disabled={!result.gameId}
               className="w-full border-primary/50 text-primary hover:bg-primary/10 disabled:border-white/20 disabled:text-white/40"
             >
               게임 상세 보기
@@ -228,16 +189,16 @@ const Akinator = () => {
       );
     }
 
-    if (questionData?.questions) {
+    if (quizStarted && currentQuestion) {
       return (
         <div className={detectiveCardClass}>
           <div className="flex items-center justify-between text-sm text-white/60">
             <span>단서를 모으는 중이에요</span>
-            <span>꼬마 탐정이 취향을 분석 중이에요</span>
+            <span>{`${currentQuestionIndex + 1} / ${totalQuestions}`} 단계</span>
           </div>
 
           <h2 className="mt-6 text-3xl font-semibold text-white">
-            {questionData.questions.content}
+            {currentQuestion.content}
           </h2>
 
           {error && (
@@ -247,12 +208,12 @@ const Akinator = () => {
           )}
 
           <div className="mt-8 grid gap-4">
-            {questionData.answer?.map((option) => (
+            {currentQuestion.answers.map((option) => (
               <Button
                 key={option.id}
-                onClick={() => handleAnswer(option.id)}
-                disabled={loading}
-                className="w-full justify-start rounded-2xl border border-white/10 bg-white/5 px-5 py-5 text-left text-base font-medium text-white transition hover:border-primary/60 hover:bg-primary/10"
+                onClick={() => handleAnswer(currentQuestion.id, option.id)}
+                disabled={loading || isAwaitingResult}
+                className="w-full justify-start rounded-2xl border border-white/10 bg-white/5 px-5 py-5 text-left text-base font-medium text-white transition hover:border-primary/60 hover:bg-primary/10 disabled:opacity-60"
               >
                 {option.content}
               </Button>
@@ -268,13 +229,48 @@ const Akinator = () => {
 
     if (loading) {
       return (
-        <div className={detectiveCardClass + ' text-center'}>
+        <div className={`${detectiveCardClass} text-center`}>
           <p className="text-lg text-white/70">꼬마 탐정이 다음 질문을 정리하고 있어요...</p>
         </div>
       );
     }
 
-    return null;
+    return (
+      <div className={detectiveCardClass}>
+        <div className="inline-flex items-center gap-2 rounded-full bg-primary/20 px-3 py-1 text-xs font-semibold text-primary">
+          NEW
+          <span className="text-white">꼬마 탐정국</span>
+        </div>
+        <h2 className="mt-6 text-3xl font-semibold leading-tight text-white">
+          내 취향을 딱 맞춰줄
+          <br />
+          감정형 게임 추천
+        </h2>
+        <p className="mt-4 text-base text-white/70">
+          꼬마 탐정이 취향을 파악할 수 있도록 간단한 질문에 답해주세요. 답변이 모일수록 사건
+          기록이 풍부해지고 추천 정확도가 올라갑니다.
+        </p>
+
+        <div className="mt-8 grid gap-4 text-sm text-white/70">
+          <div className="flex items-center gap-3 rounded-2xl border border-white/10 px-4 py-3">
+            <span className="h-2 w-2 rounded-full bg-primary" />
+            맞춤 질문으로 취향의 방향을 정밀 추적해요.
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-white/10 px-4 py-3">
+            <span className="h-2 w-2 rounded-full bg-primary" />
+            답변 기록은 세션 종료 시 함께 초기화됩니다.
+          </div>
+        </div>
+
+        <Button
+          onClick={handleStart}
+          className="mt-8 w-full py-6 text-lg font-semibold"
+          disabled={loading}
+        >
+          탐정 호출하기
+        </Button>
+      </div>
+    );
   };
 
   return (
@@ -316,7 +312,7 @@ const Akinator = () => {
                 <p className="text-xs uppercase tracking-[0.3em] text-white/60">Companion</p>
                 <h3 className="mt-2 text-2xl font-semibold text-white">꼬마 탐정 브리핑</h3>
                 <p className="mt-2 text-sm text-white/70">
-                  {questionData?.isLastStep
+                  {hasResult
                     ? '탐정이 사건을 해결했어요! 결과를 확인해보세요.'
                     : quizStarted
                       ? '단서를 모으고 취향 단서를 분석하는 중입니다.'
@@ -336,10 +332,10 @@ const Akinator = () => {
               <div>
                 <div className="flex items-center justify-between text-xs font-medium text-white/70">
                   <span>
-                    {questionData?.isLastStep ? '추천 완료' : '취향 단서 수집 중'}
+                    {hasResult ? '추천 완료' : '취향 단서 수집 중'}
                   </span>
                   <span>
-                    {questionData?.isLastStep ? '탐정이 결과 전달 중' : quizStarted ? '분석 진행 중' : '대기 중'}
+                    {hasResult ? '탐정이 결과 전달 중' : quizStarted ? '분석 진행 중' : '대기 중'}
                   </span>
                 </div>
                 <div className="mt-2 h-2 w-full rounded-full bg-white/10">
