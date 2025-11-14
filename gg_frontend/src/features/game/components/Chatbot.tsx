@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { X, Send, MessageSquare, StopCircle } from 'lucide-react';
+import { X, Send, StopCircle } from 'lucide-react';
 import { chatApi } from '@/features/game/api/chatApi';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import type { ChatMessage, SourceGame } from '@/features/game/types';
@@ -239,8 +239,13 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
       {/* Header */}
       <div className="flex justify-between items-center p-6 border-b border-white/10 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-t-2xl">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center">
-            <MessageSquare className="w-5 h-5 text-white" />
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-white/30 bg-white/10 overflow-hidden flex items-center justify-center p-1">
+            <img
+              src="/chatbot.png"
+              alt="게임 추천 챗봇 아이콘"
+              className="w-full h-full object-contain"
+              loading="lazy"
+            />
           </div>
           <div>
             <h3 className="text-lg font-bold text-white">게임 추천 챗봇</h3>
