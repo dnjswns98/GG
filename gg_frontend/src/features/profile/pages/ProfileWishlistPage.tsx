@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
@@ -20,7 +20,6 @@ const ProfileWishlist = () => {
   const { user } = useAuth();
   const location = useLocation();
   const { isGameOwned } = useLibrary();
-  const [searchParams] = useSearchParams();
   const { filters } = useQueryParams();
   const [error, setError] = useState<string | null>(null);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
