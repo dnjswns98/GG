@@ -116,6 +116,11 @@ public class GameService {
     }
 
     public PageResponse<GameListResponseDto> getGames(GameListRequestDto req, int page, int size, String sort, String order, @Nullable CustomUserDetails user) {
+        // 검색어 길이 검증
+        if (req != null && req.getQ() != null && req.getQ().length() > 50) {
+            throw new IllegalArgumentException("검색어는 50자 이하여야 합니다.");
+        }
+        
         int p = page < 0 ? 0 : page;
         int s = size < 1 ? 20 : Math.min(size, 100);
 

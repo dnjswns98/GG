@@ -34,6 +34,11 @@ public class LikeGameService {
      */
     @Transactional(readOnly = true)
     public List<LikeGameResponseDto> getLikeGames(CustomUserDetails userDetails, GameListRequestDto req) {
+        // 검색어 길이 검증
+        if (req != null && req.getQ() != null && req.getQ().length() > 50) {
+            throw new IllegalArgumentException("검색어는 50자 이하여야 합니다.");
+        }
+        
         Integer userId = userDetails.getUserId();
 
         // 필터 적용 여부 확인
