@@ -8,9 +8,16 @@ import { gameApi } from "@/features/game/api/gameApi";
 interface GameRankingListProps {
   games: Game[];
   isLoading: boolean;
+  selectedGroup: RankingGroup; // 현재 선택된 그룹 (top100, top500 등)
+  page: number; // 현재 페이지 번호
 }
 
-const GameRankingList = ({ games, isLoading }: GameRankingListProps) => {
+const GameRankingList = ({
+  games,
+  isLoading,
+  selectedGroup,
+  page,
+}: GameRankingListProps) => {
   const navigate = useNavigate();
   // 마우스 올린 게임
   const [hoveredGame, setHoveredGame] = useState<Game | null>(null);
@@ -76,7 +83,6 @@ const GameRankingList = ({ games, isLoading }: GameRankingListProps) => {
       <div className="flex flex-col flex-1">
         {/* 헤더 */}
         <div className="grid grid-cols-[auto_1fr_auto] gap-x-2 sm:gap-x-4 px-2 sm:px-4 py-2 text-muted-foreground text-base border-b border-border/50 mb-2">
-          
           <div className="w-8 text-center">#</div>
           <div>게임 / 가격</div>
           <div className="w-[80px] sm:w-[100px] md:w-[150px] text-right">
@@ -101,7 +107,14 @@ const GameRankingList = ({ games, isLoading }: GameRankingListProps) => {
             return (
               <div
                 key={game.game_id}
-                onClick={() => navigate(`/game/${game.game_id}`)}
+                onClick={() =>
+                  navigate(`/game/${game.game_id}`, {
+                    state: {
+                      selectedGroup,
+                      page,
+                    },
+                  })
+                }
                 onMouseEnter={async () => {
                   setHoveredGame(game);
 
