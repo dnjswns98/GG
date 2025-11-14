@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface AnswersRepository extends CrudRepository<Answers, Integer> {
     List<Answers> findAllByQuestion_Id(Integer id);
+    List<Answers> findAllByOrderByQuestion_Id();
 }

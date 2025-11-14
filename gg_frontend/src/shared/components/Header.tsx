@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Search, User, Menu } from 'lucide-react';
 
@@ -14,6 +14,8 @@ interface HeaderProps {
  * 애플리케이션의 헤더 컴포넌트입니다.
  * 로고, 네비게이션 링크, 검색창, 테마 토글 버튼을 포함합니다.
  */
+const SEARCH_MAX_LENGTH = 50;
+
 const Header = ({ onToggleMobileMenu }: HeaderProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
@@ -26,8 +28,10 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
    */
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+    const normalizedQuery = searchQuery.trim().slice(0, SEARCH_MAX_LENGTH);
+    if (normalizedQuery) {
+      setSearchQuery(normalizedQuery);
+      navigate(`/search?q=${encodeURIComponent(normalizedQuery)}`);
     }
   };
 
@@ -44,6 +48,13 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
   const profileLink = isLoggedIn && user ? `/profile/${user.user_name}` : '/login';
   const wishlistLink = isLoggedIn && user ? `/profile/${user.user_name}/wishlist` : '/login';
   const libraryLink = isLoggedIn && user ? `/profile/${user.user_name}/library` : '/login';
+
+  useEffect(() => {
+    const isSearchPage = location.pathname === '/search';
+    const nextQuery = isSearchPage ? new URLSearchParams(location.search).get('q') ?? '' : '';
+    const clampedQuery = nextQuery.slice(0, SEARCH_MAX_LENGTH);
+    setSearchQuery((prev) => (prev === clampedQuery ? prev : clampedQuery));
+  }, [location.pathname, location.search]);
 
   // 현재 경로와 링크 경로가 일치하는지 확인하는 헬퍼 함수
   const isActive = (path: string) => {
@@ -119,13 +130,15 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
           >
             라이브러리
           </Link>
-          <Link
-             to="/akinator"
-             className={isActive('/akinator') ? activeLinkClass : inactiveLinkClass}
-             aria-label="아키네이터로 이동"
-          >
-             아키네이터
-          </Link>
+          {isLoggedIn && (
+            <Link
+              to="/akinator"
+              className={isActive('/akinator') ? activeLinkClass : inactiveLinkClass}
+              aria-label="아키네이터로 이동"
+            >
+              아키네이터
+            </Link>
+          )}
         </div>
 
         <div className="flex items-center gap-2 sm:gap-4">
@@ -135,7 +148,8 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
               type="search"
               placeholder="게임 검색..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => setSearchQuery(e.target.value.slice(0, SEARCH_MAX_LENGTH))}
+              maxLength={SEARCH_MAX_LENGTH}
               className="bg-zinc-800 border border-zinc-700 rounded-md py-2 pl-10 pr-4 w-36 sm:w-40 md:w-64 focus:outline-none focus:ring-2 focus:ring-blue-600 text-neutral-200 placeholder-neutral-400"
               aria-label="게임 검색"
             />
