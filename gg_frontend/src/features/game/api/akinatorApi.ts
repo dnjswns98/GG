@@ -1,19 +1,18 @@
 import { api } from '@/shared/api/client';
-import type { AkinatorQuestionResponse } from '@/features/game/types';
+import type { AkinatorQuestion, AkinatorResult, AkinatorUserAnswer } from '@/features/game/types';
 
 export const akinatorApi = {
-  getQuestion: async (): Promise<AkinatorQuestionResponse> => {
-    const response = await api.post<AkinatorQuestionResponse>(
-      '/api/akinator/question',
-      {},
-      { timeout: 30000 } // 30 seconds for AI processing
-    );
+  getQuestions: async (): Promise<AkinatorQuestion[]> => {
+    const response = await api.post<AkinatorQuestion[]>('/api/akinator/question', {}, {
+      timeout: 30000,
+    });
     return response.data;
   },
 
-  submitAnswer: async (answerId: number): Promise<void> => {
-    await api.get('/api/akinator/answer', {
-      params: { answerId },
+  submitAnswers: async (answers: AkinatorUserAnswer[]): Promise<AkinatorResult> => {
+    const response = await api.post<AkinatorResult>('/api/akinator/answers', answers, {
+      timeout: 30000,
     });
+    return response.data;
   },
 };

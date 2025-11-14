@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { X, Send, MessageSquare, StopCircle } from 'lucide-react';
+import { X, Send, StopCircle } from 'lucide-react';
 import { chatApi } from '@/features/game/api/chatApi';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import type { ChatMessage, SourceGame } from '@/features/game/types';
@@ -51,6 +51,8 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
     const controller = new AbortController();
     setAbortController(controller);
 
+    let hasCompleted = false;
+
     try {
       const userId = user?.user_id?.toString() || user?.steam_id?.toString() || 'guest';
       let accumulatedText = '';
@@ -67,6 +69,10 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
             accumulatedText += chunk.data.token;
             setStreamingText(accumulatedText);
           } else if (chunk.type === 'done') {
+            if (hasCompleted) {
+              return;
+            }
+            hasCompleted = true;
             const assistantMessage: ChatMessage = {
               role: 'assistant',
               content: accumulatedText || '응답을 생성하지 못했습니다.',
@@ -140,13 +146,106 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
     }
   };
 
+  const splitIntoBlocks = (text: string) => {
+    const lines = text.split('\n');
+    const blocks: string[] = [];
+    let current: string[] = [];
+
+    lines.forEach((line) => {
+      if (line.trim() === '') {
+        if (current.length > 0) {
+          blocks.push(current.join('\n').trim());
+          current = [];
+        }
+      } else {
+        current.push(line);
+      }
+    });
+
+    if (current.length > 0) {
+      blocks.push(current.join('\n').trim());
+    }
+
+    return blocks.filter((block) => block.length > 0);
+  };
+
+  const alignGamesWithContent = (text: string, games: SourceGame[]) => {
+    const blocks = splitIntoBlocks(text);
+    const usedBlockIndices = new Set<number>();
+
+    const aligned = games.map((game) => {
+      const matchIndex = blocks.findIndex(
+        (block, idx) =>
+          !usedBlockIndices.has(idx) &&
+          block.toLowerCase().includes(game.name.toLowerCase())
+      );
+
+      if (matchIndex !== -1) {
+        usedBlockIndices.add(matchIndex);
+        return { game, description: blocks[matchIndex] };
+      }
+
+      return { game, description: '' };
+    });
+
+    const remaining = blocks.filter((_, idx) => !usedBlockIndices.has(idx));
+
+    return { aligned, remaining };
+  };
+
+  const renderAssistantContent = (text: string, games: SourceGame[]) => {
+    const { aligned, remaining } = alignGamesWithContent(text, games);
+    return (
+      <div className="space-y-4">
+        {remaining.length > 0 && (
+          <div className="space-y-2">
+            {remaining.map((line, idx) => (
+              <p
+                key={`remaining-${idx}`}
+                className="text-sm leading-relaxed whitespace-pre-wrap"
+              >
+                {line}
+              </p>
+            ))}
+          </div>
+        )}
+        <div className="space-y-3">
+          {aligned.map(({ game, description }, idx) => (
+            <a
+              key={`${game.name}-${idx}`}
+              href={game.url}
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/5 border border-white/10 rounded-xl px-4 py-3 hover:bg-white/10 hover:border-blue-400/50 transition-colors group no-underline"
+            >
+              <div className="flex items-start gap-2 flex-1">
+                <span className="text-blue-300 font-semibold">{idx + 1}.</span>
+                <p className="text-sm leading-relaxed text-white whitespace-pre-wrap group-hover:text-blue-100">
+                  {description && description.length > 0
+                    ? description
+                    : `${game.name}에 대한 추천입니다.`}
+                </p>
+              </div>
+              <span className="text-blue-200 font-semibold text-sm whitespace-nowrap group-hover:text-blue-100">
+                {game.name} 바로가기 →
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="fixed bottom-4 right-4 w-[min(420px,calc(100vw-2rem))] bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/10 flex flex-col h-[min(650px,calc(100vh-2rem))] z-[9999] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)]">
+    <div className="fixed bottom-4 right-4 w-[min(960px,calc(100vw-2rem))] bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/10 flex flex-col h-[min(720px,calc(100vh-2rem))] z-[9999] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)]">
       {/* Header */}
       <div className="flex justify-between items-center p-6 border-b border-white/10 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-t-2xl">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center">
-            <MessageSquare className="w-5 h-5 text-white" />
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-white/30 bg-white/10 overflow-hidden flex items-center justify-center p-1">
+            <img
+              src="/chatbot.png"
+              alt="게임 추천 챗봇 아이콘"
+              className="w-full h-full object-contain"
+              loading="lazy"
+            />
           </div>
           <div>
             <h3 className="text-lg font-bold text-white">게임 추천 챗봇</h3>
@@ -168,31 +267,16 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
             className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             <div
-              className={`max-w-[85%] rounded-2xl p-3 shadow-lg ${
+              className={`${message.role === 'user' ? 'max-w-[70%]' : 'w-full max-w-full'} rounded-2xl p-3 shadow-lg ${
                 message.role === 'user'
                   ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white ml-auto'
                   : 'bg-white/10 backdrop-blur-sm text-white border border-white/20'
               }`}
             >
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
-
-              {message.sourceGames && message.sourceGames.length > 0 && (
-                <div className="mt-4 space-y-2">
-                  <p className="text-xs font-semibold mb-3 text-blue-300">🎮 추천 게임 목록:</p>
-                  {message.sourceGames.map((game, idx) => (
-                    <a
-                      key={idx}
-                      href={game.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block bg-white/5 hover:bg-white/10 rounded-xl p-3 text-xs transition-all duration-200 border border-white/10 hover:border-blue-400/50 group"
-                    >
-                      <p className="font-semibold text-white group-hover:text-blue-300 transition-colors">
-                        {game.name}
-                      </p>
-                    </a>
-                  ))}
-                </div>
+              {message.role === 'assistant' && message.sourceGames && message.sourceGames.length > 0 ? (
+                renderAssistantContent(message.content, message.sourceGames)
+              ) : (
+                <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
               )}
             </div>
           </div>
@@ -201,27 +285,10 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
         {/* 스트리밍 중인 메시지 표시 */}
         {loading && streamingText && (
           <div className="flex justify-start">
-            <div className="max-w-[85%] rounded-2xl p-3 shadow-lg bg-white/10 backdrop-blur-sm text-white border border-white/20">
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">{streamingText}</p>
-              
-              {streamingGames.length > 0 && (
-                <div className="mt-4 space-y-2">
-                  <p className="text-xs font-semibold mb-3 text-blue-300">🎮 추천 게임 목록:</p>
-                  {streamingGames.map((game, idx) => (
-                    <a
-                      key={idx}
-                      href={game.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block bg-white/5 hover:bg-white/10 rounded-xl p-3 text-xs transition-all duration-200 border border-white/10 hover:border-blue-400/50 group"
-                    >
-                      <p className="font-semibold text-white group-hover:text-blue-300 transition-colors">
-                        {game.name}
-                      </p>
-                    </a>
-                  ))}
-                </div>
-              )}
+            <div className="w-full max-w-full rounded-2xl p-3 shadow-lg bg-white/10 backdrop-blur-sm text-white border border-white/20">
+              {streamingGames.length > 0
+                ? renderAssistantContent(streamingText, streamingGames)
+                : <p className="text-sm leading-relaxed whitespace-pre-wrap">{streamingText}</p>}
               
               <div className="mt-2 flex items-center gap-2">
                 <div className="flex gap-1">
