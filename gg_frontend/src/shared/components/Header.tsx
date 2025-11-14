@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Search, User, Menu } from 'lucide-react';
 
@@ -44,6 +44,12 @@ const Header = ({ onToggleMobileMenu }: HeaderProps) => {
   const profileLink = isLoggedIn && user ? `/profile/${user.user_name}` : '/login';
   const wishlistLink = isLoggedIn && user ? `/profile/${user.user_name}/wishlist` : '/login';
   const libraryLink = isLoggedIn && user ? `/profile/${user.user_name}/library` : '/login';
+
+  useEffect(() => {
+    const isSearchPage = location.pathname === '/search';
+    const nextQuery = isSearchPage ? new URLSearchParams(location.search).get('q') ?? '' : '';
+    setSearchQuery((prev) => (prev === nextQuery ? prev : nextQuery));
+  }, [location.pathname, location.search]);
 
   // 현재 경로와 링크 경로가 일치하는지 확인하는 헬퍼 함수
   const isActive = (path: string) => {
