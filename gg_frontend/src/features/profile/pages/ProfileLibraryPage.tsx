@@ -9,7 +9,6 @@ import { dedupeGamesById, libraryItemToGame } from '@/features/profile/lib/userG
 import { userApi } from '@/features/profile/api/userApi';
 import { Button } from '@/shared/components/ui/button';
 import { ArrowDownWideNarrow, ArrowUpWideNarrow } from 'lucide-react';
-import { useQueryParams } from '@/features/game/lib/query';
 import { buildSearchParamsKey } from '@/shared/lib/queryKey';
 
 /**
@@ -21,10 +20,8 @@ const ProfileLibrary = () => {
   const { user } = useAuth();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { filters } = useQueryParams();
-
-  const sortOption = (filters.sort as any) || 'ownedPlaytimeForever';
-  const order = filters.order || 'desc';
+  const sortOption = (searchParams.get('sort') as string) || 'ownedPlaytimeForever';
+  const order = (searchParams.get('order') as 'asc' | 'desc') || 'desc';
 
   const queryKey = useMemo(() => {
     const params = new URLSearchParams(location.search);
@@ -54,7 +51,6 @@ const ProfileLibrary = () => {
         size: 20,
         sort: sortOption,
         order,
-        ...filters,
       });
       const totalElements =
         typeof response.totalElements === 'number'
