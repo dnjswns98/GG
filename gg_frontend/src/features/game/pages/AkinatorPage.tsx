@@ -14,11 +14,7 @@ const DETECTIVE_VARIANTS = {
   running: '/akinator/Conan_run.png',
 } as const;
 
-const DECORATIVE_DETECTIVES = [
-  DETECTIVE_VARIANTS.thinking,
-  DETECTIVE_VARIANTS.searching,
-  DETECTIVE_VARIANTS.running,
-];
+
 const Akinator = () => {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
