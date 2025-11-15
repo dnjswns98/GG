@@ -37,9 +37,25 @@ const Sidebar = ({
   onMobileClose,
 }: SidebarProps) => {
   // --- local states
+  // 실제 최대 가격 가져오기
+  const { data: maxPriceData } = useQuery({
+    queryKey: ["games", "maxPrice"],
+    queryFn: async () => {
+      const response = await gameApi.getGames({
+        size: 1,
+        sort: "price",
+        order: "desc"
+      });
+      return response.content?.[0]?.gameFinalPrice || DEFAULT_MAX_PRICE;
+    },
+    staleTime: 1000 * 60 * 60,
+    gcTime: 1000 * 60 * 60,
+  });
+  const actualMaxPrice = maxPriceData ?? DEFAULT_MAX_PRICE;
+
   const [priceRange, setPriceRange] = useState<[number, number]>([
     filters.minPrice ?? DEFAULT_MIN_PRICE,
-    filters.maxPrice ?? DEFAULT_MAX_PRICE,
+    filters.maxPrice ?? actualMaxPrice,
   ]);
   const [minRating, setMinRating] = useState<number>(filters.minRating ?? DEFAULT_MIN_RATING);
 
@@ -92,12 +108,12 @@ const Sidebar = ({
 
   // --- handlers (stable)
   const handleClear = useCallback(() => {
-    setPriceRange([DEFAULT_MIN_PRICE, DEFAULT_MAX_PRICE]);
+    setPriceRange([DEFAULT_MIN_PRICE, actualMaxPrice]);
     setMinRating(DEFAULT_MIN_RATING);
     if (!shallowEqual(filters, {})) {
       onFilterChange({});
     }
-  }, [filters, onFilterChange]);
+  }, [filters, onFilterChange, actualMaxPrice]);
 
   const toggleGenre = useCallback(
     (genreId: number) => {
@@ -138,14 +154,14 @@ const Sidebar = ({
     setPriceRange((prev) => {
       const next: [number, number] = [
         filters.minPrice ?? DEFAULT_MIN_PRICE,
-        filters.maxPrice ?? DEFAULT_MAX_PRICE,
+        filters.maxPrice ?? actualMaxPrice,
       ];
       if (prev[0] === next[0] && prev[1] === next[1]) {
         return prev;
       }
       return next;
     });
-  }, [filters.minPrice, filters.maxPrice]);
+  }, [filters.minPrice, filters.maxPrice, actualMaxPrice]);
 
   useEffect(() => {
     setMinRating((prev) => {
@@ -158,7 +174,7 @@ const Sidebar = ({
     const t = setTimeout(() => {
       const [min, max] = priceRange;
       const shouldRemoveMin = min <= DEFAULT_MIN_PRICE;
-      const shouldRemoveMax = max >= DEFAULT_MAX_PRICE;
+      const shouldRemoveMax = max >= actualMaxPrice;
       const next: GameFilters = { ...filters };
       let changed = false;
 
@@ -187,7 +203,7 @@ const Sidebar = ({
       }
     }, 150);
     return () => clearTimeout(t);
-  }, [priceRange, filters, onFilterChange]);
+  }, [priceRange, filters, onFilterChange, actualMaxPrice]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -312,7 +328,7 @@ const Sidebar = ({
               <input
                 type="range"
                 min={0}
-                max={1000000}
+                max={actualMaxPrice}
                 step={priceRange[0] < 100000 ? 1000 : 10000}
                 value={priceRange[0]}
                 onChange={(e) => {
@@ -329,7 +345,7 @@ const Sidebar = ({
               <input
                 type="range"
                 min={0}
-                max={1000000}
+                max={actualMaxPrice}
                 step={priceRange[1] < 100000 ? 1000 : 10000}
                 value={priceRange[1]}
                 onChange={(e) => {

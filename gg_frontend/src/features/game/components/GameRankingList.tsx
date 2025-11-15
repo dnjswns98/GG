@@ -200,6 +200,8 @@ const GameRankingList = ({
           transition-colors duration-200
           ${hoveredGame ? "glass-card" : ""}
           overflow-y-auto
+          sticky top-4
+          self-start
         `}
       >
         {hoveredGame ? (
