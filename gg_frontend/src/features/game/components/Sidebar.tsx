@@ -324,7 +324,23 @@ const Sidebar = ({
               </span>
             </div>
             <div className="space-y-2">
-              <label className="text-xs text-white/70">최소 가격</label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs text-white/70">최소 가격</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={actualMaxPrice}
+                  value={priceRange[0]}
+                  onChange={(e) => {
+                    const v = Math.max(0, parseInt(e.target.value) || 0);
+                    setPriceRange((prev) =>
+                      v <= prev[1] ? ([v, prev[1]] as [number, number]) : prev
+                    );
+                  }}
+                  className="w-16 px-0.5 py-0.5 text-xs bg-white/10 border border-white/20 rounded text-white placeholder-white/50 focus:outline-none focus:border-white/40 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  placeholder="0"
+                />
+              </div>
               <input
                 type="range"
                 min={0}
@@ -341,7 +357,23 @@ const Sidebar = ({
               />
             </div>
             <div className="space-y-2">
-              <label className="text-xs text-white/70">최대 가격</label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs text-white/70">최대 가격</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={actualMaxPrice}
+                  value={priceRange[1]}
+                  onChange={(e) => {
+                    const v = Math.min(actualMaxPrice, parseInt(e.target.value) || actualMaxPrice);
+                    setPriceRange((prev) =>
+                      prev[0] <= v ? ([prev[0], v] as [number, number]) : prev
+                    );
+                  }}
+                  className="w-16 px-0.5 py-0.5 text-xs bg-white/10 border border-white/20 rounded text-white placeholder-white/50 focus:outline-none focus:border-white/40 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  placeholder={actualMaxPrice.toString()}
+                />
+              </div>
               <input
                 type="range"
                 min={0}
