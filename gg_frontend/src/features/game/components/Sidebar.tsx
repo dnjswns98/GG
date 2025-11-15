@@ -71,7 +71,12 @@ const Sidebar = ({
     retry: 1,
     throwOnError: false,
   });
-  const genreList = genreListData ?? [];
+  // 장르를 가나다순으로 정렬
+  const genreList = useMemo(() => {
+    return (genreListData ?? []).sort((a, b) => 
+      a.attributeName.localeCompare(b.attributeName, 'ko')
+    );
+  }, [genreListData]);
 
   useEffect(() => {
     if (genreListError) {
@@ -353,7 +358,10 @@ const Sidebar = ({
                     v <= prev[1] ? ([v, prev[1]] as [number, number]) : prev
                   );
                 }}
-                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-gray-400"
+                style={{
+                  background: `linear-gradient(to right, #d1d5db 0%, #d1d5db ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db 100%)`
+                }}
               />
             </div>
             <div className="space-y-2">
@@ -386,7 +394,10 @@ const Sidebar = ({
                     prev[0] <= v ? ([prev[0], v] as [number, number]) : prev
                   );
                 }}
-                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-gray-400"
+                style={{
+                  background: `linear-gradient(to right, #d1d5db 0%, #d1d5db ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db 100%)`
+                }}
               />
             </div>
           </div>
