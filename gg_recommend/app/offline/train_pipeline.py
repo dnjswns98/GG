@@ -219,23 +219,25 @@ tfidf_desc = TfidfVectorizer(ngram_range=(1,2), min_df=3, max_features=100_000)
 Xtf_attr = tfidf_attr.fit_transform(items_meta["attributes_text"])
 Xtf_desc = tfidf_desc.fit_transform(items_meta["description_text"])
 
-# 속성에 더 높은 가중치 적용 (속성:설명 = 3:1)
-# 속성 텍스트를 3번 반복하여 가중치 부여
+# 속성에 더 높은 가중치 적용 (속성:설명 = 3:1 기본)
+# 태그(속성)가 비어 있는 게임은 설명 가중치를 높여 정보 손실 보완
 attr_weight = 3.0
-desc_weight = 1.0
+desc_weight_base = 1.0
 
-# 가중치를 적용하여 벡터 결합
-# 속성 벡터의 차원을 맞추기 위해 설명 벡터와 결합
-# 먼저 각각 SVD로 차원 축소 후 가중 합
+# 먼저 각각 SVD로 차원 축소
 svd_attr = TruncatedSVD(n_components=96, random_state=42)  # 속성에 더 많은 차원 할당
 svd_desc = TruncatedSVD(n_components=32, random_state=42)   # 설명에 적은 차원 할당
 
 X_attr = svd_attr.fit_transform(Xtf_attr)  # (n_items, 96)
 X_desc = svd_desc.fit_transform(Xtf_desc)   # (n_items, 32)
 
+# 게임별 설명 가중치 계산 (속성이 없으면 attr_weight와 동일한 가중치 적용)
+has_attributes = items_meta["attributes_text"].str.strip() != ""
+desc_weight_vec = np.where(has_attributes, desc_weight_base, attr_weight).astype(np.float32)
+
 # 가중치 적용
 X_attr_weighted = X_attr * attr_weight
-X_desc_weighted = X_desc * desc_weight
+X_desc_weighted = X_desc * desc_weight_vec[:, None]
 
 # 최종 임베딩 결합 (총 128차원)
 X = np.hstack([X_attr_weighted, X_desc_weighted])  # (n_items, 128)
