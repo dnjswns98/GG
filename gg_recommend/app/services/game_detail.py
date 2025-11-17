@@ -112,7 +112,7 @@ def fetch_game_details(game_ids: List[int], user_id: Optional[int] = None) -> Li
             g.game_initial_price,
             g.game_discount,
             g.game_final_price,
-            COALESCE(AVG(r.rating), 0) AS avg_rating,
+            COALESCE(g.avg_rating, 0) AS avg_rating,
             g.header_image,
             -- ✅ 장르만 모으기: attributes.type = 'genre'
             ARRAY_AGG(DISTINCT a.name ORDER BY a.name) FILTER (WHERE a.name IS NOT NULL) AS genres
@@ -121,9 +121,8 @@ def fetch_game_details(game_ids: List[int], user_id: Optional[int] = None) -> Li
         LEFT JOIN attributes a 
                ON a.attribute_id = ga.attribute_id 
               AND lower(a.type) = 'genre'
-        LEFT JOIN reviews r ON r.game_id = g.game_id
         WHERE {where_clause}
-        GROUP BY g.game_id
+        GROUP BY g.game_id, g.avg_rating
     """)
 
     with engine.connect() as conn:

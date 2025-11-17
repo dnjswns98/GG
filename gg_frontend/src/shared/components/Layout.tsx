@@ -6,7 +6,7 @@ import { useQueryParams } from '@/features/game/lib/query';
 import { GameFilters } from '@/features/game/types';
 import MobileMenu from './MobileMenu'; // 모바일 메뉴 컴포넌트 임포트
 import { Button } from './ui/button';
-import { Filter, MessageSquare } from 'lucide-react';
+import { Filter } from 'lucide-react';
 import Chatbot from '@/features/game/components/Chatbot';
 import { useAuth } from '@/shared/contexts/AuthContext';
 
@@ -21,6 +21,7 @@ const Layout = () => {
   const isLibraryPage = matchPath('/profile/:username/library', location.pathname) !== null;
 
   const isHomePage = location.pathname === '/';
+  const isAkinatorPage = location.pathname === '/akinator';
 
   // 세 페이지 중 하나라도 해당되면 사이드바 표시
   const showSidebar = isAllGamesPage || isWishlistPage || isLibraryPage;
@@ -40,8 +41,14 @@ const Layout = () => {
     ? `transition-all duration-300 ${isSidebarCollapsed ? 'md:pl-24' : 'md:pl-72'}`
     : '';
 
+  const renderMainContent = () => (
+    <main className={`${!isHomePage && !isAkinatorPage ? 'py-8' : ''} ${mainContentClass}`}>
+      <Outlet />
+    </main>
+  );
+
   return (
-    <div className="bg-background min-h-screen text-primary">
+    <div className="bg-background min-h-screen text-primary overflow-x-hidden">
       <Header
         onToggleMobileMenu={() => setMobileMenuOpen(!isMobileMenuOpen)}
       />
@@ -50,42 +57,51 @@ const Layout = () => {
         onClose={() => setMobileMenuOpen(false)}
       />
 
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        {showSidebar && (
-          <>
-            <div className="md:hidden mt-4">
-              <Button onClick={() => setFilterSidebarOpen(true)} variant="outline" className="w-full">
-                <Filter className="w-4 h-4 mr-2" />
-                필터
-              </Button>
-            </div>
-            <Sidebar
-              filters={filters}
-              onFilterChange={handleFilterChange}
-              isCollapsed={isSidebarCollapsed}
-              onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              isMobileOpen={isFilterSidebarOpen}
-              onMobileClose={() => setFilterSidebarOpen(false)}
-            />
-          </>
-        )}
-        <main className={`${!isHomePage ? 'py-8' : ''} ${mainContentClass}`}>
-          <Outlet />
-        </main>
-      </div>
+      {isAkinatorPage ? (
+        <div className="w-full overflow-hidden">
+          {renderMainContent()}
+        </div>
+      ) : (
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          {showSidebar && (
+            <>
+              <div className="md:hidden mt-4">
+                <Button onClick={() => setFilterSidebarOpen(true)} variant="outline" className="w-full">
+                  <Filter className="w-4 h-4 mr-2" />
+                  필터
+                </Button>
+              </div>
+              <Sidebar
+                filters={filters}
+                onFilterChange={handleFilterChange}
+                isCollapsed={isSidebarCollapsed}
+                onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                isMobileOpen={isFilterSidebarOpen}
+                onMobileClose={() => setFilterSidebarOpen(false)}
+              />
+            </>
+          )}
+          {renderMainContent()}
+        </div>
+      )}
       
       {/* Global Chatbot Button */}
       {isLoggedIn && (
         <>
           <div className="fixed bottom-6 right-6 z-[9999]">
-            <Button 
+            <button
+              type="button"
               onClick={() => setIsChatbotOpen(true)}
-              size="lg"
-              className="rounded-full shadow-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-4 text-lg border-2 border-blue-500 hover:border-blue-400 transition-all duration-200 hover:scale-105"
+              className="focus:outline-none rounded-full hover:scale-105 transition-transform duration-200 cursor-pointer"
+              aria-label="추천 챗봇 열기"
             >
-              <MessageSquare className="mr-2 h-6 w-6" />
-              추천 챗봇
-            </Button>
+              <img
+                src="/chatbot.png"
+                alt="추천 챗봇"
+                className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 object-contain drop-shadow-2xl max-w-full"
+                loading="lazy"
+              />
+            </button>
           </div>
           
           {isChatbotOpen && <Chatbot onClose={() => setIsChatbotOpen(false)} />}

@@ -20,7 +20,22 @@ const ProfileLibrary = () => {
   const { user } = useAuth();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const sortOption = (searchParams.get('sort') as string) || 'ownedPlaytimeForever';
+  const validSortOptions = [
+    'ownedPlaytimeForever',
+    'averagePlaytimeForever',
+    'rating',
+    'price',
+    'releaseDate',
+    'like',
+  ] as const;
+  type SortOption = (typeof validSortOptions)[number];
+
+  const currentSortParam = searchParams.get('sort');
+  const sortOption: SortOption = validSortOptions.includes(
+    currentSortParam as SortOption,
+  )
+    ? (currentSortParam as SortOption)
+    : 'ownedPlaytimeForever';
   const order = (searchParams.get('order') as 'asc' | 'desc') || 'desc';
 
   const queryKey = useMemo(() => {
@@ -85,7 +100,7 @@ const ProfileLibrary = () => {
     }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  const handleSortChange = useCallback((newSort: string) => {
+  const handleSortChange = useCallback((newSort: SortOption) => {
     const newParams = new URLSearchParams(searchParams);
     newParams.set('sort', newSort);
     newParams.delete('page');
@@ -124,22 +139,25 @@ const ProfileLibrary = () => {
 
   return (
     <div>
-      <div className="mb-4">
-        <h1 className="text-3xl font-bold">{displayName}님의 라이브러리</h1>
-        <p className="text-muted-foreground text-sm sm:text-base mt-2">
-          총 {totalGamesCount.toLocaleString()}개의 게임
-        </p>
-      </div>
+      <h1 className="text-3xl font-bold mb-4">
+        {displayName}님의 라이브러리
+        {totalGamesCount > 0 && (
+          <span className="text-lg font-normal text-muted-foreground ml-2">
+            ({totalGamesCount.toLocaleString()}개)
+          </span>
+        )}
+      </h1>
       
       <div className="bg-surface p-4 rounded-lg mb-8 flex flex-col sm:flex-row sm:items-center gap-4 shadow-soft">
         <div className="flex items-center gap-2">
           <span className="text-muted text-sm shrink-0">정렬 기준</span>
           <select
             value={sortOption}
-            onChange={(e) => handleSortChange(e.target.value)}
+            onChange={(e) => handleSortChange(e.target.value as SortOption)}
             className="p-2 bg-background border border-lines rounded-md text-text-primary focus:outline-none focus:border-accent hover:border-accent transition-colors w-full sm:w-auto"
           >
             <option value="ownedPlaytimeForever" className="bg-surface text-text-primary">내 플레이타임순</option>
+            <option value="averagePlaytimeForever" className="bg-surface text-text-primary">평균 플레이타임순</option>
             <option value="rating" className="bg-surface text-text-primary">평점순</option>
             <option value="price" className="bg-surface text-text-primary">가격순</option>
             <option value="releaseDate" className="bg-surface text-text-primary">출시일순</option>

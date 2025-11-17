@@ -4,7 +4,7 @@ import { Game } from '@/features/game/types';
 import RecommendedGameCardWithWishlist from './RecommendedGameCardWithWishlist';
 import { Button } from '@/shared/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import './GameCarousel.css';
+import '@/style/GameCarousel.css';
 
 interface GameCarouselProps {
   games: Game[];
