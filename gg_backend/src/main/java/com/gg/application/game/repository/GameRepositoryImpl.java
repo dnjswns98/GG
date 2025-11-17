@@ -485,7 +485,6 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
      *
      * @param req 필터 요청 DTO
      * @param applyFilter 태그 필터 적용 여부
-     * @param needsRating rating 필요 여부
      * @return 필터 조건의 해시값
      */
     private String generateFilterHash(GameListRequestDto req, boolean applyFilter) {
