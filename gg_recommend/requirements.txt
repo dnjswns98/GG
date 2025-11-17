@@ -25,5 +25,7 @@ psycopg[binary]==3.2.3
 # --- Text feature extraction ---
 PyYAML==6.0.3
 
+# --- Scheduler ---
+APScheduler==3.10.4
 
 pydantic-settings==2.5.2
