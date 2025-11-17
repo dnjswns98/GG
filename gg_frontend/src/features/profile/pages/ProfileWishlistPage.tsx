@@ -1,13 +1,15 @@
-import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import { Game } from '@/features/game/types';
+import { useState, useEffect, useMemo } from 'react';
+import { useLocation, useParams } from 'react-router-dom';
 import GameCardWithWishlist from '@/features/profile/components/GameCardWithWishlist';
 import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
-import { userApi } from '@/features/profile/api/userApi';
 import { wishlistItemToGame } from '@/features/profile/lib/userGameMappers';
+import { userApi } from '@/features/profile/api/userApi';
+import { useQuery } from '@tanstack/react-query';
+import { useQueryParams } from '@/features/game/lib/query';
+import { buildSearchParamsKey } from '@/shared/lib/queryKey';
 
 /**
  * 사용자가 '위시리스트'에 담은 모든 게임을 표시하는 페이지 컴포넌트입니다.
@@ -16,44 +18,42 @@ import { wishlistItemToGame } from '@/features/profile/lib/userGameMappers';
 const ProfileWishlist = () => {
   const { username } = useParams<{ username: string }>();
   const { user } = useAuth();
+  const location = useLocation();
   const { isGameOwned } = useLibrary();
-  const [games, setGames] = useState<Game[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { filters } = useQueryParams();
   const [error, setError] = useState<string | null>(null);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
 
+
+  const stableParamsKey = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return buildSearchParamsKey(params);
+  }, [location.search]);
+
+  const { data: wishlistData, isLoading: wishlistLoading } = useQuery({
+    queryKey: ['wishlist', 'me', stableParamsKey],
+    queryFn: () => userApi.getWishlist(filters),
+    enabled: isAuthChecked && !!user && (!username || username === user.user_name),
+    staleTime: 300000,
+  });
+
+  const games = wishlistData ? wishlistData.map(wishlistItemToGame) : [];
+
   useEffect(() => {
-    const fetchWishlist = async () => {
-      if (!user) {
-        setIsAuthChecked(true);
-        setLoading(false);
-        return;
-      }
-
+    if (!user) {
       setIsAuthChecked(true);
+      return;
+    }
 
-      if (username && username !== user.user_name) {
-        setError('다른 사용자의 위시리스트는 조회할 수 없습니다.');
-        setLoading(false);
-        return;
-      }
+    setIsAuthChecked(true);
 
-      setLoading(true);
-      setError(null);
-
-      try {
-        const wishlist = await userApi.getWishlist();
-        setGames(wishlist.map(wishlistItemToGame));
-      } catch (err) {
-        console.error(err);
-        setError('위시리스트를 불러오는 중 문제가 발생했습니다.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchWishlist();
+    if (username && username !== user.user_name) {
+      setError('다른 사용자의 위시리스트는 조회할 수 없습니다.');
+      return;
+    }
   }, [user, username]);
+
+
 
   if (!isAuthChecked) {
     return (
@@ -71,7 +71,7 @@ const ProfileWishlist = () => {
     return <EmptyState message={error} />;
   }
 
-  if (loading && games.length === 0) {
+  if (wishlistLoading && games.length === 0) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6">
         {Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} />)}
@@ -83,7 +83,14 @@ const ProfileWishlist = () => {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-8">{displayName}님의 위시리스트</h1>
+      <h1 className="text-3xl font-bold mb-8">
+        {displayName}님의 위시리스트
+        {games.length > 0 && (
+          <span className="text-lg font-normal text-muted-foreground ml-2">
+            ({games.length.toLocaleString()}개)
+          </span>
+        )}
+      </h1>
       {games.length > 0 ? (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6">
@@ -92,11 +99,6 @@ const ProfileWishlist = () => {
                 key={game.game_id}
                 game={game}
                 initialWishlisted
-                onWishlistChange={(next) => {
-                  if (!next) {
-                    setGames(prev => prev.filter(g => g.game_id !== game.game_id));
-                  }
-                }}
                 isOwned={isGameOwned(game.game_id)}
               />
             ))}

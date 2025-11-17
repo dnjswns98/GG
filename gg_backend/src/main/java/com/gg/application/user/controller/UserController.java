@@ -1,6 +1,7 @@
 package com.gg.application.user.controller;
 
 import com.gg.application.user.dto.request.UserTagFilterRequestDto;
+import com.gg.application.user.dto.response.UserAvatarResponseDto;
 import com.gg.application.user.dto.response.UserSummaryResponseDto;
 import com.gg.application.user.dto.response.UserTagFilterResponseDto;
 import com.gg.application.user.service.UserService;
@@ -51,6 +52,16 @@ public class UserController {
             @Valid @RequestBody UserTagFilterRequestDto request
     ) {
         UserTagFilterResponseDto dto = userService.updateUserTagFilter(user, request.getEnabled());
+        return ResponseEntity.ok(dto);
+    }
+
+    @GetMapping("/avatar")
+    public ResponseEntity<UserAvatarResponseDto> getAvatar(
+            @AuthenticationPrincipal CustomUserDetails user
+    ) {
+        if (user == null) return ResponseEntity.status(401).build();
+
+        UserAvatarResponseDto dto = userService.getAvatar(user.getUserId());
         return ResponseEntity.ok(dto);
     }
 }

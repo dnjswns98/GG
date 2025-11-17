@@ -1,7 +1,7 @@
 services:
   spring:
     build: ./gg_backend
-    image: spring-app:latest
+    image: parkwj1998/spring-app:latest
     container_name: gg_backend
     env_file: ./gg_backend/.env
     environment:
@@ -21,7 +21,7 @@ services:
   
   fastapi:
     build: ./gg_recommend
-    image: fastapi-app:latest
+    image: parkwj1998/fastapi-app:latest
     container_name: gg_recommend
     env_file: ./gg_recommend/.env
     expose:
@@ -33,7 +33,7 @@ services:
 
   react:
     build: ./gg_frontend
-    image: react-app:latest
+    image: parkwj1998/react-app:latest
     container_name: gg_frontend
     env_file: ./gg_frontend/.env
     volumes:
@@ -43,23 +43,6 @@ services:
     restart: "no"
     networks:
       - edge-net
-  
-  trainer:
-    build:
-      context: ./gg_recommend
-      dockerfile: Dockerfile.trainer
-    image: gg-trainer:latest
-    container_name: gg_trainer
-    environment:
-      - ART_DIR=/app/data/artifacts
-      - TZ=Asia/Seoul
-    volumes:
-      # 🔸 fastapi와 동일한 artifacts 볼륨 공유
-      - ./gg_recommend/app/data/artifacts:/app/data/artifacts
-    networks:
-      - edge-net
-    depends_on:
-      - fastapi
 
 networks:
   edge-net:

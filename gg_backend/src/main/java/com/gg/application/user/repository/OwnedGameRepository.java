@@ -13,7 +13,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameId> {
+public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameId>, OwnedGameRepositoryCustom {
 
     List<OwnedGame> findByIdUserIdAndIdGameIdIn(Integer userId, Collection<Long> gameIds);
 
@@ -21,9 +21,7 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameI
         select new com.gg.application.user.dto.request.OwnedGameListInfoDto(
             g.id,
             g.gameName,
-            cast(function('round',
-                    coalesce( (select avg(r.rating) from Review r where r.game.id = g.id), 0
-            ), 1) as float),
+            coalesce(g.avgRating, 0.0f),
             g.likeCount,
             og.playtime2weeks,
             og.playtimeForever,
@@ -56,6 +54,7 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, OwnedGameI
            AND og.id.gameId = :#{#dto.gameId}
         """)
     int updateFromDto(@Param("dto") OwnedGameRequestDto dto);
+
 
     Optional<OwnedGame> findByUser_UserIdAndGame_Id(Integer userId, Long gameId);
 

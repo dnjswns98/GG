@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         '/api/v1/chat': {
-          target: env.VITE_CHAT_API_BASE_URL || 'https://3.38.180.144:8443',
+          target: env.VITE_CHAT_API_BASE_URL || 'http://3.38.180.144:8443',
           changeOrigin: true,
           secure: false,
         },

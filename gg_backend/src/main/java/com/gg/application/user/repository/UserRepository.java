@@ -19,4 +19,7 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update User u set u.tagFilterEnabled = :enabled where u.userId = :userId")
     int updateTagFilterEnabledByUserId(@Param("userId") Integer userId, @Param("enabled") boolean enabled);
+
+    @Query("select u.avatarUrl from User u where u.userId = :userId")
+    String findAvatarUrlByUserId(@Param("userId") Integer userId);
 }

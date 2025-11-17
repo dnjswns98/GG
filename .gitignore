@@ -6,6 +6,7 @@
 # IDE 설정
 .vscode/
 .idea/
+.codex/
 *.swp
 *.swo
 

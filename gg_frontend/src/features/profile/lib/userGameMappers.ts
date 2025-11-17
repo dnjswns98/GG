@@ -21,3 +21,14 @@ export const libraryItemToGame = (item: LibraryGameItem): Game =>
     average_playtime_forever: item.playtimeForever ?? 0,
     genres: item.genres ?? [],
   });
+
+export const dedupeGamesById = (list: Game[]): Game[] => {
+  const seen = new Set<number>();
+  return list.filter((game) => {
+    if (seen.has(game.game_id)) {
+      return false;
+    }
+    seen.add(game.game_id);
+    return true;
+  });
+};

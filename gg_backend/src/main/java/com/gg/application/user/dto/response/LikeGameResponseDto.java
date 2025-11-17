@@ -14,6 +14,7 @@ public class LikeGameResponseDto {
     private Integer gameFinalPrice;
     private Float rating;
     private String headerImage;
+    private Integer likeCount;
 
     private List<String> genres;
 }

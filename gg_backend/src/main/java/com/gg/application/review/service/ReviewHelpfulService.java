@@ -7,7 +7,7 @@ import com.gg.application.review.entity.ReviewHelpful;
 import com.gg.application.review.entity.ReviewHelpfulId;
 import com.gg.application.review.repository.ReviewHelpfulRepository;
 import com.gg.application.review.repository.ReviewRepository;
-import com.gg.application.user.repository.UserRepository;
+import com.gg.application.game.service.GameCacheService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
@@ -23,7 +23,7 @@ public class ReviewHelpfulService {
 
     private final ReviewHelpfulRepository reviewHelpfulRepository;
     private final ReviewRepository reviewRepository;
-    private final UserRepository userRepository;
+    private final GameCacheService gameCacheService;
 
     @Transactional
     public void addHelpful(Integer reviewId, Integer userId) {
@@ -55,8 +55,9 @@ public class ReviewHelpfulService {
 
         boolean enabled = true; // 기본 적용
         if (userId != null) {
-            // users.tag_filter_enabled: true면 "필터 적용"
-            enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+            // Redis 캐시에서 조회
+            Boolean cached = gameCacheService.getTagFilterEnabled(userId);
+            enabled = cached != null ? cached : true;
         }
 
         Page<ReviewHelpful> p = reviewHelpfulRepository.findMyHelpfulReviewsFiltered(userId, pageable, enabled);

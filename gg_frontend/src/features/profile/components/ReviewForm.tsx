@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Star } from 'lucide-react';
+import { Star, AlertCircle } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import type { ReviewRequest } from '@/features/profile/types';
 
@@ -10,6 +10,8 @@ interface ReviewFormProps {
   onCancel?: () => void;
   submitLabel?: string;
   isEdit?: boolean;
+  disabled?: boolean;
+  disabledMessage?: string;
 }
 
 const ReviewForm = ({
@@ -19,6 +21,8 @@ const ReviewForm = ({
   onCancel,
   submitLabel = '리뷰 작성',
   isEdit = false,
+  disabled = false,
+  disabledMessage = '',
 }: ReviewFormProps) => {
   const [content, setContent] = useState(initialContent);
   const [rating, setRating] = useState<number | null>(initialRating);
@@ -34,11 +38,6 @@ const ReviewForm = ({
       return;
     }
 
-    if (content.trim().length < 10) {
-      setError('리뷰 내용은 최소 10자 이상이어야 합니다.');
-      return;
-    }
-
     setLoading(true);
     setError(null);
 
@@ -50,7 +49,6 @@ const ReviewForm = ({
 
       await onSubmit(data);
 
-      // 성공 시 폼 초기화 (편집 모드가 아닐 때만)
       if (!isEdit) {
         setContent('');
         setRating(null);
@@ -66,20 +64,27 @@ const ReviewForm = ({
   const displayRating = hoveredRating !== null ? hoveredRating : rating;
 
   return (
-    <form onSubmit={handleSubmit} className="bg-surface p-4 rounded-lg border border-border">
+    <form onSubmit={handleSubmit} className={`bg-surface p-4 rounded-lg border border-border ${disabled ? 'opacity-60' : ''}`}>
+      {disabled && disabledMessage && (
+        <div className="flex items-center gap-2 p-3 mb-4 text-yellow-500 bg-yellow-500/10 rounded-md text-sm font-medium">
+          <AlertCircle className="w-4 h-4" />
+          {disabledMessage}
+        </div>
+      )}
       <div className="mb-4">
         <label className="block text-sm font-semibold text-primary mb-2">
-          평점 (선택사항)
+          평점
         </label>
         <div className="flex gap-1">
           {[1, 2, 3, 4, 5].map((star) => (
             <button
               key={star}
               type="button"
+              disabled={disabled}
               onClick={() => setRating(rating === star ? null : star)}
-              onMouseEnter={() => setHoveredRating(star)}
-              onMouseLeave={() => setHoveredRating(null)}
-              className="p-1 transition-transform hover:scale-110"
+              onMouseEnter={() => !disabled && setHoveredRating(star)}
+              onMouseLeave={() => !disabled && setHoveredRating(null)}
+              className={`p-1 transition-transform ${!disabled && 'hover:scale-110'} ${disabled ? 'cursor-not-allowed' : ''}`}
             >
               <Star
                 className={`w-6 h-6 ${
@@ -104,14 +109,15 @@ const ReviewForm = ({
         </label>
         <textarea
           value={content}
-          onChange={(e) => setContent(e.target.value)}
-          placeholder="게임에 대한 리뷰를 작성해주세요 (최소 10자)"
+          onChange={(e) => setContent(e.target.value.slice(0, 100))}
+          maxLength={100}
+          placeholder={disabled ? disabledMessage : "게임에 대한 리뷰를 작성해주세요 (최대 100자)"}
           rows={5}
-          className="w-full px-3 py-2 bg-muted rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-accent resize-none"
-          disabled={loading}
+          disabled={loading || disabled}
+          className={`w-full px-3 py-2 bg-muted rounded-md text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent ${disabled ? 'cursor-not-allowed text-muted-foreground' : ''}`}
         />
         <div className="text-xs text-muted-foreground mt-1">
-          {content.length}자
+          {content.length}/100자
         </div>
       </div>
 
@@ -124,7 +130,7 @@ const ReviewForm = ({
       <div className="flex gap-2">
         <Button
           type="submit"
-          disabled={loading || !content.trim()}
+          disabled={loading || !content.trim() || disabled}
           className="flex-1"
         >
           {loading ? '저장 중...' : submitLabel}

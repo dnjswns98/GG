@@ -16,6 +16,8 @@ import com.gg.application.user.entity.OwnedGame;
 import com.gg.application.user.entity.User;
 import com.gg.application.user.repository.OwnedGameRepository;
 import com.gg.application.user.repository.UserRepository;
+import com.gg.application.game.service.GameService;
+import com.gg.application.game.service.GameCacheService;
 import com.gg.common.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
@@ -39,12 +41,16 @@ public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final OwnedGameRepository ownedGameRepository;
     private final ReviewHelpfulRepository reviewHelpfulRepository;
+    private final GameService gameService;
+    private final GameCacheService gameCacheService;
 
     @Transactional
     public void createReview(Long gameId, Integer userId, ReviewRequestDto req) {
         if (req == null) throw new IllegalArgumentException("body is required");
         if (req.getContent() == null || req.getContent().isBlank())
             throw new IllegalArgumentException("내용이 있어야 합니다.");
+        if (req.getContent().length() > 100)
+            throw new IllegalArgumentException("리뷰 내용은 100자 이하여야 합니다.");
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("user not found"));
@@ -72,6 +78,9 @@ public class ReviewService {
 
         Review review = Review.of(user, game, req.getContent(), req.getRating(), playtimeHours);
         reviewRepository.save(review);
+
+        // 게임 평점 갱신
+        gameService.refreshGameRating(gameId);
     }
 
     @Transactional
@@ -83,15 +92,22 @@ public class ReviewService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "삭제 권한이 없습니다.");
         }
 
+        Long gameId = review.getGame().getId();
+
         reviewHelpfulRepository.deleteAllByReviewId(reviewId);
 
         reviewRepository.delete(review);
+
+        // 게임 평점 갱신
+        gameService.refreshGameRating(gameId);
     }
 
     @Transactional
     public void updateMyReview(Integer reviewId, Long gameId, Integer userId, ReviewRequestDto req){
         if (req.getContent() == null || req.getContent().isBlank())
             throw new IllegalArgumentException("내용이 있어야 합니다.");
+        if (req.getContent().length() > 100)
+            throw new IllegalArgumentException("리뷰 내용은 100자 이하여야 합니다.");
 
         Review review = reviewRepository.findByIdAndUser_UserId(reviewId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("리뷰가 없거나 권한이 없습니다."));
@@ -108,7 +124,16 @@ public class ReviewService {
 
         float playtimeHours = Math.round((ownedGame.getPlaytimeForever() / 60f) * 10f) / 10f;
 
+        // 평점이 변경되었는지 확인
+        boolean ratingChanged = req.getRating() != null && 
+                !req.getRating().equals(review.getRating());
+
         review.update(req.getContent(), req.getRating(), playtimeHours);
+
+        // 평점이 변경되었으면 갱신
+        if (ratingChanged) {
+            gameService.refreshGameRating(gameId);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -166,7 +191,9 @@ public class ReviewService {
         boolean enabled = true;
         if (userId == null) enabled = true;
         else {
-            enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+            // Redis 캐시에서 조회
+            Boolean cached = gameCacheService.getTagFilterEnabled(userId);
+            enabled = cached != null ? cached : true;
         }
 
         return reviewRepository.findMyReviewFiltered(userId, gameId, enabled)
@@ -194,7 +221,9 @@ public class ReviewService {
         boolean enabled = true;
         if (userId == null) enabled = true;
         else {
-            enabled = userRepository.findTagFilterEnabledByUserId(userId).orElse(true);
+            // Redis 캐시에서 조회
+            Boolean cached = gameCacheService.getTagFilterEnabled(userId);
+            enabled = cached != null ? cached : true;
         }
 
         // 내 리뷰 목록

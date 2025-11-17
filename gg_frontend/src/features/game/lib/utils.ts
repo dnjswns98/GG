@@ -45,4 +45,5 @@ export const gameListItemToGame = (item: GameListItem): Game =>
     game_final_price: item.gameFinalPrice,
     rating: item.rating,
     genres: item.genres,
+    game_description: item.explanation ?? '',
   });

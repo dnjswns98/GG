@@ -12,14 +12,16 @@ interface WishlistMutationPayload {
   headerImage?: string;
 }
 
+const EMPTY_WISHLIST: WishlistGameItem[] = [];
+
 export const useWishlist = () => {
   const queryClient = useQueryClient();
   const { isLoggedIn } = useAuth();
 
   const wishlistQuery = useQuery({
     queryKey: WISHLIST_QUERY_KEY,
-    queryFn: userApi.getWishlist,
-    staleTime: 1000 * 60,
+    queryFn: () => userApi.getWishlist(),
+    staleTime: 300000,
     enabled: isLoggedIn,
   });
 
@@ -106,7 +108,7 @@ export const useWishlist = () => {
   const isPending = addMutation.isPending || removeMutation.isPending;
 
   return {
-    wishlist: wishlistQuery.data ?? [],
+    wishlist: wishlistQuery.data ?? EMPTY_WISHLIST,
     isLoading: wishlistQuery.isLoading,
     isFetching: wishlistQuery.isFetching,
     error: wishlistQuery.error,

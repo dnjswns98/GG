@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
-import { X, Send } from 'lucide-react';
+import { X, Send, StopCircle } from 'lucide-react';
 import { chatApi } from '@/features/game/api/chatApi';
 import { useAuth } from '@/shared/contexts/AuthContext';
-import type { ChatMessage } from '@/features/game/types';
+import type { ChatMessage, SourceGame } from '@/features/game/types';
 
 interface ChatbotProps {
   onClose: () => void;
@@ -19,6 +19,9 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
   ]);
   const [inputMessage, setInputMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [streamingText, setStreamingText] = useState('');
+  const [streamingGames, setStreamingGames] = useState<SourceGame[]>([]);
+  const [abortController, setAbortController] = useState<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -27,7 +30,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, streamingText]);
 
   const handleSendMessage = async () => {
     if (!inputMessage.trim() || loading) return;
@@ -39,37 +42,103 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
     };
 
     setMessages((prev) => [...prev, userMessage]);
+    const currentInput = inputMessage;
     setInputMessage('');
     setLoading(true);
+    setStreamingText('');
+    setStreamingGames([]);
+
+    const controller = new AbortController();
+    setAbortController(controller);
+
+    let hasCompleted = false;
 
     try {
-      // Get user ID (use steam_id if available, otherwise user_id, or 'guest')
-      const userId = user?.steam_id?.toString() || user?.user_id?.toString() || 'guest';
+      const userId = user?.user_id?.toString() || user?.steam_id?.toString() || 'guest';
+      let accumulatedText = '';
+      let collectedGames: SourceGame[] = [];
 
-      const response = await chatApi.sendMessage(userId, inputMessage);
-
-      const assistantMessage: ChatMessage = {
-        role: 'assistant',
-        content: response.answer,
-        timestamp: new Date().toISOString(),
-        sourceGames: response.source_games,
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
+      await chatApi.streamMessage(
+        userId,
+        currentInput,
+        (chunk) => {
+          if (chunk.type === 'games' && chunk.data.games) {
+            collectedGames = chunk.data.games;
+            setStreamingGames(collectedGames);
+          } else if (chunk.type === 'token' && chunk.data.token) {
+            accumulatedText += chunk.data.token;
+            setStreamingText(accumulatedText);
+          } else if (chunk.type === 'done') {
+            if (hasCompleted) {
+              return;
+            }
+            hasCompleted = true;
+            const assistantMessage: ChatMessage = {
+              role: 'assistant',
+              content: accumulatedText || '응답을 생성하지 못했습니다.',
+              timestamp: new Date().toISOString(),
+              sourceGames: collectedGames.length > 0 ? collectedGames : undefined,
+            };
+            setMessages((prev) => [...prev, assistantMessage]);
+            setStreamingText('');
+            setStreamingGames([]);
+          } else if (chunk.type === 'error') {
+            throw new Error(chunk.data.message || '스트리밍 중 오류 발생');
+          }
+        },
+        (error) => {
+          console.error('Streaming error:', error);
+          const errorMessage: ChatMessage = {
+            role: 'assistant',
+            content: '죄송합니다. 메시지를 처리하는 중 오류가 발생했습니다. 다시 시도해주세요.',
+            timestamp: new Date().toISOString(),
+          };
+          setMessages((prev) => [...prev, errorMessage]);
+          setStreamingText('');
+          setStreamingGames([]);
+        },
+        controller.signal
+      );
     } catch (error) {
-      console.error('Failed to send message:', error);
-
-      const errorMessage: ChatMessage = {
-        role: 'assistant',
-        content: '죄송합니다. 메시지를 처리하는 중 오류가 발생했습니다. 다시 시도해주세요.',
-        timestamp: new Date().toISOString(),
-      };
-
-      setMessages((prev) => [...prev, errorMessage]);
+      if (error instanceof Error && error.name !== 'AbortError') {
+        console.error('Failed to send message:', error);
+        const errorMessage: ChatMessage = {
+          role: 'assistant',
+          content: '죄송합니다. 메시지를 처리하는 중 오류가 발생했습니다. 다시 시도해주세요.',
+          timestamp: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, errorMessage]);
+        setStreamingText('');
+        setStreamingGames([]);
+      }
     } finally {
       setLoading(false);
+      setAbortController(null);
     }
   };
+
+  const handleStopStreaming = () => {
+    if (abortController) {
+      abortController.abort();
+      setLoading(false);
+      setAbortController(null);
+      
+      // 부분 응답 저장
+      if (streamingText) {
+        const partialMessage: ChatMessage = {
+          role: 'assistant',
+          content: streamingText + ' (중단됨)',
+          timestamp: new Date().toISOString(),
+          sourceGames: streamingGames.length > 0 ? streamingGames : undefined,
+        };
+        setMessages((prev) => [...prev, partialMessage]);
+      }
+      
+      setStreamingText('');
+      setStreamingGames([]);
+    }
+  };
+
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -77,61 +146,190 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
     }
   };
 
+  const splitIntoBlocks = (text: string) => {
+    const lines = text.split('\n');
+    const blocks: string[] = [];
+    let current: string[] = [];
+
+    lines.forEach((line) => {
+      if (line.trim() === '') {
+        if (current.length > 0) {
+          blocks.push(current.join('\n').trim());
+          current = [];
+        }
+      } else {
+        current.push(line);
+      }
+    });
+
+    if (current.length > 0) {
+      blocks.push(current.join('\n').trim());
+    }
+
+    return blocks.filter((block) => block.length > 0);
+  };
+
+  const alignGamesWithContent = (text: string, games: SourceGame[]) => {
+    const blocks = splitIntoBlocks(text);
+    const usedBlockIndices = new Set<number>();
+
+    const aligned = games.map((game) => {
+      const matchIndex = blocks.findIndex(
+        (block, idx) =>
+          !usedBlockIndices.has(idx) &&
+          block.toLowerCase().includes(game.name.toLowerCase())
+      );
+
+      if (matchIndex !== -1) {
+        usedBlockIndices.add(matchIndex);
+        return { game, description: blocks[matchIndex] };
+      }
+
+      return { game, description: '' };
+    });
+
+    const remaining = blocks.filter((_, idx) => !usedBlockIndices.has(idx));
+
+    return { aligned, remaining };
+  };
+
+  const renderAssistantContent = (text: string, games: SourceGame[]) => {
+    const { aligned, remaining } = alignGamesWithContent(text, games);
+    return (
+      <div className="space-y-4">
+        {remaining.length > 0 && (
+          <div className="space-y-2">
+            {remaining.map((line, idx) => (
+              <p
+                key={`remaining-${idx}`}
+                className="text-sm leading-relaxed whitespace-pre-wrap"
+              >
+                {line}
+              </p>
+            ))}
+          </div>
+        )}
+        <div className="space-y-3">
+          {aligned.map(({ game, description }, idx) => (
+            <a
+              key={`${game.name}-${idx}`}
+              href={game.url}
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/5 border border-white/10 rounded-xl px-4 py-3 hover:bg-white/10 hover:border-blue-400/50 transition-colors group no-underline"
+            >
+              <div className="flex items-start gap-2 flex-1">
+                <span className="text-blue-300 font-semibold">{idx + 1}.</span>
+                <p className="text-sm leading-relaxed text-white whitespace-pre-wrap group-hover:text-blue-100">
+                  {description && description.length > 0
+                    ? description
+                    : `${game.name}에 대한 추천입니다.`}
+                </p>
+              </div>
+              <span className="text-blue-200 font-semibold text-sm whitespace-nowrap group-hover:text-blue-100">
+                {game.name} 바로가기 →
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="fixed bottom-4 right-4 w-96 bg-surface rounded-lg shadow-lg flex flex-col h-[600px] z-[9999]">
+    <div className="fixed bottom-4 right-4 w-[min(960px,calc(100vw-2rem))] bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/10 flex flex-col h-[min(720px,calc(100vh-2rem))] z-[9999] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)]">
       {/* Header */}
-      <div className="flex justify-between items-center p-4 border-b border-border">
-        <h3 className="text-lg font-bold">게임 추천 챗봇</h3>
+      <div className="flex justify-between items-center p-6 border-b border-white/10 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-t-2xl">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-white/30 bg-white/10 overflow-hidden flex items-center justify-center p-1">
+            <img
+              src="/chatbot.png"
+              alt="게임 추천 챗봇 아이콘"
+              className="w-full h-full object-contain"
+              loading="lazy"
+            />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-white">게임 추천 챗봇</h3>
+          </div>
+        </div>
         <button
           onClick={onClose}
-          className="text-muted-foreground hover:text-primary transition-colors"
+          className="text-white/70 hover:text-white transition-colors p-2 hover:bg-white/10 rounded-full"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gradient-to-b from-zinc-900/50 to-zinc-900/80 scrollbar-thin scrollbar-thumb-zinc-600 scrollbar-track-transparent hover:scrollbar-thumb-zinc-500">
         {messages.map((message, index) => (
           <div
             key={index}
             className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             <div
-              className={`max-w-[80%] rounded-lg p-3 ${message.role === 'user'
-                  ? 'bg-accent text-primary'
-                  : 'bg-muted text-foreground'
-                }`}
+              className={`${message.role === 'user' ? 'max-w-[70%]' : 'w-full max-w-full'} rounded-2xl p-3 shadow-lg ${
+                message.role === 'user'
+                  ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white ml-auto'
+                  : 'bg-white/10 backdrop-blur-sm text-white border border-white/20'
+              }`}
             >
-              <p className="text-sm whitespace-pre-wrap">{message.content}</p>
-
-              {/* Display game recommendations if available */}
-              {message.sourceGames && message.sourceGames.length > 0 && (
-                <div className="mt-3 space-y-2">
-                  <p className="text-xs font-semibold mb-2">추천 게임 목록:</p>
-                  {message.sourceGames.map((game, idx) => (
-                    <a
-                      key={idx}
-                      href={game.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block bg-surface rounded p-2 text-xs hover:bg-muted transition-colors"
-                    >
-                      <p className="font-semibold text-accent hover:underline">
-                        {game.name}
-                      </p>
-                    </a>
-                  ))}
-                </div>
+              {message.role === 'assistant' && message.sourceGames && message.sourceGames.length > 0 ? (
+                renderAssistantContent(message.content, message.sourceGames)
+              ) : (
+                <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
               )}
             </div>
           </div>
         ))}
 
-        {loading && (
+        {/* 스트리밍 중인 메시지 표시 */}
+        {loading && streamingText && (
           <div className="flex justify-start">
-            <div className="bg-muted text-foreground rounded-lg p-3">
-              <p className="text-sm">답변을 생성하고 있습니다...</p>
+            <div className="w-full max-w-full rounded-2xl p-3 shadow-lg bg-white/10 backdrop-blur-sm text-white border border-white/20">
+              {streamingGames.length > 0
+                ? renderAssistantContent(streamingText, streamingGames)
+                : <p className="text-sm leading-relaxed whitespace-pre-wrap">{streamingText}</p>}
+              
+              <div className="mt-2 flex items-center gap-2">
+                <div className="flex gap-1">
+                  <span
+                    className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"
+                    style={{ animationDelay: '0s' }}
+                  ></span>
+                  <span
+                    className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"
+                    style={{ animationDelay: '0.15s' }}
+                  ></span>
+                  <span
+                    className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"
+                    style={{ animationDelay: '0.3s' }}
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {loading && !streamingText && (
+          <div className="flex justify-start">
+            <div className="bg-white/10 backdrop-blur-sm text-white rounded-2xl p-4 border border-white/20 shadow-lg">
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-white/80">답변을 생성하고 있습니다</span>
+                <div className="flex gap-1 items-center">
+                  <span
+                    className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"
+                    style={{ animationDelay: '0s' }}
+                  ></span>
+                  <span
+                    className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"
+                    style={{ animationDelay: '0.15s' }}
+                  ></span>
+                  <span
+                    className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"
+                    style={{ animationDelay: '0.3s' }}
+                  ></span>
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -140,24 +338,33 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
       </div>
 
       {/* Input */}
-      <div className="p-4 border-t border-border">
-        <div className="flex gap-2">
+      <div className="p-6 border-t border-white/10 bg-zinc-900/80 rounded-b-2xl">
+        <div className="flex gap-3">
           <input
             type="text"
             value={inputMessage}
             onChange={(e) => setInputMessage(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="메시지를 입력하세요..."
+            placeholder="게임 추천을 요청해보세요"
             disabled={loading}
-            className="flex-1 px-3 py-2 bg-muted rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
+            className="flex-1 px-4 py-3 bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50 transition-all"
           />
-          <button
-            onClick={handleSendMessage}
-            disabled={loading || !inputMessage.trim()}
-            className="px-4 py-2 bg-accent text-primary rounded-md font-semibold hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Send className="w-4 h-4" />
-          </button>
+          {loading ? (
+            <button
+              onClick={handleStopStreaming}
+              className="px-4 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-xl font-semibold hover:from-red-700 hover:to-red-800 transition-all duration-200 shadow-lg hover:shadow-xl"
+            >
+              <StopCircle className="w-5 h-5" />
+            </button>
+          ) : (
+            <button
+              onClick={handleSendMessage}
+              disabled={!inputMessage.trim()}
+              className="px-4 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl font-semibold hover:from-blue-700 hover:to-blue-800 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl"
+            >
+              <Send className="w-5 h-5" />
+            </button>
+          )}
         </div>
       </div>
     </div>

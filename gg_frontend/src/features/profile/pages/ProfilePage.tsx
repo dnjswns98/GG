@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { Game } from '@/features/game/types';
@@ -9,12 +10,23 @@ import SkeletonCard from '@/shared/components/SkeletonCard';
 import EmptyState from '@/shared/components/EmptyState';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useLibrary } from '@/shared/contexts/LibraryContext';
-import { userApi } from '@/features/profile/api/userApi';
-import { reviewApi } from '@/features/profile/api/reviewApi';
-import { wishlistItemToGame, libraryItemToGame } from '@/features/profile/lib/userGameMappers';
+import { wishlistItemToGame, libraryItemToGame, dedupeGamesById } from '@/features/profile/lib/userGameMappers';
 import MyReviewCard from '@/features/profile/components/MyReviewCard';
 import MyLikedReviewCard from '@/features/profile/components/MyLikedReviewCard';
 import type { MyReviewListItem, MyLikedReviewItem, UserSummary } from '@/features/profile/types';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/shared/components/ui/pagination';
+import { useWishlist } from '@/features/profile/hooks/useWishlist';
+import { useMyReviews } from '@/features/profile/hooks/useMyReviews';
+import { useMyLikedReviews } from '@/features/profile/hooks/useMyLikedReviews';
+import { useUserSummary } from '@/features/profile/hooks/useUserSummary';
+import { userApi } from '@/features/profile/api/userApi';
 
 // 파이 차트 색상 배열
 const CHART_COLORS = ['#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#6366f1', '#14b8a6', '#f97316'];
@@ -38,6 +50,7 @@ type PieLabelProps = {
   fill?: string;
   percent?: number; // 0~1
   payload?: any;
+  hours?: number; // 시간 데이터
 };
 
 // 공통 캐시 키
@@ -101,7 +114,7 @@ const calculateAdjustedYPositions = (
 };
 
 const renderOuterLabel = (props: PieLabelProps, chartKey: string) => {
-  const { cx, cy, midAngle, outerRadius, name, value, index, fill, percent } = props;
+  const { cx, cy, midAngle, outerRadius, name, value, index, fill, percent, hours } = props;
 
   const isSmall = typeof percent === 'number' ? percent < 0.05 : value < 5;
   const labelRadius = isSmall ? outerRadius + 50 : outerRadius + 35;
@@ -123,10 +136,12 @@ const renderOuterLabel = (props: PieLabelProps, chartKey: string) => {
   const fontSize = isSmall ? 14 : 16;
   const fontWeight: 'normal' | 'bold' = isSmall ? 'normal' : 'bold';
 
-  const pctText =
-    typeof percent === 'number'
+  // hours가 있으면 시간으로, 없으면 % 로 표시
+  const labelText = typeof hours === 'number'
+    ? `${hours}시간`
+    : (typeof percent === 'number'
       ? `${(percent * 100).toFixed(1).replace(/\.0$/, '')}%`
-      : `${value}%`;
+      : `${value}%`);
 
   return (
     <g>
@@ -140,7 +155,7 @@ const renderOuterLabel = (props: PieLabelProps, chartKey: string) => {
         fontSize={fontSize}
         fontWeight={fontWeight}
       >
-        {`${name} ${pctText}`}
+        {`${name} ${labelText}`}
       </text>
     </g>
   );
@@ -155,74 +170,119 @@ const Profile = () => {
   const { user: authUser } = useAuth();
   const { isGameOwned } = useLibrary();
   const [wishlistGames, setWishlistGames] = useState<Game[]>([]);
-  const [libraryGames, setLibraryGames] = useState<Game[]>([]);
   const [myReviews, setMyReviews] = useState<MyReviewListItem[]>([]);
   const [myLikedReviews, setMyLikedReviews] = useState<MyLikedReviewItem[]>([]);
   const [userSummary, setUserSummary] = useState<UserSummary | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isSyncingLibrary, setIsSyncingLibrary] = useState(false);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [activeChartTab, setActiveChartTab] = useState<'owned' | 'total' | 'recent'>('owned');
+  const [myReviewsPage, setMyReviewsPage] = useState(0);
+  const [myReviewsTotalPages, setMyReviewsTotalPages] = useState(0);
+  const [likedReviewsPage, setLikedReviewsPage] = useState(0);
+  const [likedReviewsTotalPages, setLikedReviewsTotalPages] = useState(0);
+  const myReviewsRef = useRef<HTMLDivElement>(null);
+  const likedReviewsRef = useRef<HTMLDivElement>(null);
+
+  const shouldFetchLibrary = Boolean(authUser) && (!username || username === authUser?.user_name);
+  const {
+    data: fetchedLibraryGames = [],
+    isLoading: libraryLoading,
+    error: libraryFetchError,
+  } = useQuery<Game[]>({
+    queryKey: ['profileLibrary', authUser?.user_name],
+    queryFn: async () => {
+      const response = await userApi.getLibrary({
+        page: 0,
+        size: 50,
+        sort: 'ownedPlaytimeForever',
+        order: 'desc',
+      });
+      return dedupeGamesById(response.content.map(libraryItemToGame));
+    },
+    enabled: shouldFetchLibrary,
+    staleTime: 1000 * 60 * 5,
+  });
+  const libraryGames = fetchedLibraryGames;
 
   useEffect(() => {
-    const fetchProfileData = async () => {
-      if (!authUser) {
-        setIsAuthChecked(true);
-        setLoading(false);
-        return;
-      }
-
+    if (!authUser) {
       setIsAuthChecked(true);
-
-      if (username && username !== authUser.user_name) {
-        setError('본인 계정만 조회할 수 있습니다.');
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
       setError(null);
+      return;
+    }
 
-      try {
-        setIsSyncingLibrary(true);
-        await userApi.syncLibrary().catch(() => undefined);
-        setIsSyncingLibrary(false);
+    setIsAuthChecked(true);
 
-        const fetchLibraryWithRetry = async (retries = 3, delayMs = 700) => {
-          for (let attempt = 0; attempt < retries; attempt += 1) {
-            const libraryData = await userApi.getLibrary();
-            if (libraryData.length > 0 || attempt === retries - 1) {
-              return libraryData;
-            }
-            await new Promise((resolve) => setTimeout(resolve, delayMs));
-          }
-          return [];
-        };
-
-        const [wishlistData, libraryData, reviewsData, likedReviewsData, summaryData] = await Promise.all([
-          userApi.getWishlist(),
-          fetchLibraryWithRetry(),
-          reviewApi.getMyReviews(0, 5),
-          reviewApi.getMyHelpfulReviews(0, 5),
-          userApi.getUserSummary(),
-        ]);
-
-        setWishlistGames(wishlistData.map(wishlistItemToGame));
-        setLibraryGames(libraryData.map(libraryItemToGame));
-        setMyReviews(reviewsData.content || []);
-        setMyLikedReviews(likedReviewsData.content || []);
-        setUserSummary(summaryData);
-      } catch (err) {
-        console.error(err);
-        setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
-      } finally {
-        setLoading(false);
-        setIsSyncingLibrary(false);
-      }
-    };
-    fetchProfileData();
+    if (username && username !== authUser.user_name) {
+      setError('본인 계정만 조회할 수 있습니다.');
+    } else {
+      setError(null);
+    }
   }, [authUser, username]);
+
+  useEffect(() => {
+    if (libraryFetchError) {
+      console.error('Failed to load profile library:', libraryFetchError);
+      setError('프로필 데이터를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+    }
+  }, [libraryFetchError]);
+
+  const isProfileLoading = !isAuthChecked || (shouldFetchLibrary && libraryLoading);
+
+  // React Query 훅을 사용해 데이터 구독 (중복 호출 방지 + staleTime 적용)
+  const { wishlist } = useWishlist();
+  const { data: myReviewsPageData } = useMyReviews(myReviewsPage, 5);
+  const { data: likedReviewsPageData } = useMyLikedReviews(likedReviewsPage, 5);
+  const { data: userSummaryData } = useUserSummary();
+
+  // 훅 데이터가 갱신되면 화면 상태 반영
+  useEffect(() => {
+    setWishlistGames((prev) => {
+      const safeWishlist = Array.isArray(wishlist) ? wishlist : [];
+      const mapped = dedupeGamesById(safeWishlist.map(wishlistItemToGame));
+      if (prev.length === mapped.length && prev.every((game, idx) => game.game_id === mapped[idx].game_id)) {
+        return prev;
+      }
+      return mapped;
+    });
+  }, [wishlist]);
+
+  useEffect(() => {
+    if (myReviewsPageData) {
+      setMyReviews(myReviewsPageData.content || []);
+      setMyReviewsTotalPages(myReviewsPageData.totalPages || 0);
+    }
+  }, [myReviewsPageData]);
+
+  useEffect(() => {
+    if (likedReviewsPageData) {
+      setMyLikedReviews(likedReviewsPageData.content || []);
+      setLikedReviewsTotalPages(likedReviewsPageData.totalPages || 0);
+    }
+  }, [likedReviewsPageData]);
+
+  useEffect(() => {
+    if (userSummaryData) {
+      setUserSummary(userSummaryData);
+    }
+  }, [userSummaryData]);
+
+  /**
+   * 리뷰 페이지 변경 핸들러
+   */
+  const handleMyReviewsPageChange = (newPage: number) => {
+    setMyReviewsPage(newPage);
+    setTimeout(() => {
+      myReviewsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
+
+  const handleLikedReviewsPageChange = (newPage: number) => {
+    setLikedReviewsPage(newPage);
+    setTimeout(() => {
+      likedReviewsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
 
   /**
    * 게임 그리드를 렌더링하는 헬퍼 함수입니다.
@@ -239,7 +299,7 @@ const Profile = () => {
     getWishlistProps?: (game: Game) => Partial<GameCardWithWishlistProps>,
     showPlaytime: boolean = false,
   ) => {
-    if (loading) {
+    if (isProfileLoading) {
       return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
           {Array.from({ length: 5 }).map((_, i) => <SkeletonCard key={i} />)}
@@ -293,7 +353,7 @@ const Profile = () => {
     return <EmptyState message="프로필을 확인하려면 먼저 로그인해주세요." />;
   }
 
-  if (loading) {
+  if (isProfileLoading) {
     return <div className="text-muted-foreground">프로필 로딩 중...</div>;
   }
 
@@ -311,11 +371,6 @@ const Profile = () => {
         libraryCount={libraryGames.length}
         userSummary={userSummary || undefined}
       />
-      {isSyncingLibrary && (
-        <p className="mt-4 text-sm text-muted-foreground">
-          스팀 라이브러리를 최신화하는 중입니다. 잠시만 기다려주세요.
-        </p>
-      )}
       <div className="mt-12">
         {userSummary && userSummary.ownedGenreRatio.length > 0 && (
           <Section title="활동 통계">
@@ -417,14 +472,14 @@ const Profile = () => {
                           cx="50%"
                           cy="50%"
                           outerRadius={150}
-                          label={(p) => renderOuterLabel(p as PieLabelProps, key)}
+                          label={(p) => renderOuterLabel({ ...(p as PieLabelProps), hours: (p as any).hours }, key)}
                           labelLine={false}
                         >
                           {totalData.map((_, index) => (
                             <Cell key={`cell-total-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                           ))}
                         </Pie>
-                        <Tooltip formatter={(v: number, n: string, item: any) => [`${v}% (${item?.payload?.hours ?? 0}시간)`, n]} />
+                        <Tooltip formatter={(v: number, n: string) => [`${v}%`, n]} />
                         <Legend />
                       </PieChart>
                     </ResponsiveContainer>
@@ -458,14 +513,14 @@ const Profile = () => {
                           cx="50%"
                           cy="50%"
                           outerRadius={150}
-                          label={(p) => renderOuterLabel(p as PieLabelProps, key)}
+                          label={(p) => renderOuterLabel({ ...(p as PieLabelProps), hours: (p as any).hours }, key)}
                           labelLine={false}
                         >
                           {recentData.map((_, index) => (
                             <Cell key={`cell-recent-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                           ))}
                         </Pie>
-                        <Tooltip formatter={(v: number, n: string, item: any) => [`${v}% (${item?.payload?.hours ?? 0}시간)`, n]} />
+                        <Tooltip formatter={(v: number, n: string) => [`${v}%`, n]} />
                         <Legend />
                       </PieChart>
                     </ResponsiveContainer>
@@ -501,32 +556,98 @@ const Profile = () => {
               true,
             )}
           </Section>
-          <Section title="내가 쓴 리뷰">
-            {loading ? (
-              <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
-            ) : myReviews.length === 0 ? (
-              <EmptyState message="아직 작성한 리뷰가 없습니다." />
-            ) : (
-              <div className="space-y-3">
-                {myReviews.map((review) => (
-                  <MyReviewCard key={review.reviewId} review={review} />
-                ))}
-              </div>
-            )}
-          </Section>
-          <Section title="도움돼요 누른 리뷰">
-            {loading ? (
-              <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
-            ) : myLikedReviews.length === 0 ? (
-              <EmptyState message="아직 도움돼요를 누른 리뷰가 없습니다." />
-            ) : (
-              <div className="space-y-3">
-                {myLikedReviews.map((review) => (
-                  <MyLikedReviewCard key={review.reviewId} review={review} />
-                ))}
-              </div>
-            )}
-          </Section>
+          <div ref={myReviewsRef}>
+            <Section title="내가 쓴 리뷰">
+              {isProfileLoading ? (
+                <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
+              ) : myReviews.length === 0 ? (
+                <EmptyState message="아직 작성한 리뷰가 없습니다." />
+              ) : (
+                <>
+                  <div className="space-y-3">
+                    {myReviews.map((review) => (
+                      <MyReviewCard key={review.reviewId} review={review} />
+                    ))}
+                  </div>
+                  {myReviewsTotalPages > 1 && (
+                    <Pagination className="mt-6">
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious
+                            onClick={() => handleMyReviewsPageChange(Math.max(0, myReviewsPage - 1))}
+                            className={myReviewsPage === 0 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                          />
+                        </PaginationItem>
+                        {Array.from({ length: myReviewsTotalPages }, (_, i) => (
+                          <PaginationItem key={i}>
+                            <PaginationLink
+                              onClick={() => handleMyReviewsPageChange(i)}
+                              isActive={myReviewsPage === i}
+                              className="cursor-pointer"
+                            >
+                              {i + 1}
+                            </PaginationLink>
+                          </PaginationItem>
+                        ))}
+                        <PaginationItem>
+                          <PaginationNext
+                            onClick={() => handleMyReviewsPageChange(Math.min(myReviewsTotalPages - 1, myReviewsPage + 1))}
+                            className={myReviewsPage >= myReviewsTotalPages - 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  )}
+                </>
+              )}
+            </Section>
+          </div>
+          <div ref={likedReviewsRef}>
+            <Section title="도움돼요 누른 리뷰">
+              {isProfileLoading ? (
+                <div className="text-muted-foreground">리뷰를 불러오는 중...</div>
+              ) : myLikedReviews.length === 0 ? (
+                <EmptyState message="아직 도움돼요를 누른 리뷰가 없습니다." />
+              ) : (
+                <>
+                  <div className="space-y-3">
+                    {myLikedReviews.map((review) => (
+                      <MyLikedReviewCard key={review.reviewId} review={review} />
+                    ))}
+                  </div>
+                  {likedReviewsTotalPages > 1 && (
+                    <Pagination className="mt-6">
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious
+                            onClick={() => handleLikedReviewsPageChange(Math.max(0, likedReviewsPage - 1))}
+                            className={likedReviewsPage === 0 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                          />
+                        </PaginationItem>
+                        {Array.from({ length: likedReviewsTotalPages }, (_, i) => (
+                          <PaginationItem key={i}>
+                            <PaginationLink
+                              onClick={() => handleLikedReviewsPageChange(i)}
+                              isActive={likedReviewsPage === i}
+                              className="cursor-pointer"
+                            >
+                              {i + 1}
+                            </PaginationLink>
+                          </PaginationItem>
+                        ))}
+                        <PaginationItem>
+                          <PaginationNext
+                            onClick={() => handleLikedReviewsPageChange(Math.min(likedReviewsTotalPages - 1, likedReviewsPage + 1))}
+                            className={likedReviewsPage >= likedReviewsTotalPages - 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  )}
+                </>
+              )}
+            </Section>
+          </div>
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
-import { useSearchParams } from 'react-router-dom';
+import { useMemo } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Game, GameListItem } from '@/features/game/types';
 import { gameApi } from '@/features/game/api/gameApi';
@@ -9,6 +10,8 @@ import EmptyState from '@/shared/components/EmptyState';
 import FilterBar from '@/features/game/components/FilterBar';
 import { Button } from '@/shared/components/ui/button';
 import { getSafeList } from '@/shared/lib/utils';
+import { buildSearchParamsKey } from '@/shared/lib/queryKey';
+import { useLibrary } from '@/shared/contexts/LibraryContext';
 
 /**
  * 백엔드 GameListItem을 프론트엔드 Game 타입으로 변환합니다.
@@ -43,23 +46,33 @@ const gameListItemToGame = (item: GameListItem): Game => ({
  * 필터에 따라 게임을 검색하고 결과를 표시합니다.
  */
 const AllGamesPage = () => {
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { filters } = useQueryParams();
+  const { isGameOwned } = useLibrary();
   const pageParam = searchParams.get('page');
   const page = pageParam ? parseInt(pageParam, 10) : 0;
 
+  const queryKey = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return ['games', 'all', buildSearchParamsKey(params)] as const;
+  }, [location.search]);
+
   const { data, isPending, isFetching } = useQuery({
-    queryKey: ['games', 'all', searchParams.toString()],
+    queryKey,
     queryFn: () => gameApi.getGames({
       size: 24,
       page,
-      ...filters
+      ...filters,
+      sort: filters.sort || 'releaseDate',
+      order: filters.order || 'desc',
     }),
     placeholderData: keepPreviousData,
   });
 
   const games = getSafeList<GameListItem>(data).map(gameListItemToGame);
   const totalPages = data?.totalPages ?? 0;
+  const totalElements = data?.totalElements ?? 0;
   const currentPage = data?.page ?? page;
   const hasNext = data?.hasNext ?? false;
   const hasPrevious = data?.hasPrevious ?? false;
@@ -77,7 +90,14 @@ const AllGamesPage = () => {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-4">전체 게임</h1>
+      <h1 className="text-3xl font-bold mb-4">
+        전체 게임
+        {totalElements > 0 && (
+          <span className="text-lg font-normal text-muted-foreground ml-2">
+            ({totalElements.toLocaleString()}개)
+          </span>
+        )}
+      </h1>
       <FilterBar />
 
       {isInitialLoading ? (
@@ -91,7 +111,7 @@ const AllGamesPage = () => {
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6 mt-8">
             {games.map(game => (
-              <GameCardWithWishlist key={game.game_id} game={game} />
+              <GameCardWithWishlist key={game.game_id} game={game} isOwned={isGameOwned(game.game_id)} />
             ))}
           </div>
 

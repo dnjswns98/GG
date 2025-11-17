@@ -1,12 +1,19 @@
-import { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from '@/shared/components/ui/button';
-import ReviewItem from './ReviewItem';
-import ReviewForm from './ReviewForm';
-import { reviewApi, type GetReviewsParams } from '@/features/profile/api/reviewApi';
-import type { ReviewListItem, ReviewRequest, MyReviewResponse } from '@/features/profile/types';
-import { useAuth } from '@/shared/contexts/AuthContext';
-import { useLibrary } from '@/shared/contexts/LibraryContext';
+import { useState, useEffect } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import ReviewItem from "./ReviewItem";
+import ReviewForm from "./ReviewForm";
+import {
+  reviewApi,
+  type GetReviewsParams,
+} from "@/features/profile/api/reviewApi";
+import type {
+  ReviewListItem,
+  ReviewRequest,
+  MyReviewResponse,
+} from "@/features/profile/types";
+import { useAuth } from "@/shared/contexts/AuthContext";
+import { useLibrary } from "@/shared/contexts/LibraryContext";
 
 interface ReviewListProps {
   gameId: number;
@@ -23,10 +30,12 @@ const ReviewList = ({ gameId }: ReviewListProps) => {
 
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
-  const [sort, setSort] = useState<'helpful' | 'rating' | 'playtime' | 'createdAt'>('helpful');
-
-  const [showForm, setShowForm] = useState(false);
-  const [editingReview, setEditingReview] = useState<ReviewListItem | null>(null);
+  const [sort, setSort] = useState<
+    "helpful" | "rating" | "playtime" | "createdAt"
+  >("helpful");
+  const [editingReview, setEditingReview] = useState<ReviewListItem | null>(
+    null
+  );
 
   useEffect(() => {
     fetchReviews();
@@ -42,17 +51,17 @@ const ReviewList = ({ gameId }: ReviewListProps) => {
     try {
       const params: GetReviewsParams = {
         page,
-        size: 10,
+        size: 5,
         sort,
-        order: 'desc',
+        order: "desc",
       };
 
       const data = await reviewApi.getGameReviews(gameId, params);
       setReviews(data.content);
       setTotalPages(data.totalPages);
     } catch (err) {
-      console.error('Failed to fetch reviews:', err);
-      setError('리뷰를 불러오는데 실패했습니다.');
+      console.error("Failed to fetch reviews:", err);
+      setError("리뷰를 불러오는데 실패했습니다.");
     } finally {
       setLoading(false);
     }
@@ -63,16 +72,14 @@ const ReviewList = ({ gameId }: ReviewListProps) => {
       const data = await reviewApi.getMyReview(gameId);
       setMyReview(data);
     } catch (err: any) {
-      // 404는 내 리뷰가 없는 경우이므로 에러 무시
       if (err.response?.status !== 404) {
-        console.error('Failed to fetch my review:', err);
+        console.error("Failed to fetch my review:", err);
       }
     }
   };
 
   const handleCreateReview = async (data: ReviewRequest) => {
     await reviewApi.createReview(gameId, data);
-    setShowForm(false);
     await fetchMyReview();
     await fetchReviews();
   };
@@ -86,15 +93,15 @@ const ReviewList = ({ gameId }: ReviewListProps) => {
   };
 
   const handleDeleteReview = async (reviewId: number) => {
-    if (!confirm('리뷰를 삭제하시겠습니까?')) return;
+    if (!confirm("리뷰를 삭제하시겠습니까?")) return;
 
     try {
       await reviewApi.deleteReview(reviewId);
       setMyReview(null);
       await fetchReviews();
     } catch (err) {
-      console.error('Failed to delete review:', err);
-      alert('리뷰 삭제에 실패했습니다.');
+      console.error("Failed to delete review:", err);
+      alert("리뷰 삭제에 실패했습니다.");
     }
   };
 
@@ -108,7 +115,6 @@ const ReviewList = ({ gameId }: ReviewListProps) => {
 
   const handleEdit = (review: ReviewListItem) => {
     setEditingReview(review);
-    setShowForm(false);
   };
 
   const handleCancelEdit = () => {
@@ -117,6 +123,7 @@ const ReviewList = ({ gameId }: ReviewListProps) => {
 
   return (
     <div className="space-y-4">
+      {/* 상단 헤더 (리뷰 제목 및 정렬) */}
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-bold text-primary">리뷰</h3>
         <div className="flex gap-2">
@@ -136,76 +143,74 @@ const ReviewList = ({ gameId }: ReviewListProps) => {
         </div>
       </div>
 
-      {isLoggedIn && !myReview && !showForm && !editingReview && (
-        <>
-          {isGameOwned(gameId) ? (
-            <Button onClick={() => setShowForm(true)} className="w-full">
-              리뷰 작성하기
-            </Button>
-          ) : (
-            <div className="p-3 bg-muted rounded-lg text-center">
-              <p className="text-sm text-muted-foreground">
-                이 게임을 보유해야 리뷰를 작성할 수 있습니다.
-              </p>
+      {/* 내 리뷰 영역 (작성 폼 OR 내 리뷰 확인 OR 수정 폼) */}
+      {isLoggedIn && (
+        <div className="mb-6">
+          {editingReview ? (
+            // 1. 수정 중일 때
+            <ReviewForm
+              initialContent={editingReview.content}
+              initialRating={editingReview.rating}
+              onSubmit={handleUpdateReview}
+              onCancel={handleCancelEdit}
+              submitLabel="리뷰 수정"
+              isEdit
+            />
+          ) : myReview ? (
+            // 2. 이미 리뷰를 작성했을 때 (내 리뷰 보여주기)
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-2">
+                내 리뷰
+              </h4>
+              <ReviewItem
+                review={{
+                  reviewId: myReview.reviewId,
+                  authorId: user?.user_id || 0,
+                  authorName: myReview.authorName,
+                  gameId,
+                  content: myReview.content,
+                  rating: myReview.rating,
+                  playtime: myReview.playtime,
+                  helpfulCount: myReview.helpfulCount,
+                  myHelpful: myReview.myHelpful,
+                  createdAt: myReview.createdAt,
+                }}
+                onEdit={handleEdit}
+                onDelete={handleDeleteReview}
+                onToggleHelpful={handleToggleHelpful}
+              />
             </div>
+          ) : (
+            // 3. 리뷰가 없을 때 (항상 작성 폼 노출, 보유 여부에 따라 disabled 처리)
+            <ReviewForm
+              onSubmit={handleCreateReview}
+              disabled={!isGameOwned(gameId)}
+              disabledMessage="이 게임을 보유해야 리뷰를 작성할 수 있습니다."
+            />
           )}
-        </>
-      )}
-
-      {showForm && (
-        <ReviewForm
-          onSubmit={handleCreateReview}
-          onCancel={() => setShowForm(false)}
-          submitLabel="리뷰 작성"
-        />
-      )}
-
-      {editingReview && (
-        <ReviewForm
-          initialContent={editingReview.content}
-          initialRating={editingReview.rating}
-          onSubmit={handleUpdateReview}
-          onCancel={handleCancelEdit}
-          submitLabel="리뷰 수정"
-          isEdit
-        />
-      )}
-
-      {myReview && !editingReview && (
-        <div>
-          <h4 className="text-sm font-semibold text-primary mb-2">내 리뷰</h4>
-          <ReviewItem
-            review={{
-              reviewId: myReview.reviewId,
-              authorId: user?.user_id || 0,
-              authorName: myReview.authorName,
-              gameId,
-              content: myReview.content,
-              rating: myReview.rating,
-              playtime: myReview.playtime,
-              helpfulCount: myReview.helpfulCount,
-              myHelpful: myReview.myHelpful,
-              createdAt: myReview.createdAt,
-            }}
-            onEdit={handleEdit}
-            onDelete={handleDeleteReview}
-            onToggleHelpful={handleToggleHelpful}
-          />
         </div>
       )}
 
+      {/* 에러 메시지 */}
       {error && (
-        <div className="p-3 bg-red-500/20 text-red-500 rounded text-sm">{error}</div>
+        <div className="p-3 bg-red-500/20 text-red-500 rounded text-sm">
+          {error}
+        </div>
       )}
 
-      {loading && <p className="text-center text-muted-foreground">로딩 중...</p>}
+      {/* 로딩 상태 */}
+      {loading && (
+        <p className="text-center text-muted-foreground">로딩 중...</p>
+      )}
 
+      {/* 리뷰가 없을 때 안내 */}
       {!loading && reviews.length === 0 && (
         <p className="text-center text-muted-foreground py-8">
           아직 작성된 리뷰가 없습니다.
         </p>
       )}
 
+      {/* 다른 사람들의 리뷰 목록 */}
       <div className="space-y-3">
         {reviews
           .filter((review) => review.reviewId !== myReview?.reviewId)
@@ -218,12 +223,13 @@ const ReviewList = ({ gameId }: ReviewListProps) => {
           ))}
       </div>
 
+      {/* 페이지네이션 */}
       {totalPages > 1 && (
         <div className="flex justify-center items-center gap-2 mt-6">
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setPage(p => Math.max(0, p - 1))}
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
             disabled={page === 0}
           >
             <ChevronLeft className="w-4 h-4" />
@@ -234,7 +240,7 @@ const ReviewList = ({ gameId }: ReviewListProps) => {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
+            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
             disabled={page >= totalPages - 1}
           >
             <ChevronRight className="w-4 h-4" />

@@ -2,7 +2,7 @@ import axios from "axios";
 
 export const api = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL,
-    timeout: 10000,
+    timeout: 30000, // 30초로 증가 (캐시 무효화 작업 대기)
     paramsSerializer: (params) => {
         const searchParams = new URLSearchParams();
         for (const key in params) {

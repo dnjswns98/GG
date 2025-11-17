@@ -98,6 +98,7 @@ export interface Game {
   supported_languages?: string[];
   screenshots?: string[];
   movies?: string[];
+  rank?: number;
 }
 
 export interface GameFilters {
@@ -132,6 +133,7 @@ export interface GameListItem {
   rating: number;
   genres: string[];
   headerImage?: string;
+  explanation?: string;
 }
 
 export type GameListResponse = PageResponse<GameListItem>;
@@ -146,9 +148,9 @@ export interface PaginatedGames {
 
 // Chatbot types
 export interface SourceGame {
-       name: string;
-       url: string;
-     }
+  name: string;
+  url: string;
+}
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
@@ -169,26 +171,27 @@ export interface ChatResponse {
 }
 
 // Akinator types
-export interface AkinatorQuestion {
-  id: number;
-  content: string;
-}
-
 export interface AkinatorAnswer {
   id: number;
   content: string;
 }
 
-export interface AkinatorResult {
-  gameName: string;
-  headerImage: string;
+export interface AkinatorQuestion {
+  id: number;
+  content: string;
+  answers: AkinatorAnswer[];
 }
 
-export interface AkinatorQuestionResponse {
-  isLastStep: boolean;
-  questions: AkinatorQuestion | null;
-  answer: AkinatorAnswer[] | null;
-  result: AkinatorResult | null;
+export interface AkinatorUserAnswer {
+  questionId: number;
+  answerId: number;
+}
+
+export interface AkinatorResult {
+  gameId?: number;
+  gameName: string;
+  headerImage?: string;
+  gamePrice?: number;
 }
 
 
@@ -249,4 +252,32 @@ export interface SimilarApiResponse {
   items: SimilarGameItem[];
 }
 
+export interface PlayerRankingGameItem {
+  gameId: number;
+  playerCount: number;
+  rank: number;
+  gameName: string;
+  gameInitialPrice: number;
+  gameDiscount: number;
+  gameFinalPrice: number;
+  rating: number;
+  headerImage: string;
+  genres: string[];
+}
 
+export type PlayerRankingApiResponse = PageResponse<PlayerRankingGameItem>;
+
+export interface GetPlayerRankingsParams {
+  group?: 'top100' | 'top500' | 'top1000' | 'all';
+  page?: number;
+  size?: number;
+}
+
+export interface StreamChunk {
+  type: 'games' | 'token' | 'done' | 'error';
+  data: {
+    games?: SourceGame[];
+    token?: string;
+    message?: string;
+  };
+}

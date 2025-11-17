@@ -65,6 +65,9 @@ public class Game {
     @Column(name = "peak_ccu")
     private Integer peakCcu;
 
+    @Column(name = "avg_rating", nullable = false, columnDefinition = "float default 0.0")
+    private Float avgRating;
+
     @Column(name = "like_count", columnDefinition = "int default 0")
     private Integer likeCount;
 

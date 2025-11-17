@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, createContext, useContext, type ReactNode } from 'react';
 import { setAccessToken as setApiAccessToken } from '@/shared/api/client';
 import type { User } from '@/features/profile/types';
+import { userApi } from '@/features/profile/api/userApi';
 
 interface AuthContextType {
   user: User | null;
@@ -127,6 +128,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (resolvedUser) {
         setUser(resolvedUser);
         localStorage.setItem('user', JSON.stringify(resolvedUser));
+
+        // 프로필 이미지 가져오기 (중복 호출 방지)
+        // - React StrictMode 개발 환경에서 마운트가 두 번 일어나면서 중복 호출될 수 있어
+        //   전역 플래그와 로컬 저장 사용자에 avatarUrl 존재 여부로 가드합니다.
+        if (cookieAccessToken) {
+          const g = globalThis as any;
+          const currentUserId = resolvedUser.user_id;
+          const alreadyHasAvatar = Boolean((resolvedUser as any).avatarUrl);
+          const fetchedForSameUser = g.__avatarFetchedForUserId === currentUserId;
+          const fetchInProgress = g.__avatarFetchInProgress === true;
+
+          if (!alreadyHasAvatar && !fetchedForSameUser && !fetchInProgress) {
+            g.__avatarFetchInProgress = true;
+            try {
+              const avatarData = await userApi.getAvatar();
+              const updatedUser = { ...resolvedUser, avatarUrl: avatarData.avatarUrl };
+              setUser(updatedUser);
+              localStorage.setItem('user', JSON.stringify(updatedUser));
+              g.__avatarFetchedForUserId = currentUserId;
+            } catch (error) {
+              console.warn('Failed to fetch avatar:', error);
+            } finally {
+              g.__avatarFetchInProgress = false;
+            }
+          }
+        }
       }
 
     };
@@ -147,6 +174,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (finalUser) {
         setUser(finalUser);
         localStorage.setItem('user', JSON.stringify(finalUser));
+
+        // 라이브러리 동기화 트리거 (백그라운드)
+        userApi.syncLibrary().catch((error) => {
+          console.warn('Failed to sync library during login:', error);
+        });
       } else {
         console.warn('Unable to determine user information during login');
       }
