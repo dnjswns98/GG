@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/components/ui/button';
 import { useAuth } from '@/shared/contexts/AuthContext';
@@ -27,6 +27,7 @@ const Akinator = () => {
   const [userAnswers, setUserAnswers] = useState<AkinatorUserAnswer[]>([]);
   const [result, setResult] = useState<AkinatorResult | null>(null);
   const [showQuestion, setShowQuestion] = useState(false);
+  const prevQuestionIndexRef = useRef(0);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -36,9 +37,16 @@ const Akinator = () => {
 
   useEffect(() => {
     if (quizStarted && questions[currentQuestionIndex]) {
-      setShowQuestion(false);
-      const timer = setTimeout(() => setShowQuestion(true), 100);
-      return () => clearTimeout(timer);
+      const prevIndex = prevQuestionIndexRef.current;
+      prevQuestionIndexRef.current = currentQuestionIndex;
+
+      if (currentQuestionIndex > prevIndex) {
+        setShowQuestion(false);
+        const timer = setTimeout(() => setShowQuestion(true), 80);
+        return () => clearTimeout(timer);
+      }
+
+      setShowQuestion(true);
     }
   }, [currentQuestionIndex, quizStarted, questions]);
 
@@ -94,6 +102,12 @@ const Akinator = () => {
     }
   };
 
+  const handlePreviousQuestion = () => {
+    if (currentQuestionIndex === 0 || isAwaitingResult) return;
+    setError(null);
+    setCurrentQuestionIndex((prev) => Math.max(prev - 1, 0));
+  };
+
   const handleReset = () => {
     setQuestions([]);
     setQuizStarted(false);
@@ -118,8 +132,11 @@ const Akinator = () => {
 
   const totalQuestions = questions.length;
   const currentQuestion = questions[currentQuestionIndex];
-  const answeredCount = userAnswers.length;
+  const hasCurrentAnswer = currentQuestion
+    ? userAnswers.some((answer) => answer.questionId === currentQuestion.id)
+    : false;
   const hasResult = Boolean(result);
+  const canGoPrevious = quizStarted && currentQuestionIndex > 0;
 
   const activeDetectiveImage = hasResult
     ? DETECTIVE_VARIANTS.searching
@@ -132,7 +149,10 @@ const Akinator = () => {
   const progressPercent = hasResult
     ? 100
     : totalQuestions > 0
-      ? Math.min((answeredCount / totalQuestions) * 100, quizStarted ? 99 : 0)
+      ? Math.min(
+          ((currentQuestionIndex + (hasCurrentAnswer ? 1 : 0)) / totalQuestions) * 100,
+          quizStarted ? 99 : 0,
+        )
       : 0;
 
   const renderAnimatedContent = () => {
@@ -293,12 +313,23 @@ const Akinator = () => {
               </div>
 
               {/* 하단 버튼 */}
-              <button
-                onClick={handleReset}
-                className="mt-8 w-full rounded-2xl bg-white/5 px-5 py-3 text-sm text-white/60 transition-all duration-300 hover:bg-white/10 hover:text-white"
-              >
-                🔙 처음으로 돌아가기
-              </button>
+              <div className="mt-8 flex gap-3">
+                {canGoPrevious && (
+                  <button
+                    onClick={handlePreviousQuestion}
+                    disabled={loading}
+                    className="w-full rounded-2xl bg-white/5 px-5 py-3 text-sm text-white/70 transition-all duration-300 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    ⬅️ 이전 질문으로
+                  </button>
+                )}
+                <button
+                  onClick={handleReset}
+                  className={`w-full rounded-2xl bg-white/5 px-5 py-3 text-sm text-white/60 transition-all duration-300 hover:bg-white/10 hover:text-white ${canGoPrevious ? '' : 'flex-1'}`}
+                >
+                  🔙 처음으로 돌아가기
+                </button>
+              </div>
             </div>
           </div>
 
