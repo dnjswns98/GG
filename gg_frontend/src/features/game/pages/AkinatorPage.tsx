@@ -198,7 +198,7 @@ const Akinator = () => {
                   <img
                     src={result.headerImage}
                     alt={result.gameName}
-                    className="h-36 lg:h-28 w-full object-cover transition-transform duration-300 hover:scale-105"
+                    className="h-auto w-full object-contain bg-black/30"
                   />
                 </div>
               )}
@@ -244,7 +244,7 @@ const Akinator = () => {
           </div>
 
           {/* 캐릭터 - 우측 */}
-          <div className="relative animate-[bounce_2s_ease-in-out_infinite] flex-shrink-0 w-full lg:w-auto flex justify-center lg:justify-center">
+          <div className="relative flex-shrink-0 w-full lg:w-auto flex justify-center lg:justify-center">
             <img
               src={activeDetectiveImage}
               alt="꼬마 탐정"
@@ -351,7 +351,7 @@ const Akinator = () => {
           </div>
 
           {/* 캐릭터 - 우측 */}
-          <div className="relative animate-[bounce_1s_ease-in-out_infinite] flex-shrink-0 w-full lg:w-auto flex justify-center lg:justify-center">
+          <div className="relative flex-shrink-0 w-full lg:w-auto flex justify-center lg:justify-center">
             <img
               src={activeDetectiveImage}
               alt="꼬마 탐정"
