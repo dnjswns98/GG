@@ -20,6 +20,11 @@ class Settings(BaseSettings):
 
     ART_DIR: str = "app/data/artifacts"
 
+    # Training schedule (Cron format: minute hour day month day_of_week)
+    # 매일 03:30 KST에 학습 실행
+    TRAIN_SCHEDULE_HOUR: int = 3
+    TRAIN_SCHEDULE_MINUTE: int = 30
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",
