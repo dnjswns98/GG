@@ -83,7 +83,14 @@ const ProfileWishlist = () => {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-8">{displayName}님의 위시리스트</h1>
+      <h1 className="text-3xl font-bold mb-8">
+        {displayName}님의 위시리스트
+        {games.length > 0 && (
+          <span className="text-lg font-normal text-muted-foreground ml-2">
+            ({games.length.toLocaleString()}개)
+          </span>
+        )}
+      </h1>
       {games.length > 0 ? (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-6">

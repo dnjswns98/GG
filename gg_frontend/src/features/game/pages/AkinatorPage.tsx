@@ -14,11 +14,7 @@ const DETECTIVE_VARIANTS = {
   running: '/akinator/Conan_run.png',
 } as const;
 
-const DECORATIVE_DETECTIVES = [
-  DETECTIVE_VARIANTS.thinking,
-  DETECTIVE_VARIANTS.searching,
-  DETECTIVE_VARIANTS.running,
-];
+
 const Akinator = () => {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
@@ -280,17 +276,7 @@ const Akinator = () => {
         <div className="absolute left-0 top-0 h-[120%] w-[120%] -translate-x-[15%] -translate-y-[20%] bg-[radial-gradient(circle,rgba(255,255,255,0.08),transparent_60%)] opacity-40" />
         <div className="absolute right-0 bottom-0 h-[130%] w-[130%] translate-x-[18%] translate-y-[15%] bg-[radial-gradient(circle,rgba(12,124,255,0.18),transparent_70%)] opacity-45" />
       </div>
-      <div className="pointer-events-none absolute inset-0 opacity-50">
-        <div className="absolute left-6 top-16 hidden rotate-3 lg:block">
-          <img src={DECORATIVE_DETECTIVES[0]} alt="꾸밈 탐정" className="w-40 opacity-70 blur-[0.5px]" />
-        </div>
-        <div className="absolute right-8 top-10 hidden -rotate-3 xl:block">
-          <img src={DECORATIVE_DETECTIVES[1]} alt="꾸밈 탐정" className="w-48 opacity-60 blur-[0.5px]" />
-        </div>
-        <div className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 lg:block">
-          <img src={DECORATIVE_DETECTIVES[2]} alt="꾸밈 탐정" className="w-52 opacity-50 blur-[1px]" />
-        </div>
-      </div>
+
 
       <div className="container mx-auto flex flex-col gap-8 py-12">
         <div className="text-center text-white">

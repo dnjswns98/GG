@@ -37,9 +37,25 @@ const Sidebar = ({
   onMobileClose,
 }: SidebarProps) => {
   // --- local states
+  // 실제 최대 가격 가져오기
+  const { data: maxPriceData } = useQuery({
+    queryKey: ["games", "maxPrice"],
+    queryFn: async () => {
+      const response = await gameApi.getGames({
+        size: 1,
+        sort: "price",
+        order: "desc"
+      });
+      return response.content?.[0]?.gameFinalPrice || DEFAULT_MAX_PRICE;
+    },
+    staleTime: 1000 * 60 * 60,
+    gcTime: 1000 * 60 * 60,
+  });
+  const actualMaxPrice = maxPriceData ?? DEFAULT_MAX_PRICE;
+
   const [priceRange, setPriceRange] = useState<[number, number]>([
     filters.minPrice ?? DEFAULT_MIN_PRICE,
-    filters.maxPrice ?? DEFAULT_MAX_PRICE,
+    filters.maxPrice ?? actualMaxPrice,
   ]);
   const [minRating, setMinRating] = useState<number>(filters.minRating ?? DEFAULT_MIN_RATING);
 
@@ -55,7 +71,12 @@ const Sidebar = ({
     retry: 1,
     throwOnError: false,
   });
-  const genreList = genreListData ?? [];
+  // 장르를 가나다순으로 정렬
+  const genreList = useMemo(() => {
+    return (genreListData ?? []).sort((a, b) => 
+      a.attributeName.localeCompare(b.attributeName, 'ko')
+    );
+  }, [genreListData]);
 
   useEffect(() => {
     if (genreListError) {
@@ -92,12 +113,12 @@ const Sidebar = ({
 
   // --- handlers (stable)
   const handleClear = useCallback(() => {
-    setPriceRange([DEFAULT_MIN_PRICE, DEFAULT_MAX_PRICE]);
+    setPriceRange([DEFAULT_MIN_PRICE, actualMaxPrice]);
     setMinRating(DEFAULT_MIN_RATING);
     if (!shallowEqual(filters, {})) {
       onFilterChange({});
     }
-  }, [filters, onFilterChange]);
+  }, [filters, onFilterChange, actualMaxPrice]);
 
   const toggleGenre = useCallback(
     (genreId: number) => {
@@ -138,14 +159,14 @@ const Sidebar = ({
     setPriceRange((prev) => {
       const next: [number, number] = [
         filters.minPrice ?? DEFAULT_MIN_PRICE,
-        filters.maxPrice ?? DEFAULT_MAX_PRICE,
+        filters.maxPrice ?? actualMaxPrice,
       ];
       if (prev[0] === next[0] && prev[1] === next[1]) {
         return prev;
       }
       return next;
     });
-  }, [filters.minPrice, filters.maxPrice]);
+  }, [filters.minPrice, filters.maxPrice, actualMaxPrice]);
 
   useEffect(() => {
     setMinRating((prev) => {
@@ -158,7 +179,7 @@ const Sidebar = ({
     const t = setTimeout(() => {
       const [min, max] = priceRange;
       const shouldRemoveMin = min <= DEFAULT_MIN_PRICE;
-      const shouldRemoveMax = max >= DEFAULT_MAX_PRICE;
+      const shouldRemoveMax = max >= actualMaxPrice;
       const next: GameFilters = { ...filters };
       let changed = false;
 
@@ -187,7 +208,7 @@ const Sidebar = ({
       }
     }, 150);
     return () => clearTimeout(t);
-  }, [priceRange, filters, onFilterChange]);
+  }, [priceRange, filters, onFilterChange, actualMaxPrice]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -308,11 +329,27 @@ const Sidebar = ({
               </span>
             </div>
             <div className="space-y-2">
-              <label className="text-xs text-white/70">최소 가격</label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs text-white/70">최소 가격</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={actualMaxPrice}
+                  value={priceRange[0]}
+                  onChange={(e) => {
+                    const v = Math.max(0, parseInt(e.target.value) || 0);
+                    setPriceRange((prev) =>
+                      v <= prev[1] ? ([v, prev[1]] as [number, number]) : prev
+                    );
+                  }}
+                  className="w-16 px-0.5 py-0.5 text-xs bg-white/10 border border-white/20 rounded text-white placeholder-white/50 focus:outline-none focus:border-white/40 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  placeholder="0"
+                />
+              </div>
               <input
                 type="range"
                 min={0}
-                max={1000000}
+                max={actualMaxPrice}
                 step={priceRange[0] < 100000 ? 1000 : 10000}
                 value={priceRange[0]}
                 onChange={(e) => {
@@ -321,15 +358,34 @@ const Sidebar = ({
                     v <= prev[1] ? ([v, prev[1]] as [number, number]) : prev
                   );
                 }}
-                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-gray-400"
+                style={{
+                  background: `linear-gradient(to right, #d1d5db 0%, #d1d5db ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db 100%)`
+                }}
               />
             </div>
             <div className="space-y-2">
-              <label className="text-xs text-white/70">최대 가격</label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs text-white/70">최대 가격</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={actualMaxPrice}
+                  value={priceRange[1]}
+                  onChange={(e) => {
+                    const v = Math.min(actualMaxPrice, parseInt(e.target.value) || actualMaxPrice);
+                    setPriceRange((prev) =>
+                      prev[0] <= v ? ([prev[0], v] as [number, number]) : prev
+                    );
+                  }}
+                  className="w-16 px-0.5 py-0.5 text-xs bg-white/10 border border-white/20 rounded text-white placeholder-white/50 focus:outline-none focus:border-white/40 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  placeholder={actualMaxPrice.toString()}
+                />
+              </div>
               <input
                 type="range"
                 min={0}
-                max={1000000}
+                max={actualMaxPrice}
                 step={priceRange[1] < 100000 ? 1000 : 10000}
                 value={priceRange[1]}
                 onChange={(e) => {
@@ -338,7 +394,10 @@ const Sidebar = ({
                     prev[0] <= v ? ([prev[0], v] as [number, number]) : prev
                   );
                 }}
-                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-gray-400"
+                style={{
+                  background: `linear-gradient(to right, #d1d5db 0%, #d1d5db ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db 100%)`
+                }}
               />
             </div>
           </div>
@@ -363,7 +422,10 @@ const Sidebar = ({
               step={0.1}
               value={minRating}
               onChange={(e) => setMinRating(parseFloat(e.target.value))}
-              className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+              className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-gray-400"
+              style={{
+                background: `linear-gradient(to right, #d1d5db 0%, #d1d5db ${(minRating / 5) * 100}%, #3b82f6 ${(minRating / 5) * 100}%, #3b82f6 100%)`
+              }}
             />
             <div className="flex justify-between text-xs text-white/70">
               <span>0.0</span>

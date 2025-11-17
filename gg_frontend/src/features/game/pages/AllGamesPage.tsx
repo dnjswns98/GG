@@ -72,6 +72,7 @@ const AllGamesPage = () => {
 
   const games = getSafeList<GameListItem>(data).map(gameListItemToGame);
   const totalPages = data?.totalPages ?? 0;
+  const totalElements = data?.totalElements ?? 0;
   const currentPage = data?.page ?? page;
   const hasNext = data?.hasNext ?? false;
   const hasPrevious = data?.hasPrevious ?? false;
@@ -89,7 +90,14 @@ const AllGamesPage = () => {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-4">전체 게임</h1>
+      <h1 className="text-3xl font-bold mb-4">
+        전체 게임
+        {totalElements > 0 && (
+          <span className="text-lg font-normal text-muted-foreground ml-2">
+            ({totalElements.toLocaleString()}개)
+          </span>
+        )}
+      </h1>
       <FilterBar />
 
       {isInitialLoading ? (

@@ -139,12 +139,14 @@ const ProfileLibrary = () => {
 
   return (
     <div>
-      <div className="mb-4">
-        <h1 className="text-3xl font-bold">{displayName}님의 라이브러리</h1>
-        <p className="text-muted-foreground text-sm sm:text-base mt-2">
-          총 {totalGamesCount.toLocaleString()}개의 게임
-        </p>
-      </div>
+      <h1 className="text-3xl font-bold mb-4">
+        {displayName}님의 라이브러리
+        {totalGamesCount > 0 && (
+          <span className="text-lg font-normal text-muted-foreground ml-2">
+            ({totalGamesCount.toLocaleString()}개)
+          </span>
+        )}
+      </h1>
       
       <div className="bg-surface p-4 rounded-lg mb-8 flex flex-col sm:flex-row sm:items-center gap-4 shadow-soft">
         <div className="flex items-center gap-2">
