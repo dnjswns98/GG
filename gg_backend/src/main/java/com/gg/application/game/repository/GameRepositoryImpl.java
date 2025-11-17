@@ -560,9 +560,6 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                         game.gameName,
                         game.gameInitialPrice,
                         game.headerImage,
-                        game.isWindow,
-                        game.isMac,
-                        game.isLinux,
                         game.peakCcu,
                         game.releaseDate,
                         game.averagePlaytimeForever
@@ -616,9 +613,6 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                     .gameName(tuple.get(game.gameName))
                     .gameInitialPrice(tuple.get(game.gameInitialPrice))
                     .headerImage(tuple.get(game.headerImage))
-                    .isWindow(tuple.get(game.isWindow))
-                    .isMac(tuple.get(game.isMac))
-                    .isLinux(tuple.get(game.isLinux))
                     .peakCcu(tuple.get(game.peakCcu))
                     .releaseDate(tuple.get(game.releaseDate))
                     .averagePlaytimeForever(tuple.get(game.averagePlaytimeForever))

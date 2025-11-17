@@ -236,9 +236,6 @@ public class AkinatorService {
     ) {
         float totalScore = 0.0f;
 
-        // 1. 플랫폼 매칭 점수 (각 플랫폼 가중치 합산)
-        float platformScore = calculatePlatformScore(gameCriteria, userPreferences);
-
         // 2. 멀티플레이어 여부 점수
         float multiplayerScore = calculateMultiplayerScore(gameCriteria, userPreferences);
 
@@ -260,38 +257,11 @@ public class AkinatorService {
         // 8. 태그 매칭 보너스 점수
         float tagBonusScore = calculateTagBonusScore(gameCriteria.getTags(), selectedTags);
 
-        totalScore = platformScore + multiplayerScore + recentReleaseScore +
+        totalScore = multiplayerScore + recentReleaseScore +
                 difficultyScore + playtimeScore + goalScore +
                 genreBonusScore + tagBonusScore;
 
         return totalScore;
-    }
-
-    /**
-     * 플랫폼 매칭 점수 계산
-     */
-    private float calculatePlatformScore(GameCriteria gameCriteria, UserPreferences prefs) {
-        float score = 0.0f;
-
-        // PC 플랫폼
-        if (gameCriteria.getIsWindow() != null && gameCriteria.getIsWindow()
-                && prefs.getPlatformPC() != null && prefs.getPlatformPC() > 0) {
-            score += prefs.getPlatformPC();
-        }
-
-        // Mac 플랫폼
-        if (gameCriteria.getIsMac() != null && gameCriteria.getIsMac()
-                && prefs.getPlatformMac() != null && prefs.getPlatformMac() > 0) {
-            score += prefs.getPlatformMac();
-        }
-
-        // Linux 플랫폼
-        if (gameCriteria.getIsLinux() != null && gameCriteria.getIsLinux()
-                && prefs.getPlatformLinux() != null && prefs.getPlatformLinux() > 0) {
-            score += prefs.getPlatformLinux();
-        }
-
-        return score;
     }
 
     /**
