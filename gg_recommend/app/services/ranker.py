@@ -32,23 +32,46 @@ def _owned_game_ids(user_id: int) -> set[int]:
     return set(_owned_game_ids_cached(user_id))
 
 # ------------------------------
+# 헬퍼: 부정 피드백 조회
+# ------------------------------
+def _user_negative_feedback(user_id: int) -> set[int]:
+    """
+    사용자가 부정적 리뷰를 남긴 게임 ID 집합 반환 (rating < 3)
+    
+    Args:
+        user_id: 사용자 ID
+    
+    Returns:
+        부정 피드백 게임 ID 집합
+    """
+    with SessionLocal() as db:
+        result = db.execute(
+            text("SELECT DISTINCT game_id FROM reviews WHERE user_id = :uid AND rating < 3"),
+            {"uid": user_id}
+        )
+        return set(int(row[0]) for row in result.fetchall())
+
+# ------------------------------
 # 헬퍼: 최근 상호작용
 # ------------------------------
-def _user_recent_items(user_id: int, limit: int = 20) -> tuple[list[int], dict[int, list[str]]]:
+def _user_recent_items(user_id: int, limit: int = 20, apply_time_weight: bool = True) -> tuple[list[int], dict[int, list[str]], dict[int, float]]:
     """
     사용자의 최근 상호작용 게임 ID 리스트와 상호작용 유형 반환.
     
     우선순위: owned_games > like_games > reviews (rating >= 4)
     - owned_games: playtime_2weeks DESC, playtime_forever DESC 순으로 정렬
     - 단일 쿼리로 최적화하여 DB 왕복 최소화
+    - 시간 가중치 적용 가능 (최근 상호작용에 더 높은 가중치)
     
     Args:
         user_id: 사용자 ID
         limit: 반환할 최대 게임 수 (기본값: 20)
+        apply_time_weight: 시간 가중치 적용 여부 (기본값: True)
     
     Returns:
-        (최근 상호작용 게임 ID 리스트, {game_id: [interaction_types]}) 튜플
+        (최근 상호작용 게임 ID 리스트, {game_id: [interaction_types]}, {game_id: time_weight}) 튜플
         interaction_types: 'owned', 'liked', 'reviewed' 중 하나 이상
+        time_weight: 시간 가중치 (1.0 ~ 2.0, 최근일수록 높음)
     """
     with SessionLocal() as db:
         # 단일 쿼리로 통합: UNION ALL + ROW_NUMBER()로 우선순위 적용
@@ -69,20 +92,22 @@ def _user_recent_items(user_id: int, limit: int = 20) -> tuple[list[int], dict[i
                 WHERE user_id = :uid
             ),
             reviewed_ranked AS (
-                SELECT DISTINCT game_id, 3 as priority
+                SELECT DISTINCT game_id, 3 as priority, MAX(created_at) as last_reviewed
                 FROM reviews 
                 WHERE user_id = :uid AND rating >= 4
+                GROUP BY game_id
             ),
             combined AS (
                 SELECT game_id, priority, 
                        COALESCE(max_pt2w, 0) as max_pt2w,
-                       COALESCE(max_ptf, 0) as max_ptf
+                       COALESCE(max_ptf, 0) as max_ptf,
+                       NULL::timestamp as last_interaction
                 FROM owned_ranked
                 UNION ALL
-                SELECT game_id, priority, 0, 0
+                SELECT game_id, priority, 0, 0, NULL::timestamp
                 FROM liked_ranked
                 UNION ALL
-                SELECT game_id, priority, 0, 0
+                SELECT game_id, priority, 0, 0, last_reviewed
                 FROM reviewed_ranked
             ),
             ranked AS (
@@ -94,18 +119,20 @@ def _user_recent_items(user_id: int, limit: int = 20) -> tuple[list[int], dict[i
                     MAX(CASE WHEN priority = 3 THEN 1 ELSE 0 END) as has_reviewed,
                     MAX(max_pt2w) as max_pt2w,
                     MAX(max_ptf) as max_ptf,
+                    MAX(last_interaction) as last_interaction,
                     ROW_NUMBER() OVER (
                         PARTITION BY game_id 
                         ORDER BY priority, max_pt2w DESC, max_ptf DESC
                     ) as rn
                 FROM combined
-                GROUP BY game_id, priority, max_pt2w, max_ptf
+                GROUP BY game_id, priority, max_pt2w, max_ptf, last_interaction
             )
             SELECT 
                 game_id,
                 has_owned,
                 has_liked,
-                has_reviewed
+                has_reviewed,
+                last_interaction
             FROM ranked
             WHERE rn = 1
             ORDER BY 
@@ -121,6 +148,14 @@ def _user_recent_items(user_id: int, limit: int = 20) -> tuple[list[int], dict[i
         
         recent = []
         interaction_types: dict[int, list[str]] = {}
+        time_weights: dict[int, float] = {}
+        
+        # 최신 상호작용 시간 찾기 (시간 가중치 계산용)
+        max_timestamp = None
+        if apply_time_weight and rows:
+            timestamps = [row[4] for row in rows if row[4] is not None]
+            if timestamps:
+                max_timestamp = max(timestamps)
         
         for row in rows:
             gid = int(row[0])
@@ -133,8 +168,20 @@ def _user_recent_items(user_id: int, limit: int = 20) -> tuple[list[int], dict[i
             if row[3] == 1:  # has_reviewed
                 types.append("reviewed")
             interaction_types[gid] = types
+            
+            # 시간 가중치 계산 (최근일수록 높음, 1.0 ~ 2.0)
+            if apply_time_weight and max_timestamp and row[4]:
+                from datetime import datetime, timezone
+                if isinstance(row[4], datetime):
+                    days_diff = (max_timestamp - row[4]).days
+                    # 180일 기준으로 지수 감쇠, 최근일수록 2.0에 가까움
+                    time_weights[gid] = 1.0 + (1.0 * (2.0 ** (-days_diff / 180.0)))
+                else:
+                    time_weights[gid] = 1.0
+            else:
+                time_weights[gid] = 1.0
         
-        return recent, interaction_types
+        return recent, interaction_types, time_weights
 
 # ------------------------------
 # 헬퍼: 매핑 (CB/CF 분리)
@@ -460,8 +507,29 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
             explanations.append("당신과 비슷한 취향의 사용자들이 좋아하는 게임")
     elif cb_zscore > 0.5:
         # CB 기반: 콘텐츠 유사도가 높은 경우
-        # 유사한 콘텐츠 설명 완전 제거 - CB 설명 사용 안 함
-        pass  # CB 설명을 추가하지 않음
+        # 장르 일치도 기반 설명 추가
+        candidate_game_id = score_info.get("game_id")
+        if recent_games and len(recent_games) > 0 and candidate_game_id:
+            has_genre_overlap = _check_genre_overlap(recent_games, candidate_game_id, min_overlap=0.2)
+            if has_genre_overlap:
+                # 장르 일치 기반 설명
+                recent_genres = set()
+                for gid in recent_games[:3]:
+                    recent_genres.update(_get_game_genres(gid))
+                candidate_genres = set(_get_game_genres(candidate_game_id))
+                common_genres = recent_genres & candidate_genres
+                if common_genres:
+                    genre_list = list(common_genres)[:2]
+                    if len(genre_list) == 1:
+                        explanations.append(f"선호하시는 '{genre_list[0]}' 장르의 게임")
+                    else:
+                        explanations.append(f"선호하시는 '{', '.join(genre_list)}' 장르의 게임")
+                else:
+                    explanations.append("선호하시는 게임과 유사한 특징을 가진 게임")
+            else:
+                explanations.append("선호하시는 게임과 유사한 특징을 가진 게임")
+        else:
+            explanations.append("선호하시는 게임과 유사한 특징을 가진 게임")
     elif cf_zscore > 0:
         explanations.append("다른 사용자들의 평가와 유사한 게임")
     elif cb_zscore > 0:
@@ -497,6 +565,10 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
             explanations.append("최근 출시된 신작")
         elif days is not None and days < 180:
             explanations.append("최근 출시된 게임")
+    
+    # 부정 피드백 반영 설명 (점수가 낮은 경우)
+    if score_info.get("negative_feedback", False):
+        explanations.insert(0, "이전에 부정적 평가를 남기신 게임과 유사한 게임은 제외되었습니다")
     
     # 최종 설명 조합
     if explanations:
@@ -559,10 +631,13 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
     gamma = settings.GAMMA; delta = settings.DELTA; kappa = settings.KAPPA
     TOPN = topn or settings.FINAL_TOPN
 
-    # 1) 최근 상호작용
-    recent, interaction_types = _user_recent_items(user_id)
+    # 1) 최근 상호작용 (시간 가중치 포함)
+    recent, interaction_types, time_weights = _user_recent_items(user_id, apply_time_weight=True)
+    
+    # 2) 부정 피드백 수집
+    negative_feedback = _user_negative_feedback(user_id)
 
-    # 2) 설문 시드
+    # 3) 설문 시드
     seed_profiles = ArtifactLoader.get("user_seed_profile")
     seed_vec = seed_profiles.get(str(user_id))  # list | None
 
@@ -575,8 +650,8 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
 
     # -------- CF 후보 (있을 때만) --------
     if recent:
-        # CF 매핑이 존재하는 recent만 사용
-        recent_cf = [g for g in recent if _game_to_cf_row(g) is not None]
+        # CF 매핑이 존재하고 부정 피드백이 아닌 recent만 사용
+        recent_cf = [g for g in recent if _game_to_cf_row(g) is not None and g not in negative_feedback]
         if recent_cf:
             # CF 이웃 추적을 위해 각 recent 게임별로 이웃 조회
             cf_item_to_row = ArtifactLoader.get("cf_item_to_row")
@@ -597,17 +672,25 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
                 neigh_row = neigh.getrow(cf_row_src)
                 sim_row = sims.getrow(cf_row_src)
                 
+                # 시간 가중치 적용
+                time_weight = time_weights.get(recent_gid, 1.0)
+                
                 # nonzero()를 사용하여 유효한 이웃만 처리 (더 효율적)
                 neigh_nnz = neigh_row.nonzero()[1]  # 열 인덱스
                 for col_idx in neigh_nnz:
                     neighbor_cf_row = int(neigh_row[0, col_idx])
-                    similarity = float(sim_row[0, col_idx])
+                    similarity = float(sim_row[0, col_idx]) * time_weight  # 시간 가중치 적용
                     
                     if neighbor_cf_row < 0:
                         continue
                     
                     cb_row = _cf_row_to_cb_row(neighbor_cf_row)
                     if cb_row is None:
+                        continue
+                    
+                    # 부정 피드백 게임 제외
+                    neighbor_gid = _cf_row_to_game(neighbor_cf_row)
+                    if neighbor_gid and neighbor_gid in negative_feedback:
                         continue
                     
                     # 점수 누적 (max 방식)
@@ -623,14 +706,37 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
     # -------- CB 후보 --------
     if recent:
         # 최근 선호로 사용자 CB 프로필
-        pos_rows = [ _game_to_cb_row(g) for g in recent ]
+        # 부정 피드백 제외
+        pos_rows = [ _game_to_cb_row(g) for g in recent if g not in negative_feedback ]
         pos_rows = [ r for r in pos_rows if r is not None ]
+        
+        # 부정 피드백을 negative_rows로 변환
+        neg_rows = [ _game_to_cb_row(g) for g in negative_feedback ]
+        neg_rows = [ r for r in neg_rows if r is not None ]
+        
         if pos_rows:
-            prof = user_profile_vector(pos_rows, negative_rows=None, lam=0.3)
+            # 부정 피드백 반영 (lam=0.5로 증가하여 부정 피드백 영향력 강화)
+            prof = user_profile_vector(pos_rows, negative_rows=neg_rows if neg_rows else None, lam=0.5)
             cb_raw = cb_search(prof, topM=settings.CB_TOPM)  # {cb_row: score}
+            
+            # 시간 가중치를 CB 점수에 반영
+            for cb_row in list(cb_raw.keys()):
+                gid = _row_to_game_cb(cb_row)
+                # 부정 피드백 게임 제외
+                if gid in negative_feedback:
+                    del cb_raw[cb_row]
+                    continue
+                # 시간 가중치 적용 (해당 게임과 유사한 recent 게임들의 가중치 평균)
+                avg_time_weight = 1.0
+                related_recent = [g for g in recent[:5] if g not in negative_feedback]
+                if related_recent:
+                    weights = [time_weights.get(g, 1.0) for g in related_recent]
+                    avg_time_weight = sum(weights) / len(weights) if weights else 1.0
+                cb_raw[cb_row] = cb_raw[cb_row] * avg_time_weight
+            
             # CB의 경우 모든 recent 게임이 기여
             for cb_row in cb_raw.keys():
-                cb_related_games[cb_row] = recent[:5]  # 최대 5개만 저장
+                cb_related_games[cb_row] = [g for g in recent[:5] if g not in negative_feedback]
 
     if not recent and seed_vec is not None:
         # 콜드: 설문 시드
@@ -639,12 +745,41 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         cb_raw = cb_search(prof, topM=settings.CB_TOPM)
 
     if not recent and seed_vec is None and not cb_raw:
-        # 완전 콜드: 전역 인기 폴백
+        # 완전 콜드: 전역 인기 폴백 (장르별 다양성 보장)
         meta = ArtifactLoader.get("item_meta")
-        popular = sorted(meta, key=lambda x: (x["pop_z"] + 0.5*x["engage_z"]), reverse=True)[:TOPN]
-        popular_details = {}
-        for m in popular:
+        owned = _owned_game_ids(user_id)
+        
+        # 부정 피드백 제외
+        negative_feedback = _user_negative_feedback(user_id)
+        
+        # 점수 순으로 정렬
+        scored_meta = []
+        for m in meta:
             gid = int(m["game_id"])
+            if gid in owned or gid in negative_feedback:
+                continue
+            score = m.get("pop_z", 0.0) + 0.5 * m.get("engage_z", 0.0)
+            scored_meta.append((score, m))
+        
+        scored_meta.sort(key=lambda x: -x[0])
+        
+        # 장르별 다양성 보장
+        popular = []
+        popular_details = {}
+        genre_counts: dict[str, int] = {}
+        max_per_genre = 4
+        
+        for score, m in scored_meta:
+            gid = int(m["game_id"])
+            genres = _get_game_genres(gid)
+            
+            # 다양성 체크 (최소한의 게임이 선택된 후에만 적용)
+            if len(popular) >= max_per_genre * 2 and genres:
+                genre_full = all(genre_counts.get(genre, 0) >= max_per_genre for genre in genres)
+                if genre_full:
+                    continue
+            
+            popular.append(m)
             popular_details[gid] = {
                 "cf_score": 0.0,
                 "cb_score": 0.0,
@@ -653,9 +788,19 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
                 "freshness": freshness(m.get("days_since_release")),
                 "popularity": m.get("pop_z", 0.0),
                 "engagement": m.get("engage_z", 0.0),
-                "final_score": 0.0,
-                "days_since_release": m.get("days_since_release")
+                "final_score": score,
+                "days_since_release": m.get("days_since_release"),
+                "related_games": [],
+                "negative_feedback": False
             }
+            
+            # 장르 카운트 업데이트
+            for genre in genres:
+                genre_counts[genre] = genre_counts.get(genre, 0) + 1
+            
+            if len(popular) >= TOPN:
+                break
+        
         return {
             "user_id": user_id,
             "sections": [{"title": "지금 인기 급상승", "items": [int(m["game_id"]) for m in popular]}],
@@ -682,6 +827,13 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
     score_details = {}  # 게임별 점수 구성 요소 저장
     
     for r in union_rows:
+        gid = _row_to_game_cb(r)
+        
+        # 부정 피드백 게임 강한 패널티 (제외에 가까움)
+        negative_penalty = 0.0
+        if gid in negative_feedback:
+            negative_penalty = -10.0  # 매우 큰 음수로 사실상 제외
+        
         cfz = (cf_raw_cbspace.get(r, 0.0) - cf_mu) / cf_sd
         cbz = (cb_raw.get(r, 0.0) - cb_mu) / cb_sd
 
@@ -691,11 +843,10 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         eng = m.get("engage_z", 0.0)
         dislike_pen = m.get("dislike_overlap", 0.0)  # 있다면 ETL에서 주입
 
-        final = alpha*cfz + (1-alpha)*cbz + beta*fresh + gamma*pop + delta*eng - kappa*dislike_pen
+        final = alpha*cfz + (1-alpha)*cbz + beta*fresh + gamma*pop + delta*eng - kappa*dislike_pen + negative_penalty
         scored.append((final, r))
         
         # 점수 구성 요소 저장 (자연어 설명용)
-        gid = _row_to_game_cb(r)
         # 연관 게임 수집 (CF 우선, 없으면 CB)
         related = cf_related_games.get(r, []) or cb_related_games.get(r, [])
         score_details[gid] = {
@@ -709,24 +860,49 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
             "engagement": eng,
             "final_score": final,
             "days_since_release": m.get("days_since_release"),  # 신선도 설명용
-            "related_games": related  # 연관 게임 ID 리스트
+            "related_games": related,  # 연관 게임 ID 리스트
+            "negative_feedback": gid in negative_feedback  # 부정 피드백 여부
         }
 
     # 점수 높은 순으로 정렬 (추천도 높은 순)
     scored.sort(key=lambda x: -x[0])
 
-    # 보유 게임 제외하면서 점수 순서 유지
+    # 보유 게임 및 부정 피드백 게임 제외하면서 점수 순서 유지
     owned = _owned_game_ids(user_id)
     top_ids = []
     top_details = {}  # 최종 추천 게임의 점수 정보
     
+    # 다양성 보장: 장르별로 최대 3개씩만 선택
+    genre_counts: dict[str, int] = {}
+    max_per_genre = 3
+    
     for score, r in scored:
         gid = _row_to_game_cb(r)
+        
+        # 보유 게임 제외
         if gid in owned:
             continue
+        
+        # 부정 피드백 게임 제외 (패널티로도 처리했지만 확실히 제외)
+        if gid in negative_feedback:
+            continue
+        
+        # 다양성 보장: 장르별 제한
+        genres = _get_game_genres(gid)
+        if genres:
+            # 이미 해당 장르의 게임이 충분히 선택되었는지 확인
+            genre_full = all(genre_counts.get(genre, 0) >= max_per_genre for genre in genres)
+            if genre_full and len(top_ids) >= max_per_genre * 3:  # 최소한의 다양성 확보 후에만 적용
+                continue
+        
         top_ids.append(gid)
         if gid in score_details:
             top_details[gid] = score_details[gid]
+        
+        # 장르 카운트 업데이트
+        for genre in genres:
+            genre_counts[genre] = genre_counts.get(genre, 0) + 1
+        
         if len(top_ids) >= TOPN:
             break
 
