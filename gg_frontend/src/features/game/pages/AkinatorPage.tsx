@@ -4,16 +4,15 @@ import { Button } from '@/shared/components/ui/button';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { akinatorApi } from '@/features/game/api/akinatorApi';
 import { formatKRW } from '@/shared/lib/utils';
-// import AdBanner from '@/features/game/components/AdBanner';
 import type { AkinatorQuestion, AkinatorResult, AkinatorUserAnswer } from '@/features/game/types';
+import '@/style/AkinatorPage.css';
 
 const DETECTIVE_VARIANTS = {
-  idle: '/akinator/Conan_default.png',
-  thinking: '/akinator/Conan_hmm.png',
-  searching: '/akinator/Conan_finding.png',
-  running: '/akinator/Conan_run.png',
+  idle: '/akinator/squirrel_idle.png',
+  thinking: '/akinator/squirrel_search.png',
+  searching: '/akinator/squirrel_think.png',
+  running: '/akinator/squirrel_back.png',
 } as const;
-
 
 const Akinator = () => {
   const navigate = useNavigate();
@@ -27,12 +26,21 @@ const Akinator = () => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [userAnswers, setUserAnswers] = useState<AkinatorUserAnswer[]>([]);
   const [result, setResult] = useState<AkinatorResult | null>(null);
+  const [showQuestion, setShowQuestion] = useState(false);
 
   useEffect(() => {
     if (!isLoggedIn) {
       navigate('/login');
     }
   }, [isLoggedIn, navigate]);
+
+  useEffect(() => {
+    if (quizStarted && questions[currentQuestionIndex]) {
+      setShowQuestion(false);
+      const timer = setTimeout(() => setShowQuestion(true), 100);
+      return () => clearTimeout(timer);
+    }
+  }, [currentQuestionIndex, quizStarted, questions]);
 
   const handleStart = async () => {
     setQuizStarted(true);
@@ -94,6 +102,7 @@ const Akinator = () => {
     setCurrentQuestionIndex(0);
     setUserAnswers([]);
     setResult(null);
+    setShowQuestion(false);
   };
 
   const handleViewGameDetail = () => {
@@ -125,61 +134,106 @@ const Akinator = () => {
     : totalQuestions > 0
       ? Math.min((answeredCount / totalQuestions) * 100, quizStarted ? 99 : 0)
       : 0;
-  const detectiveCardClass =
-    'h-full rounded-3xl border border-white/10 bg-slate-950/70 p-8 text-white shadow-2xl shadow-black/40 backdrop-blur';
 
-  const renderMainCard = () => {
+  const renderAnimatedContent = () => {
     if (result) {
       return (
-        <div className={detectiveCardClass}>
-          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-semibold text-emerald-300">
-            추천 완료
+        <div className="flex items-center justify-center py-1">
+          {/* 결과 말풍선 - 좌측 */}
+          <div className="relative w-full max-w-2xl animate-[fadeInUp_0.6s_ease-out]">
+            <div className="rounded-3xl border border-emerald-400/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95 p-8 shadow-2xl backdrop-blur-xl">
+              <div className="absolute top-1/2 -right-4 h-8 w-8 -translate-y-1/2 rotate-45 border-r border-t border-emerald-400/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95" />
+              
+              <div className="flex items-center gap-3 mb-6">
+                <span className="inline-flex items-center gap-2 rounded-full bg-emerald-400/20 px-4 py-2 text-sm font-semibold text-emerald-300">
+                  🎉 사건 해결 완료!
+                </span>
+              </div>
+
+              <h2 className="text-3xl font-bold text-white mb-4">
+                꼬마 탐정이 찾아낸 게임!
+              </h2>
+
+              {result.gameName ? (
+                <div className="space-y-6">
+                  {result.headerImage && (
+                    <div className="overflow-hidden rounded-2xl border border-white/20 shadow-xl">
+                      <img
+                        src={result.headerImage}
+                        alt={result.gameName}
+                        className="h-64 w-full object-cover transition-transform duration-300 hover:scale-105"
+                      />
+                    </div>
+                  )}
+                  <div className="space-y-3">
+                    <h3 className="text-3xl font-bold text-emerald-400">
+                      {result.gameName}
+                    </h3>
+                    {typeof result.gamePrice === 'number' && (
+                      <div className="flex items-center gap-3">
+                        <span className="text-white/60">예상 정가:</span>
+                        <span className="text-3xl font-bold text-emerald-400">
+                          {formatKRW(result.gamePrice)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-slate-950/50 p-6 text-center">
+                  <p className="text-lg text-white/70">
+                    조건에 맞는 게임을 찾지 못했어요 😢<br/>
+                    다시 한번 시도해볼까요?
+                  </p>
+                </div>
+              )}
+
+              <div className="mt-8 flex gap-4">
+                <Button 
+                  onClick={handleReset}
+                  className="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-6 text-lg font-semibold rounded-2xl transition-all duration-300 hover:scale-105"
+                >
+                  🔄 다시 추천받기
+                </Button>
+                <Button
+                  onClick={handleViewGameDetail}
+                  disabled={!result.gameId}
+                  className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-6 text-lg font-semibold rounded-2xl transition-all duration-300 hover:scale-105 disabled:opacity-50"
+                >
+                  🎮 게임 상세 보기
+                </Button>
+              </div>
+            </div>
           </div>
-          <h2 className="mt-6 text-3xl font-semibold text-white">꼬마 탐정이 찾아낸 게임</h2>
-          <p className="mt-2 text-white/70">방금 전의 답변을 기반으로 사건 보고서를 정리했어요.</p>
 
-          {result.gameName ? (
-            <div className="mt-8 rounded-2xl border border-[#f5d7a1]/10 bg-black/30 p-6">
-              {result.headerImage && (
-                <div className="overflow-hidden rounded-xl border border-white/10">
-                  <img
-                    src={result.headerImage}
-                    alt={result.gameName}
-                    className="h-56 w-full object-cover"
-                  />
-                </div>
-              )}
-              <h3 className="mt-6 text-2xl font-semibold text-primary">
-                {result.gameName}
-              </h3>
-              <p className="mt-2 text-sm text-white/70">스팀 스토어에서 자세한 정보를 확인해보세요.</p>
-              {typeof result.gamePrice === 'number' && (
-                <div className="mt-4 flex items-center justify-between rounded-xl bg-black/20 px-4 py-3">
-                  <span className="text-sm text-white/70">예상 정가</span>
-                  <span className="text-2xl font-semibold text-primary">
-                    {formatKRW(result.gamePrice)}
-                  </span>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="mt-8 rounded-2xl border border-[#f5d7a1]/10 bg-black/30 p-6 text-center text-white/80">
-              <p>조건에 딱 맞는 게임을 찾지 못했어요. 답변 범위를 조금 더 넓게 시도해볼까요?</p>
-            </div>
-          )}
+          {/* 캐릭터 - 우측 */}
+          <div className="relative animate-[bounce_2s_ease-in-out_infinite] flex-shrink-0">
+            <img
+              src={activeDetectiveImage}
+              alt="꼬마 탐정"
+              className="relative z-10 w-96"
+            />
+          </div>
+        </div>
+      );
+    }
 
-          <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            <Button onClick={handleReset} className="w-full py-6 text-lg font-semibold">
-              다시 추천받기
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleViewGameDetail}
-              disabled={!result.gameId}
-              className="w-full border-primary/50 text-primary hover:bg-primary/10 disabled:border-white/20 disabled:text-white/40"
+    if (isAwaitingResult) {
+      return (
+        <div className="flex flex-col items-center gap-8 py-12">
+          <div className="relative">
+            <video
+              autoPlay
+              loop
+              muted
+              className="relative z-10 w-80 h-80 rounded-3xl object-cover shadow-2xl"
             >
-              게임 상세 보기
-            </Button>
+              <source src="/cat_move.mp4" type="video/mp4" />
+            </video>
+          </div>
+          <div className="text-center space-y-3 animate-pulse">
+            <p className="text-2xl font-bold text-white">🔍 탐정이 열심히 찾는 중...</p>
+            <p className="text-lg text-white/70">잠시만 기다려주세요!</p>
           </div>
         </div>
       );
@@ -187,185 +241,217 @@ const Akinator = () => {
 
     if (quizStarted && currentQuestion) {
       return (
-        <div className={detectiveCardClass}>
-          <div className="flex items-center justify-between text-sm text-white/60">
-            <span>단서를 모으는 중이에요</span>
-            <span>{`${currentQuestionIndex + 1} / ${totalQuestions}`} 단계</span>
-          </div>
+        <div className="flex items-center justify-center gap-1 py-12">
+          {/* 질문 말풍선 - 좌측 */}
+          <div className={`relative w-full max-w-2xl transition-all duration-500 ${showQuestion ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-4'}`}>
+            <div className="rounded-3xl border border-primary/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95 p-8 shadow-2xl backdrop-blur-xl">
+              {/* 말풍선 꼬리 - 우측으로 */}
+              <div className="absolute top-1/2 -right-4 h-8 w-8 -translate-y-1/2 rotate-45 border-r border-t border-primary/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95" />
+              
+              {/* 진행도 */}
+              <div className="flex items-center justify-between mb-6 text-sm">
+                <span className="text-primary font-semibold">
+                  💡 단서 수집 중...
+                </span>
+                <span className="text-white/70 font-mono">
+                  {currentQuestionIndex + 1} / {totalQuestions}
+                </span>
+              </div>
 
-          <h2 className="mt-6 text-3xl font-semibold text-white">
-            {currentQuestion.content}
-          </h2>
+              {/* 질문 */}
+              <h2 className="text-3xl font-bold text-white mb-8 leading-tight">
+                {currentQuestion.content}
+              </h2>
 
-          {error && (
-            <div className="mt-4 rounded-xl border border-red-500/50 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-              {error}
-            </div>
-          )}
+              {error && (
+                <div className="mb-6 rounded-2xl border border-red-500/50 bg-red-500/10 px-5 py-4 text-red-200 animate-[shake_0.5s_ease-in-out]">
+                  ⚠️ {error}
+                </div>
+              )}
 
-          <div className="mt-8 grid gap-4">
-            {currentQuestion.answers.map((option) => (
-              <Button
-                key={option.id}
-                onClick={() => handleAnswer(currentQuestion.id, option.id)}
-                disabled={loading || isAwaitingResult}
-                className="w-full justify-start rounded-2xl border border-white/10 bg-white/5 px-5 py-5 text-left text-base font-medium text-white transition hover:border-primary/60 hover:bg-primary/10 disabled:opacity-60"
+              {/* 답변 옵션 */}
+              <div className="space-y-4">
+                {currentQuestion.answers.map((option, index) => (
+                  <button
+                    key={option.id}
+                    onClick={() => handleAnswer(currentQuestion.id, option.id)}
+                    disabled={loading || isAwaitingResult}
+                    className="group relative w-full overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-5 text-left transition-all duration-300 hover:border-primary/60 hover:bg-primary/10 hover:scale-[1.02] disabled:opacity-50"
+                    style={{
+                      animation: `fadeInUp 0.4s ease-out ${index * 0.1}s both`
+                    }}
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-r from-primary/0 via-primary/5 to-primary/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                    <span className="relative flex items-center gap-3 text-lg font-medium text-white">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-sm font-bold text-primary group-hover:bg-primary group-hover:text-white transition-all duration-300">
+                        {String.fromCharCode(65 + index)}
+                      </span>
+                      {option.content}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* 하단 버튼 */}
+              <button
+                onClick={handleReset}
+                className="mt-8 w-full rounded-2xl bg-white/5 px-5 py-3 text-sm text-white/60 transition-all duration-300 hover:bg-white/10 hover:text-white"
               >
-                {option.content}
-              </Button>
-            ))}
+                🔙 처음으로 돌아가기
+              </button>
+            </div>
           </div>
 
-          <Button variant="ghost" onClick={handleReset} className="mt-6 w-full text-white/70">
-            처음으로 돌아가기
-          </Button>
+          {/* 캐릭터 - 우측 */}
+          <div className="relative animate-[bounce_1s_ease-in-out_infinite] flex-shrink-0">
+            <img
+              src={activeDetectiveImage}
+              alt="꼬마 탐정"
+              className="relative z-10 w-96"
+            />
+          </div>
         </div>
       );
     }
 
     if (loading) {
       return (
-        <div className={`${detectiveCardClass} text-center`}>
-          <p className="text-lg text-white/70">꼬마 탐정이 다음 질문을 정리하고 있어요...</p>
+        <div className="flex flex-col items-center gap-8 py-12">
+          <div className="relative animate-spin-slow">
+            <img
+              src={DETECTIVE_VARIANTS.thinking}
+              alt="로딩 중"
+              className="w-96"
+            />
+          </div>
+          <p className="text-xl text-white/70 animate-pulse">
+            질문을 준비하고 있어요...
+          </p>
         </div>
       );
     }
 
+    // 시작 화면
     return (
-      <div className={detectiveCardClass}>
-        <div className="inline-flex items-center gap-2 rounded-full bg-primary/20 px-3 py-1 text-xs font-semibold text-primary">
-          NEW
-          <span className="text-white">꼬마 탐정국</span>
-        </div>
-        <h2 className="mt-6 text-3xl font-semibold leading-tight text-white">
-          내 취향을 딱 맞춰줄
-          <br />
-          감정형 게임 추천
-        </h2>
-        <p className="mt-4 text-base text-white/70">
-          꼬마 탐정이 취향을 파악할 수 있도록 간단한 질문에 답해주세요. 답변이 모일수록 사건
-          기록이 풍부해지고 추천 정확도가 올라갑니다.
-        </p>
+      <div className="flex items-center justify-center gap-1">
+        {/* 인사 말풍선 - 좌측 */}
+        <div className="relative w-full max-w-2xl">
+          <div className="rounded-3xl border border-primary/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95 p-8 shadow-2xl backdrop-blur-xl">
+            <div className="absolute top-1/2 -right-4 h-8 w-8 -translate-y-1/2 rotate-45 border-r border-t border-primary/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95" />
+            
+            <div className="inline-flex items-center gap-2 rounded-full bg-primary/20 px-4 py-2 text-sm font-semibold text-primary mb-6">
+              <span className="text-white">꼬마 탐정국</span>
+            </div>
 
-        <div className="mt-8 grid gap-4 text-sm text-white/70">
-          <div className="flex items-center gap-3 rounded-2xl border border-white/10 px-4 py-3">
-            <span className="h-2 w-2 rounded-full bg-primary" />
-            맞춤 질문으로 취향의 방향을 정밀 추적해요.
-          </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-white/10 px-4 py-3">
-            <span className="h-2 w-2 rounded-full bg-primary" />
-            답변 기록은 세션 종료 시 함께 초기화됩니다.
+            <h2 className="text-3xl font-bold text-white mb-4 leading-tight">
+              안녕! 난 게임 취향을 찾아주는<br/>
+              꼬마 탐정이야! 
+            </h2>
+
+            <p className="text-lg text-white/70 mb-8 leading-relaxed">
+              간단한 질문 몇 개만 답해주면, 너의 취향에 딱 맞는 게임을 찾아줄게!
+              답변이 많을수록 더 정확한 추천을 할 수 있어.
+            </p>
+
+            <div className="space-y-3 mb-8">
+              {[
+                '맞춤 질문으로 취향을 정밀 분석해요 ',
+                '모든 답변은 세션 종료 시 초기화돼요 ',
+                '스팀 스토어 데이터 기반 추천이에요 '
+              ].map((text, index) => (
+                <div
+                  key={index}
+                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/20 px-5 py-4"
+                  style={{
+                    animation: `fadeInLeft 0.5s ease-out ${index * 0.15}s both`
+                  }}
+                >
+                  <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+                  <span className="text-white/80">{text}</span>
+                </div>
+              ))}
+            </div>
+
+            <button
+              onClick={handleStart}
+              disabled={loading}
+              className="group relative w-full overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 px-8 py-6 text-xl font-bold text-white transition-all duration-300 hover:scale-[1.02] disabled:opacity-50"
+            >
+              <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+              <span className="relative flex items-center justify-center gap-3">
+                탐정 호출하기!
+              </span>
+            </button>
           </div>
         </div>
 
-        <Button
-          onClick={handleStart}
-          className="mt-8 w-full py-6 text-lg font-semibold"
-          disabled={loading}
-        >
-          탐정 호출하기
-        </Button>
+        {/* 캐릭터 - 우측 */}
+        <div className="relative animate-[float_3s_ease-in-out_infinite] flex-shrink-0">
+          <img
+            src={activeDetectiveImage}
+            alt="꼬마 탐정"
+            className="relative z-10 w-96"
+          />
+        </div>
       </div>
     );
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-[#02030a] px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 2xl:px-24">
+    <div 
+      className="relative min-h-screen w-screen overflow-hidden left-[50%] ml-[-50vw]"
+      style={{
+        backgroundImage: 'url(/akinator/aki-bg.png)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat'
+      }}
+    >
+      {/* 배경 오버레이 */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute left-1/2 top-1/2 h-[150%] w-[150%] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(circle,rgba(36,74,155,0.35),transparent_65%)] opacity-35" />
         <div className="absolute left-0 top-0 h-[120%] w-[120%] -translate-x-[15%] -translate-y-[20%] bg-[radial-gradient(circle,rgba(255,255,255,0.08),transparent_60%)] opacity-40" />
         <div className="absolute right-0 bottom-0 h-[130%] w-[130%] translate-x-[18%] translate-y-[15%] bg-[radial-gradient(circle,rgba(12,124,255,0.18),transparent_70%)] opacity-45" />
       </div>
 
-
-      <div className="container mx-auto flex flex-col gap-8 py-12">
-        <div className="text-center text-white">
-          <p className="text-sm font-semibold uppercase tracking-[0.4em] text-primary">Akinator</p>
-          <h1 className="mt-4 text-4xl font-bold leading-tight text-white md:text-5xl">
+      {/* 메인 컨텐츠 */}
+      <div className="relative z-10 container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 2xl:px-24">
+        {/* 헤더 */}
+        <div className="text-center text-white pt-12 pb-8">
+          <p className="text-sm font-semibold uppercase tracking-[0.4em] text-primary animate-[fadeIn_0.8s_ease-out]">
+            Akinator
+          </p>
+          <h1 className="mt-4 text-4xl font-bold leading-tight text-white md:text-5xl animate-[fadeInUp_0.8s_ease-out_0.2s_both]">
             꼬마 탐정과 함께 하는 취향 맞춤 게임 추천
           </h1>
-          <p className="mt-3 text-base text-white/70">
+          <p className="mt-3 text-base text-white/70 animate-[fadeInUp_0.8s_ease-out_0.4s_both]">
             간단한 질문에 답할수록 사건 카드가 채워지고, 더 정확한 추천이 도착합니다.
           </p>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px]">
-          {renderMainCard()}
+        {/* 애니메이션 콘텐츠 */}
+        {renderAnimatedContent()}
 
-          <aside className="relative overflow-hidden rounded-3xl border border-white/10 bg-slate-950/70 p-8 text-white shadow-inner shadow-black/40 backdrop-blur">
-            <div className="relative z-10 flex flex-col gap-6">
-              <div>
-                <p className="text-xs uppercase tracking-[0.3em] text-white/60">Companion</p>
-                <h3 className="mt-2 text-2xl font-semibold text-white">꼬마 탐정 브리핑</h3>
-                <p className="mt-2 text-sm text-white/70">
-                  {hasResult
-                    ? '탐정이 사건을 해결했어요! 결과를 확인해보세요.'
-                    : quizStarted
-                      ? '단서를 모으고 취향 단서를 분석하는 중입니다.'
-                      : '시작 버튼을 누르면 탐정이 사건을 접수합니다.'}
-                </p>
+        {/* 프로그레스 바 */}
+        {quizStarted && !hasResult && (
+          <div className="mt-12 mb-8 mx-auto max-w-2xl animate-[fadeIn_0.6s_ease-out]">
+            <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-6 backdrop-blur-xl">
+              <div className="flex items-center justify-between text-sm font-medium text-white/70 mb-3">
+                <span>🎯 취향 분석 진행도</span>
+                <span className="font-mono">{Math.round(progressPercent)}%</span>
               </div>
-
-              <div className="relative mx-auto w-full max-w-xs">
-                <div className="absolute inset-0 animate-pulse rounded-[40%] bg-primary/20 blur-3xl" />
-                <img
-                  src={activeDetectiveImage}
-                  alt="꼬마 탐정 아키네이터"
-                  className="relative z-10 w-full drop-shadow-[0_20px_40px_rgba(0,0,0,0.6)]"
+              <div className="h-3 w-full rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-500 ease-out"
+                  style={{ width: `${progressPercent}%` }}
                 />
               </div>
-
-              <div>
-                <div className="flex items-center justify-between text-xs font-medium text-white/70">
-                  <span>
-                    {hasResult ? '추천 완료' : '취향 단서 수집 중'}
-                  </span>
-                  <span>
-                    {hasResult ? '탐정이 결과 전달 중' : quizStarted ? '분석 진행 중' : '대기 중'}
-                  </span>
-                </div>
-                <div className="mt-2 h-2 w-full rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-500"
-                    style={{ width: `${progressPercent}%` }}
-                  />
-                </div>
-                <div className="mt-4 rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-center text-xs text-white/70">
-                  단서가 쌓일수록 추천 정확도가 높아집니다. 탐정이 모든 단서를 정리하면 결과를 전달해드릴게요.
-                </div>
-              </div>
-
-              <div className="space-y-3 text-sm text-white/70">
-                <div className="flex items-center gap-3 rounded-2xl border border-white/10 px-4 py-3">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  질문은 세션 당 한 번씩만 진행돼요.
-                </div>
-                <div className="flex items-center gap-3 rounded-2xl border border-white/10 px-4 py-3">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  마음에 들지 않으면 언제든 다시 시작이 가능해요.
-                </div>
-                <div className="flex items-center gap-3 rounded-2xl border border-white/10 px-4 py-3">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  결과는 스팀 스토어 데이터를 기반으로 제안돼요.
-                </div>
-              </div>
             </div>
-
-            <div className="absolute inset-0 rounded-3xl border border-white/10" />
-          </aside>
-        </div>
+          </div>
+        )}
       </div>
 
-     {/* <AdBanner
-        position="left"
-        imageSrc="https://s0.2mdn.net/simgad/10630988051662655178"
-        linkUrl="https://www.google.com/url?sa=i&url=https%3A%2F%2Fwww.band.us%2Fband%2F56617084%2Fpost%2F3&psig=AOvVaw1w9bAKNT_cb5_N005oT3y5&ust=1762917645551000&source=images&cd=vfe&opi=89978449&ved=0CBUQjRxqFwoTCKjjzpOS6ZADFQAAAAAdAAAAABAE"
-      />
-      <AdBanner
-        position="right"
-        imageSrc="https://s0.2mdn.net/simgad/1385856049178948167"
-        linkUrl="https://www.google.com/url?sa=i&url=https%3A%2F%2Fpann.nate.com%2Ftalk%2F314632535&psig=AOvVaw0dfDdjXN1zUjXb9oOJgjRx&ust=1762917752044000&source=images&cd=vfe&opi=89978449&ved=0CBUQjRxqFwoTCLDCzcWS6ZADFQAAAAAdAAAAABAM"
-      /> */}
+
     </div>
   );
 };

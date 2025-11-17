@@ -21,6 +21,7 @@ const Layout = () => {
   const isLibraryPage = matchPath('/profile/:username/library', location.pathname) !== null;
 
   const isHomePage = location.pathname === '/';
+  const isAkinatorPage = location.pathname === '/akinator';
 
   // 세 페이지 중 하나라도 해당되면 사이드바 표시
   const showSidebar = isAllGamesPage || isWishlistPage || isLibraryPage;
@@ -69,7 +70,7 @@ const Layout = () => {
             />
           </>
         )}
-        <main className={`${!isHomePage ? 'py-8' : ''} ${mainContentClass}`}>
+        <main className={`${!isHomePage && !isAkinatorPage ? 'py-8' : ''} ${mainContentClass}`}>
           <Outlet />
         </main>
       </div>
