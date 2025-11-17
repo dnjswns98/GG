@@ -172,7 +172,7 @@ public class AkinatorService {
 
             // 2) Game과 속성을 한 번에 조회
             long step2Start = System.currentTimeMillis();
-            List<GameCriteria> gameCriteriaList = gameRepository.findGamesWithAttributes(candidateGameIds);
+            List<GameCriteria> gameCriteriaList = gameRepository.findGamesWithAttributes(candidateGameIds, userPreferences);
             long step2End = System.currentTimeMillis();
             log.debug("2. GameAttributes 조회 완료: {}개 ({}초 소요)",
                     gameCriteriaList.size(), (step2End - step2Start) / 1000.0);
@@ -260,46 +260,12 @@ public class AkinatorService {
         // 8. 태그 매칭 보너스 점수
         float tagBonusScore = calculateTagBonusScore(gameCriteria.getTags(), selectedTags);
 
-        // 9. 가격 점수
-        float priceScore = calculatePriceScore(gameCriteria, userPreferences);
-
-        // 10. 잘 알려진 게임
-
         totalScore = platformScore + multiplayerScore + recentReleaseScore +
                 difficultyScore + playtimeScore + goalScore +
-                genreBonusScore + tagBonusScore + priceScore;
+                genreBonusScore + tagBonusScore;
 
         return totalScore;
     }
-
-    /**
-     * 유저가 선호하는 게임가격 계산
-     *
-     */
-    private float calculatePriceScore(GameCriteria gameCriteria, UserPreferences userPreferences) {
-        Integer gamePrice = gameCriteria.getGameInitialPrice();
-
-        // 무료게임인 경우
-        if (gamePrice == null) {
-            return (userPreferences.getGamePrice() == 0.0f) ? 1.0f : 0.0f;
-        }
-
-        float priceGap = Math.abs(gamePrice - userPreferences.getGamePrice());
-        float priceRatio = priceGap / userPreferences.getGamePrice();
-        float score;
-
-        if (priceRatio <= 0.1) {
-            score = 1.0f;
-        } else if (priceRatio <= 0.3) {
-            score = 0.8f;
-        } else if (priceRatio <= 0.7) {
-            score = 0.2f;
-        } else {
-            score = 0.0f;
-        }
-        return score;
-    }
-
 
     /**
      * 플랫폼 매칭 점수 계산

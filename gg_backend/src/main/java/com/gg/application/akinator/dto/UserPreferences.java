@@ -49,5 +49,5 @@ public class UserPreferences {
     Float goalBuilding;
 
     // 게임 가격
-    Float gamePrice;
+    Integer gamePrice;
 }

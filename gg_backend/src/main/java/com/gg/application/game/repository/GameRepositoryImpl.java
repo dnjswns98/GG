@@ -1,6 +1,7 @@
 package com.gg.application.game.repository;
 
 import com.gg.application.akinator.dto.GameCriteria;
+import com.gg.application.akinator.dto.UserPreferences;
 import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.dto.response.GameDetailResponseDto;
 import com.gg.application.game.dto.response.GameListResponseDto;
@@ -496,10 +497,21 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         return result;
     }
 
-
     @Override
-    public List<GameCriteria> findGamesWithAttributes(List<Long> gameIds) {
+    public List<GameCriteria> findGamesWithAttributes(List<Long> gameIds, UserPreferences userPreferences) {
         // 1. Game 필드만 선택해서 조회
+        BooleanBuilder whereClause = new BooleanBuilder()
+                .and(game.id.in(gameIds))
+                .and(game.averagePlaytimeForever.gt(0).or(game.averagePlaytime2weeks.gt(0)))
+                .and(game.positive.gt(0).or(game.negative.gt(0)))
+                .and(game.peakCcu.gt(500));
+        
+        // UserPreferences에서 가격 필터 추가
+        if (userPreferences != null) {
+            BooleanBuilder priceFilter = buildPriceFilter(userPreferences);
+            whereClause.and(priceFilter);
+        }
+        
         List<Tuple> gameResults = queryFactory
                 .select(
                         game.id,
@@ -514,11 +526,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                         game.averagePlaytimeForever
                 )
                 .from(game)
-                .where(game.id.in(gameIds)
-                        .and(game.averagePlaytimeForever.gt(0).or(game.averagePlaytimeForever.gt(0)))
-                        .and(game.positive.gt(0).or(game.negative.gt(0)))
-                        .and(game.peakCcu.gt(500))
-                )
+                .where(whereClause)
                 .fetch();
 
         if (gameResults.isEmpty()) {
@@ -578,5 +586,25 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
             result.add(gameCriteria);
         }
         return result;
+    }
+
+    /**
+     * UserPreferences를 기반으로 가격 필터 조건을 생성
+     * 사용자가 선택한 가격 이하의 게임만 조회
+     * 
+     * @param userPreferences 사용자 선호도 정보
+     * @return 가격 필터 조건
+     */
+    private BooleanBuilder buildPriceFilter(UserPreferences userPreferences) {
+        BooleanBuilder priceFilter = new BooleanBuilder();
+        
+        if (userPreferences == null || userPreferences.getGamePrice() == null) {
+            return priceFilter;
+        }
+
+        Integer maxPrice = userPreferences.getGamePrice();
+        priceFilter.and(game.gameFinalPrice.coalesce(0).loe(maxPrice));
+
+        return priceFilter;
     }
 }

@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -33,11 +32,11 @@ public enum AnswerType {
     GOAL_COMPETITION(16, builder -> builder.goalCompetition(1.0f)),
     GOAL_BUILDING(17, builder -> builder.goalBuilding(1.0f)),
     // 가격 선호도 (28-32)
-    PRICE_UNDER_10K(28, builder -> builder.gamePrice(10000.0f)),      
-    PRICE_10K_30K(29, builder -> builder.gamePrice(20000.0f)),         // 1만원~3만원 (중간값)
-    PRICE_30K_70K(30, builder -> builder.gamePrice(50000.0f)),         // 3만원~7만원 (중간값)
-    PRICE_OVER_70K(31, builder -> builder.gamePrice(70000.0f)),        // 7만원 이상 (최소값)
-    PRICE_FREE(32, builder -> builder.gamePrice(0.0f)),               // 무료 게임
+    PRICE_UNDER_10K(29, builder -> builder.gamePrice(10000)),
+    PRICE_10K_30K(30, builder -> builder.gamePrice(20000)),         // 1만원~3만원 (중간값)
+    PRICE_30K_70K(31, builder -> builder.gamePrice(50000)),         // 3만원~7만원 (중간값)
+    PRICE_OVER_70K(32, builder -> builder.gamePrice(70000)),        // 7만원 이상 (최소값)
+    PRICE_FREE(28, builder -> builder.gamePrice(0)),               // 무료 게임
     
     // 게임 선택 답변들 (18-27)
     GAME_LOL(18, null,
