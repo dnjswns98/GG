@@ -516,7 +516,9 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 .from(game)
                 .where(game.id.in(gameIds)
                         .and(game.averagePlaytimeForever.gt(0).or(game.averagePlaytimeForever.gt(0)))
-                        .and(game.positive.gt(0).or(game.negative.gt(0))))
+                        .and(game.positive.gt(0).or(game.negative.gt(0)))
+                        .and(game.peakCcu.gt(500))
+                )
                 .fetch();
 
         if (gameResults.isEmpty()) {
