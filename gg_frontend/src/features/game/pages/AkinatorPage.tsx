@@ -155,14 +155,31 @@ const Akinator = () => {
         )
       : 0;
 
+  const renderProgressBar = (wrapperClass: string) => (
+    <div className={wrapperClass}>
+      <div className="w-full rounded-2xl border border-white/10 bg-slate-900/50 p-4 backdrop-blur-xl">
+        <div className="flex items-center justify-between text-sm font-medium text-white/70 mb-2">
+          <span>🎯 취향 분석 진행도</span>
+          <span className="font-mono">{Math.round(progressPercent)}%</span>
+        </div>
+        <div className="h-3 w-full rounded-full bg-white/10 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-500 ease-out"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+
   const renderAnimatedContent = () => {
     if (result) {
       return (
-        <div className="flex items-center justify-center py-1">
-          {/* 결과 말풍선 - 좌측 */}
-          <div className="relative w-full max-w-2xl animate-[fadeInUp_0.6s_ease-out]">
-            <div className="rounded-3xl border border-emerald-400/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95 p-8 shadow-2xl backdrop-blur-xl">
-              <div className="absolute top-1/2 -right-4 h-8 w-8 -translate-y-1/2 rotate-45 border-r border-t border-emerald-400/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95" />
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center items-center justify-center lg:gap-5 py-1 w-full">
+        {/* 결과 말풍선 - 좌측 */}
+        <div className="relative w-full max-w-2xl animate-[fadeInUp_0.6s_ease-out]">
+          <div className="rounded-3xl border border-emerald-400/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95 p-4 shadow-xl backdrop-blur-xl">
+            <div className="absolute top-1/2 -right-4 h-8 w-8 -translate-y-1/2 rotate-45 border-r border-t border-emerald-400/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95" />
               
               <div className="flex items-center gap-3 mb-6">
                 <span className="inline-flex items-center gap-2 rounded-full bg-emerald-400/20 px-4 py-2 text-sm font-semibold text-emerald-300">
@@ -174,32 +191,32 @@ const Akinator = () => {
                 꼬마 탐정이 찾아낸 게임!
               </h2>
 
-              {result.gameName ? (
-                <div className="space-y-6">
-                  {result.headerImage && (
-                    <div className="overflow-hidden rounded-2xl border border-white/20 shadow-xl">
-                      <img
-                        src={result.headerImage}
-                        alt={result.gameName}
-                        className="h-64 w-full object-cover transition-transform duration-300 hover:scale-105"
-                      />
-                    </div>
-                  )}
-                  <div className="space-y-3">
-                    <h3 className="text-3xl font-bold text-emerald-400">
-                      {result.gameName}
-                    </h3>
-                    {typeof result.gamePrice === 'number' && (
-                      <div className="flex items-center gap-3">
-                        <span className="text-white/60">예상 정가:</span>
-                        <span className="text-3xl font-bold text-emerald-400">
-                          {formatKRW(result.gamePrice)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+          {result.gameName ? (
+            <div className="space-y-6">
+              {result.headerImage && (
+                <div className="overflow-hidden rounded-2xl border border-white/20 shadow-lg">
+                  <img
+                    src={result.headerImage}
+                    alt={result.gameName}
+                    className="h-36 lg:h-28 w-full object-cover transition-transform duration-300 hover:scale-105"
+                  />
                 </div>
-              ) : (
+              )}
+              <div className="space-y-3">
+                <h3 className="text-3xl font-bold text-emerald-400">
+                  {result.gameName}
+                </h3>
+                {typeof result.gamePrice === 'number' && (
+                  <div className="flex items-center gap-3">
+                    <span className="text-white/60">예상 정가:</span>
+                    <span className="text-3xl font-bold text-emerald-400">
+                      {formatKRW(result.gamePrice)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
                 <div className="rounded-2xl bg-slate-950/50 p-6 text-center">
                   <p className="text-lg text-white/70">
                     조건에 맞는 게임을 찾지 못했어요 😢<br/>
@@ -208,17 +225,17 @@ const Akinator = () => {
                 </div>
               )}
 
-              <div className="mt-8 flex gap-4">
+              <div className="mt-4 flex gap-4">
                 <Button 
                   onClick={handleReset}
-                  className="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-6 text-lg font-semibold rounded-2xl transition-all duration-300 hover:scale-105"
+                  className="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-3 text-base sm:text-lg font-semibold rounded-2xl transition-all duration-300 hover:scale-105"
                 >
                   🔄 다시 추천받기
                 </Button>
                 <Button
                   onClick={handleViewGameDetail}
                   disabled={!result.gameId}
-                  className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-6 text-lg font-semibold rounded-2xl transition-all duration-300 hover:scale-105 disabled:opacity-50"
+                  className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-3 text-base sm:text-lg font-semibold rounded-2xl transition-all duration-300 hover:scale-105 disabled:opacity-50"
                 >
                   🎮 게임 상세 보기
                 </Button>
@@ -227,11 +244,11 @@ const Akinator = () => {
           </div>
 
           {/* 캐릭터 - 우측 */}
-          <div className="relative animate-[bounce_2s_ease-in-out_infinite] flex-shrink-0">
+          <div className="relative animate-[bounce_2s_ease-in-out_infinite] flex-shrink-0 w-full lg:w-auto flex justify-center lg:justify-center">
             <img
               src={activeDetectiveImage}
               alt="꼬마 탐정"
-              className="relative z-10 w-96"
+              className="relative z-10 w-44 sm:w-52 lg:w-60 max-w-full"
             />
           </div>
         </div>
@@ -240,20 +257,20 @@ const Akinator = () => {
 
     if (isAwaitingResult) {
       return (
-        <div className="flex flex-col items-center gap-8 py-12">
+        <div className="flex flex-col items-center gap-5 py-6">
           <div className="relative">
             <video
               autoPlay
               loop
               muted
-              className="relative z-10 w-80 h-80 rounded-3xl object-cover shadow-2xl"
+              className="relative z-10 w-60 h-60 rounded-3xl object-cover shadow-2xl"
             >
               <source src="/cat_move.mp4" type="video/mp4" />
             </video>
           </div>
-          <div className="text-center space-y-3 animate-pulse">
-            <p className="text-2xl font-bold text-white">🔍 탐정이 열심히 찾는 중...</p>
-            <p className="text-lg text-white/70">잠시만 기다려주세요!</p>
+          <div className="text-center space-y-2 animate-pulse">
+            <p className="text-xl font-bold text-white">🔍 탐정이 열심히 찾는 중...</p>
+            <p className="text-base text-white/70">잠시만 기다려주세요!</p>
           </div>
         </div>
       );
@@ -261,15 +278,15 @@ const Akinator = () => {
 
     if (quizStarted && currentQuestion) {
       return (
-        <div className="flex items-center justify-center gap-1 py-12">
+        <div className="flex flex-col-reverse gap-2.5 lg:flex-row lg:items-center items-center justify-center lg:gap-4 py-1 w-full">
           {/* 질문 말풍선 - 좌측 */}
           <div className={`relative w-full max-w-2xl transition-all duration-500 ${showQuestion ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-4'}`}>
-            <div className="rounded-3xl border border-primary/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95 p-8 shadow-2xl backdrop-blur-xl">
+            <div className="rounded-3xl border border-primary/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95 p-3 shadow-xl backdrop-blur-xl">
               {/* 말풍선 꼬리 - 우측으로 */}
               <div className="absolute top-1/2 -right-4 h-8 w-8 -translate-y-1/2 rotate-45 border-r border-t border-primary/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95" />
               
               {/* 진행도 */}
-              <div className="flex items-center justify-between mb-6 text-sm">
+              <div className="flex items-center justify-between mb-3 text-xs sm:text-sm">
                 <span className="text-primary font-semibold">
                   💡 단서 수집 중...
                 </span>
@@ -279,31 +296,31 @@ const Akinator = () => {
               </div>
 
               {/* 질문 */}
-              <h2 className="text-3xl font-bold text-white mb-8 leading-tight">
+              <h2 className="text-base sm:text-xl font-bold text-white mb-2.5 leading-tight">
                 {currentQuestion.content}
               </h2>
 
               {error && (
-                <div className="mb-6 rounded-2xl border border-red-500/50 bg-red-500/10 px-5 py-4 text-red-200 animate-[shake_0.5s_ease-in-out]">
+                <div className="mb-3.5 rounded-2xl border border-red-500/50 bg-red-500/10 px-3 py-2.5 text-red-200 animate-[shake_0.5s_ease-in-out]">
                   ⚠️ {error}
                 </div>
               )}
 
               {/* 답변 옵션 */}
-              <div className="space-y-4">
+              <div className="space-y-1">
                 {currentQuestion.answers.map((option, index) => (
                   <button
                     key={option.id}
                     onClick={() => handleAnswer(currentQuestion.id, option.id)}
                     disabled={loading || isAwaitingResult}
-                    className="group relative w-full overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-5 text-left transition-all duration-300 hover:border-primary/60 hover:bg-primary/10 hover:scale-[1.02] disabled:opacity-50"
+                    className="group relative w-full overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-2 text-left transition-all duration-300 hover:border-primary/60 hover:bg-primary/10 hover:scale-[1.02] disabled:opacity-50"
                     style={{
                       animation: `fadeInUp 0.4s ease-out ${index * 0.1}s both`
                     }}
                   >
                     <div className="absolute inset-0 bg-gradient-to-r from-primary/0 via-primary/5 to-primary/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                    <span className="relative flex items-center gap-3 text-lg font-medium text-white">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-sm font-bold text-primary group-hover:bg-primary group-hover:text-white transition-all duration-300">
+                    <span className="relative flex items-center gap-1.5 text-sm sm:text-base font-medium text-white">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-[10px] font-bold text-primary group-hover:bg-primary group-hover:text-white transition-all duration-300">
                         {String.fromCharCode(65 + index)}
                       </span>
                       {option.content}
@@ -313,19 +330,19 @@ const Akinator = () => {
               </div>
 
               {/* 하단 버튼 */}
-              <div className="mt-8 flex gap-3">
+              <div className="mt-2.5 flex gap-3">
                 {canGoPrevious && (
                   <button
                     onClick={handlePreviousQuestion}
                     disabled={loading}
-                    className="w-full rounded-2xl bg-white/5 px-5 py-3 text-sm text-white/70 transition-all duration-300 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    className="w-full rounded-2xl bg-white/5 px-3 py-1.5 text-xs sm:text-sm text-white/70 transition-all duration-300 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     ⬅️ 이전 질문으로
                   </button>
                 )}
                 <button
                   onClick={handleReset}
-                  className={`w-full rounded-2xl bg-white/5 px-5 py-3 text-sm text-white/60 transition-all duration-300 hover:bg-white/10 hover:text-white ${canGoPrevious ? '' : 'flex-1'}`}
+                  className={`w-full rounded-2xl bg-white/5 px-3 py-1.5 text-xs sm:text-sm text-white/60 transition-all duration-300 hover:bg-white/10 hover:text-white ${canGoPrevious ? '' : 'flex-1'}`}
                 >
                   🔙 처음으로 돌아가기
                 </button>
@@ -334,11 +351,11 @@ const Akinator = () => {
           </div>
 
           {/* 캐릭터 - 우측 */}
-          <div className="relative animate-[bounce_1s_ease-in-out_infinite] flex-shrink-0">
+          <div className="relative animate-[bounce_1s_ease-in-out_infinite] flex-shrink-0 w-full lg:w-auto flex justify-center lg:justify-center">
             <img
               src={activeDetectiveImage}
               alt="꼬마 탐정"
-              className="relative z-10 w-96"
+              className="relative z-10 w-44 sm:w-52 lg:w-60 max-w-full"
             />
           </div>
         </div>
@@ -347,15 +364,15 @@ const Akinator = () => {
 
     if (loading) {
       return (
-        <div className="flex flex-col items-center gap-8 py-12">
+        <div className="flex flex-col items-center gap-4 py-6">
           <div className="relative animate-spin-slow">
             <img
               src={DETECTIVE_VARIANTS.thinking}
               alt="로딩 중"
-              className="w-96"
+              className="w-48 sm:w-56"
             />
           </div>
-          <p className="text-xl text-white/70 animate-pulse">
+          <p className="text-base sm:text-lg text-white/70 animate-pulse">
             질문을 준비하고 있어요...
           </p>
         </div>
@@ -364,27 +381,27 @@ const Akinator = () => {
 
     // 시작 화면
     return (
-      <div className="flex items-center justify-center gap-1">
+      <div className="flex flex-col-reverse gap-3.5 lg:flex-row lg:items-center items-center justify-center lg:gap-5 w-full lg:py-1">
         {/* 인사 말풍선 - 좌측 */}
         <div className="relative w-full max-w-2xl">
-          <div className="rounded-3xl border border-primary/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95 p-8 shadow-2xl backdrop-blur-xl">
+          <div className="rounded-3xl border border-primary/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95 p-3.5 shadow-xl backdrop-blur-xl">
             <div className="absolute top-1/2 -right-4 h-8 w-8 -translate-y-1/2 rotate-45 border-r border-t border-primary/30 bg-gradient-to-br from-slate-900/95 to-slate-800/95" />
             
-            <div className="inline-flex items-center gap-2 rounded-full bg-primary/20 px-4 py-2 text-sm font-semibold text-primary mb-6">
+            <div className="inline-flex items-center gap-2 rounded-full bg-primary/20 px-4 py-2 text-sm font-semibold text-primary mb-4">
               <span className="text-white">꼬마 탐정국</span>
             </div>
 
-            <h2 className="text-3xl font-bold text-white mb-4 leading-tight">
+            <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2.5 leading-tight">
               안녕! 난 게임 취향을 찾아주는<br/>
               꼬마 탐정이야! 
             </h2>
 
-            <p className="text-lg text-white/70 mb-8 leading-relaxed">
+            <p className="text-base sm:text-lg text-white/70 mb-4 leading-relaxed">
               간단한 질문 몇 개만 답해주면, 너의 취향에 딱 맞는 게임을 찾아줄게!
               답변이 많을수록 더 정확한 추천을 할 수 있어.
             </p>
 
-            <div className="space-y-3 mb-8">
+            <div className="space-y-1.5 mb-4">
               {[
                 '맞춤 질문으로 취향을 정밀 분석해요 ',
                 '모든 답변은 세션 종료 시 초기화돼요 ',
@@ -392,7 +409,7 @@ const Akinator = () => {
               ].map((text, index) => (
                 <div
                   key={index}
-                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/20 px-5 py-4"
+                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/20 px-4 py-3"
                   style={{
                     animation: `fadeInLeft 0.5s ease-out ${index * 0.15}s both`
                   }}
@@ -406,7 +423,7 @@ const Akinator = () => {
             <button
               onClick={handleStart}
               disabled={loading}
-              className="group relative w-full overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 px-8 py-6 text-xl font-bold text-white transition-all duration-300 hover:scale-[1.02] disabled:opacity-50"
+              className="group relative w-full overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 px-8 py-3 text-base sm:text-lg font-bold text-white transition-all duration-300 hover:scale-[1.02] disabled:opacity-50"
             >
               <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
               <span className="relative flex items-center justify-center gap-3">
@@ -417,12 +434,12 @@ const Akinator = () => {
         </div>
 
         {/* 캐릭터 - 우측 */}
-        <div className="relative animate-[float_3s_ease-in-out_infinite] flex-shrink-0">
-          <img
-            src={activeDetectiveImage}
-            alt="꼬마 탐정"
-            className="relative z-10 w-96"
-          />
+        <div className="relative animate-[float_3s_ease-in-out_infinite] flex-shrink-0 w-full lg:w-auto flex justify-center lg:justify-center">
+              <img
+                src={activeDetectiveImage}
+                alt="꼬마 탐정"
+                className="relative z-10 w-44 sm:w-52 lg:w-60 max-w-full"
+            />
         </div>
       </div>
     );
@@ -430,7 +447,7 @@ const Akinator = () => {
 
   return (
     <div 
-      className="relative min-h-screen w-screen overflow-hidden left-[50%] ml-[-50vw]"
+      className="relative w-full overflow-hidden min-h-[calc(100vh-64px)] max-h-[calc(100vh-64px)]"
       style={{
         backgroundImage: 'url(/akinator/aki-bg.png)',
         backgroundSize: 'cover',
@@ -446,43 +463,43 @@ const Akinator = () => {
       </div>
 
       {/* 메인 컨텐츠 */}
-      <div className="relative z-10 container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 2xl:px-24">
-        {/* 헤더 */}
-        <div className="text-center text-white pt-12 pb-8">
-          <p className="text-sm font-semibold uppercase tracking-[0.4em] text-primary animate-[fadeIn_0.8s_ease-out]">
-            Akinator
-          </p>
-          <h1 className="mt-4 text-4xl font-bold leading-tight text-white md:text-5xl animate-[fadeInUp_0.8s_ease-out_0.2s_both]">
-            꼬마 탐정과 함께 하는 취향 맞춤 게임 추천
-          </h1>
-          <p className="mt-3 text-base text-white/70 animate-[fadeInUp_0.8s_ease-out_0.4s_both]">
-            간단한 질문에 답할수록 사건 카드가 채워지고, 더 정확한 추천이 도착합니다.
-          </p>
-        </div>
-
-        {/* 애니메이션 콘텐츠 */}
-        {renderAnimatedContent()}
-
-        {/* 프로그레스 바 */}
-        {quizStarted && !hasResult && (
-          <div className="mt-12 mb-8 mx-auto max-w-2xl animate-[fadeIn_0.6s_ease-out]">
-            <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-6 backdrop-blur-xl">
-              <div className="flex items-center justify-between text-sm font-medium text-white/70 mb-3">
-                <span>🎯 취향 분석 진행도</span>
-                <span className="font-mono">{Math.round(progressPercent)}%</span>
-              </div>
-              <div className="h-3 w-full rounded-full bg-white/10 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-500 ease-out"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            </div>
+      <div className="relative z-10 w-full px-0">
+        <div className="flex flex-col h-full gap-2 lg:gap-1.5">
+          {/* 헤더 */}
+          <div className="text-center text-white pt-2 pb-2 lg:pt-2 lg:pb-1 lg:flex-none">
+            <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.4em] text-primary animate-[fadeIn_0.8s_ease-out]">
+              Akinator
+            </p>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-bold leading-tight text-white md:text-4xl animate-[fadeInUp_0.8s_ease-out_0.2s_both]">
+              꼬마 탐정과 함께 하는 취향 맞춤 게임 추천
+            </h1>
+            <p className="mt-2 text-sm sm:text-base text-white/70 animate-[fadeInUp_0.8s_ease-out_0.4s_both]">
+              간단한 질문에 답할수록 사건 카드가 채워지고, 더 정확한 추천이 도착합니다.
+            </p>
           </div>
-        )}
+
+          {/* 메인 컨텐츠 영역 */}
+          <div className="flex-1 flex flex-col justify-center items-center gap-3 lg:min-h-0">
+            {renderAnimatedContent()}
+
+            {/* 프로그레스 바 */}
+            {quizStarted && !hasResult && (
+              <>
+                {/* 모바일/태블릿: 흐름 내부 */}
+                <div className="mt-1 mb-2 mx-auto max-w-3xl animate-[fadeIn_0.6s_ease-out] w-full px-2 lg:hidden">
+                  {renderProgressBar('w-full')}
+                </div>
+                {/* 데스크톱: 화면 하단 고정 */}
+                <div className="hidden lg:block fixed bottom-2 left-0 right-0 z-20 px-4 pointer-events-none">
+                  <div className="mx-auto max-w-3xl pointer-events-none">
+                    {renderProgressBar('w-full')}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </div>
-
-
     </div>
   );
 };

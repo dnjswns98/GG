@@ -41,8 +41,14 @@ const Layout = () => {
     ? `transition-all duration-300 ${isSidebarCollapsed ? 'md:pl-24' : 'md:pl-72'}`
     : '';
 
+  const renderMainContent = () => (
+    <main className={`${!isHomePage && !isAkinatorPage ? 'py-8' : ''} ${mainContentClass}`}>
+      <Outlet />
+    </main>
+  );
+
   return (
-    <div className="bg-background min-h-screen text-primary">
+    <div className="bg-background min-h-screen text-primary overflow-x-hidden">
       <Header
         onToggleMobileMenu={() => setMobileMenuOpen(!isMobileMenuOpen)}
       />
@@ -51,29 +57,33 @@ const Layout = () => {
         onClose={() => setMobileMenuOpen(false)}
       />
 
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        {showSidebar && (
-          <>
-            <div className="md:hidden mt-4">
-              <Button onClick={() => setFilterSidebarOpen(true)} variant="outline" className="w-full">
-                <Filter className="w-4 h-4 mr-2" />
-                필터
-              </Button>
-            </div>
-            <Sidebar
-              filters={filters}
-              onFilterChange={handleFilterChange}
-              isCollapsed={isSidebarCollapsed}
-              onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              isMobileOpen={isFilterSidebarOpen}
-              onMobileClose={() => setFilterSidebarOpen(false)}
-            />
-          </>
-        )}
-        <main className={`${!isHomePage && !isAkinatorPage ? 'py-8' : ''} ${mainContentClass}`}>
-          <Outlet />
-        </main>
-      </div>
+      {isAkinatorPage ? (
+        <div className="w-full overflow-hidden">
+          {renderMainContent()}
+        </div>
+      ) : (
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          {showSidebar && (
+            <>
+              <div className="md:hidden mt-4">
+                <Button onClick={() => setFilterSidebarOpen(true)} variant="outline" className="w-full">
+                  <Filter className="w-4 h-4 mr-2" />
+                  필터
+                </Button>
+              </div>
+              <Sidebar
+                filters={filters}
+                onFilterChange={handleFilterChange}
+                isCollapsed={isSidebarCollapsed}
+                onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                isMobileOpen={isFilterSidebarOpen}
+                onMobileClose={() => setFilterSidebarOpen(false)}
+              />
+            </>
+          )}
+          {renderMainContent()}
+        </div>
+      )}
       
       {/* Global Chatbot Button */}
       {isLoggedIn && (
