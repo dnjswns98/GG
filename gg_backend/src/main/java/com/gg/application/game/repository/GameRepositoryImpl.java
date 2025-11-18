@@ -523,6 +523,9 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
         JPAQuery<Long> baseQuery = queryFactory.select(game.id)
                 .from(game);
 
+        // 장르/태그 필터 (OR 조건: 장르 또는 태그 중 하나라도 일치하면 포함)
+        BooleanBuilder genreOrTagCondition = new BooleanBuilder();
+        
         // 장르 필터 (EXISTS 서브쿼리)
         if (selectedGenres != null && !selectedGenres.isEmpty()) {
             BooleanExpression genreExists = queryFactory
@@ -535,7 +538,7 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                                     .and(attribute.name.in(selectedGenres))
                     )
                     .exists();
-            where.and(genreExists);
+            genreOrTagCondition.or(genreExists);
         }
 
         // 태그 필터 (EXISTS 서브쿼리)
@@ -550,7 +553,12 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                                     .and(attribute.name.in(selectedTags))
                     )
                     .exists();
-            where.and(tagExists);
+            genreOrTagCondition.or(tagExists);
+        }
+        
+        // 장르 또는 태그 중 하나라도 일치하면 필터 조건에 추가
+        if (genreOrTagCondition.hasValue()) {
+            where.and(genreOrTagCondition);
         }
 
         // 난이도 필터 (쉬움/어려움/어려움 키워드 포함)
