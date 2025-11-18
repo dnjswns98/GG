@@ -21,7 +21,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
   const [streamingText, setStreamingText] = useState('');
   const [streamingGames, setStreamingGames] = useState<SourceGame[]>([]);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
-  const [sessionId, setSessionId] = useState<string>(() => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`);
+  const [sessionId] = useState<string>(() => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
