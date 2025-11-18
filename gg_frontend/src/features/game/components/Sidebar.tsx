@@ -424,7 +424,7 @@ const Sidebar = ({
               onChange={(e) => setMinRating(parseFloat(e.target.value))}
               className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-gray-400"
               style={{
-                background: `linear-gradient(to right, #d1d5db 0%, #d1d5db ${(minRating / 5) * 100}%, #3b82f6 ${(minRating / 5) * 100}%, #3b82f6 100%)`
+                background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${(minRating / 5) * 100}%, #d1d5db ${(minRating / 5) * 100}%, #d1d5db 100%)`
               }}
             />
             <div className="flex justify-between text-xs text-white/70">
