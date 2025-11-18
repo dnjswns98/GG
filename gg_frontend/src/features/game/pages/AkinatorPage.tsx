@@ -352,11 +352,14 @@ const Akinator = () => {
 
           {/* 캐릭터 - 우측 */}
           <div className="relative flex-shrink-0 w-full lg:w-auto flex justify-center lg:justify-center">
-            <img
-              src={activeDetectiveImage}
-              alt="꼬마 탐정"
-              className="relative z-10 w-44 sm:w-52 lg:w-60 max-w-full"
-            />
+            <div className="flex flex-col items-center gap-3 w-full max-w-sm">
+              <img
+                src={activeDetectiveImage}
+                alt="꼬마 탐정"
+                className="relative z-10 w-44 sm:w-52 lg:w-60 max-w-full"
+              />
+              {renderProgressBar('w-full')}
+            </div>
           </div>
         </div>
       );
@@ -447,7 +450,7 @@ const Akinator = () => {
 
   return (
     <div 
-      className="relative w-full overflow-hidden min-h-[calc(100vh-64px)] max-h-[calc(100vh-64px)]"
+      className="relative w-full overflow-x-hidden min-h-[calc(100vh-64px)]"
       style={{
         backgroundImage: 'url(/akinator/aki-bg.png)',
         backgroundSize: 'cover',
@@ -478,25 +481,9 @@ const Akinator = () => {
             </p>
           </div>
 
-          {/* 메인 컨텐츠 영역 */}
-          <div className="flex-1 flex flex-col justify-center items-center gap-3 lg:min-h-0">
-            {renderAnimatedContent()}
-
-            {/* 프로그레스 바 */}
-            {quizStarted && !hasResult && (
-              <>
-                {/* 모바일/태블릿: 흐름 내부 */}
-                <div className="mt-1 mb-2 mx-auto max-w-3xl animate-[fadeIn_0.6s_ease-out] w-full px-2 lg:hidden">
-                  {renderProgressBar('w-full')}
-                </div>
-                {/* 데스크톱: 화면 하단 고정 */}
-                <div className="hidden lg:block fixed bottom-2 left-0 right-0 z-20 px-4 pointer-events-none">
-                  <div className="mx-auto max-w-3xl pointer-events-none">
-                    {renderProgressBar('w-full')}
-                  </div>
-                </div>
-              </>
-            )}
+        {/* 메인 컨텐츠 영역 */}
+        <div className="flex-1 flex flex-col justify-center items-center gap-3 lg:min-h-0">
+          {renderAnimatedContent()}
           </div>
         </div>
       </div>
