@@ -7,6 +7,8 @@ from typing import Dict, Any, List, Optional
 from abc import ABC, abstractmethod
 from app.services.intent_classifier import IntentType
 from app.core.metrics import track_rag_search
+from app.core.database import mongodb
+from app.core.config import settings
 import httpx
 import asyncio
 from loguru import logger
@@ -124,12 +126,12 @@ class QueryCentricStrategy(SearchStrategy):
 
 
 class GameSpecificStrategy(SearchStrategy):
-    """특정 게임 정보 전략"""
+    """특정 게임 정보 전략 (Atlas Search 사용)"""
 
     @track_rag_search("game_specific")
     async def search(self, query: str, user_id: Optional[int], rag_chain: Any):
-        """게임명 직접 검색"""
-        logger.info(f"[GameSpecific] 게임명 직접 검색")
+        """게임명 직접 검색 (Atlas Search with Fuzzy)"""
+        logger.info(f"[GameSpecific] 게임명 직접 검색 (Atlas Search)")
 
         # 게임명 추출 (간단한 방법)
         # "발할라 어때?" -> "발할라"
@@ -140,24 +142,62 @@ class GameSpecificStrategy(SearchStrategy):
 
         logger.debug(f"[GameSpecific] 추출된 게임명: {game_name}")
 
-        # MongoDB에서 게임명으로 직접 검색 (빠름)
-        from app.core.database import mongodb
-
         try:
-            results = await mongodb.collection.find(
+            # Atlas Search 파이프라인 구성
+            pipeline = [
                 {
-                    "$or": [
-                        {"name": {"$regex": game_name, "$options": "i"}},
-                        {"name_korean": {"$regex": game_name, "$options": "i"}}
-                    ]
+                    "$search": {
+                        "index": settings.text_search_index,
+                        "text": {
+                            "query": game_name,
+                            "path": ["name", "text_content"],
+                            "fuzzy": {
+                                "maxEdits": 2,
+                                "prefixLength": 0,
+                                "maxExpansions": 50
+                            }
+                        }
+                    }
+                },
+                {"$limit": 3},
+                {
+                    "$addFields": {
+                        "search_score": {"$meta": "searchScore"}
+                    }
+                },
+                {
+                    "$project": {
+                        "game_id": 1,
+                        "name": 1,
+                        "descriptions": 1,
+                        "metadata": 1,
+                        "ratings": 1,
+                        "price": 1,
+                        "media": 1,
+                        "search_score": 1
+                    }
                 }
-            ).limit(3).to_list(length=3)
+            ]
 
-            logger.info(f"[GameSpecific] {len(results)}개 게임 검색됨")
+            # 파이프라인 실행
+            results = await mongodb.collection.aggregate(pipeline).to_list(length=3)
+
+            logger.info(f"[GameSpecific] {len(results)}개 게임 검색됨 (Atlas Search)")
+            
+            # 검색 결과 디버깅 (상위 결과 로깅)
+            if results:
+                top_result = results[0]
+                logger.debug(
+                    f"[GameSpecific] Top result: {top_result.get('name')} "
+                    f"(score: {top_result.get('search_score', 0):.2f})"
+                )
+            
             return results
+            
         except Exception as e:
-            logger.error(f"[GameSpecific] MongoDB 검색 실패: {e}")
+            logger.error(f"[GameSpecific] Atlas Search 실패: {e}")
             # 폴백: 일반 검색
+            logger.warning("[GameSpecific] Fallback to QueryCentric")
             return await QueryCentricStrategy().search(query, user_id, rag_chain)
 
 

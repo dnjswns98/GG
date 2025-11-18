@@ -153,7 +153,7 @@ class GameRecommendationRAG:
                 yield {
                     "type": "done",
                     "data": {
-                        "games": source_games
+                        "games": []
                     }
                 }
             else:
@@ -178,7 +178,7 @@ class GameRecommendationRAG:
                 yield {
                     "type": "done",
                     "data": {
-                        "games": source_games
+                        "games": []
                     }
                 }
             else:
