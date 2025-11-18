@@ -137,16 +137,28 @@ public class GameService {
     }
 
     public GameMediaResponseDto getGameMedia(long gameId) {
+        // 캐시에서 먼저 조회
+        GameMediaResponseDto cached = gameCacheService.getCachedGameMedia(gameId);
+        if (cached != null) {
+            return cached;
+        }
+
+        // 캐시에 없으면 DB에서 조회
         String headerImage = gameRepository.findHeaderImageById(gameId).orElse(null);
         List<String> screenshots = mediaRepository.findScreenshotsById(gameId).orElse(null);
         List<String> movies = mediaRepository.findMoviesById(gameId).orElse(null);
 
-        return GameMediaResponseDto.builder()
+        GameMediaResponseDto result = GameMediaResponseDto.builder()
                 .gameId(gameId)
                 .headerImage(headerImage)
                 .screenshots(screenshots)
                 .movies(movies)
                 .build();
+
+        // 캐시에 저장
+        gameCacheService.setCachedGameMedia(gameId, result);
+
+        return result;
     }
 
     public PageResponse<PlayerRankingResponseDto> getPlayerRankings(String group, int page, int size) {
