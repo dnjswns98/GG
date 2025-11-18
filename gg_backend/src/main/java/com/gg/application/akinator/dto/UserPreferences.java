@@ -27,18 +27,13 @@ public class UserPreferences {
     // 최근 출시작 vs 스테디셀러 선호도
     Float recentRelease;
 
-    // 플랫폼 선호
-    Float platformPC;
-    Float platformConsole;
-    Float platformLinux;
-    Float platformMac;
-
     // 게임 난이도
     Float difficultyEasy;
     Float difficultyMedium;
     Float difficultyHard;
 
     // 플레이 타임
+    //TODO : 수정 
     Float playtimeShort;
     Float playtimeMedium;
     Float playtimeLong;

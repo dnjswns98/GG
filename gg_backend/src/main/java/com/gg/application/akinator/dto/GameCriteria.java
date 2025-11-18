@@ -15,9 +15,6 @@ public class GameCriteria {
     private String gameName;
     private Integer gameInitialPrice;
     private String headerImage;
-    private Boolean isWindow;
-    private Boolean isMac;
-    private Boolean isLinux;
     private Integer peakCcu;
     private LocalDate releaseDate;
     private Integer averagePlaytimeForever;

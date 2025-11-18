@@ -18,8 +18,7 @@ public interface GameRepositoryCustom {
     NumberExpression<Float> avgRating();
     Optional<GameDetailResponseDto> findGameBase(long gameId);
     List<Tuple> findAttributes(long gameId);
-    List<Long> findGameIdsByGenresAndTags(List<String> genres, List<String> tags);
-    List<GameCriteria> findGamesWithAttributes(List<Long> gameIds, UserPreferences userPreferences);
     Page<GameListResponseDto> searchGame(GameListRequestDto req, Pageable pageable, boolean applyFilter);
     Set<Long> findAllowedAppIdsExcludingThreeTags(Set<Long> appIds, boolean applyFilter);
+    Optional<GameCriteria> findBestGameByPreferences(List<String> selectedGenres, List<String> selectedTags, UserPreferences userPreferences);
 }
