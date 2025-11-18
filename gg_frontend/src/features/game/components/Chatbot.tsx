@@ -132,17 +132,6 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
     }
   };
 
-  const startNewSession = () => {
-    setSessionId(crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`);
-    setMessages([{
-      ...initialAssistantMessage,
-      timestamp: new Date().toISOString(),
-    }]);
-    setStreamingText('');
-    setStreamingGames([]);
-    setInputMessage('');
-  };
-
   const handleStopStreaming = () => {
     if (abortController) {
       abortController.abort();
