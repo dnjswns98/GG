@@ -9,7 +9,6 @@ import com.gg.application.game.entity.AttributeType;
 import com.gg.application.game.service.GameCacheService;
 import com.gg.common.query.GameFilterPredicates;
 import com.querydsl.core.BooleanBuilder;
-import com.querydsl.jpa.impl.JPAQuery;
 import org.springframework.context.annotation.Lazy;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Order;
@@ -517,120 +516,27 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
 
     @Override
     public Optional<GameCriteria> findBestGameByPreferences(List<String> selectedGenres, List<String> selectedTags, UserPreferences userPreferences) {
-        BooleanBuilder where = buildAkinatorWhereClause(userPreferences);
-
-        // 기본 쿼리
-        JPAQuery<Long> baseQuery = queryFactory.select(game.id)
-                .from(game);
-
+        // 필수 필터: 기본 조건 + 가격 + 장르/태그
+        BooleanBuilder where = buildBasicWhereClause(userPreferences);
+        
         // 장르/태그 필터 (OR 조건: 장르 또는 태그 중 하나라도 일치하면 포함)
-        BooleanBuilder genreOrTagCondition = new BooleanBuilder();
-        
-        // 장르 필터 (EXISTS 서브쿼리)
-        if (selectedGenres != null && !selectedGenres.isEmpty()) {
-            BooleanExpression genreExists = queryFactory
-                    .selectOne()
-                    .from(gameAttribute)
-                    .join(gameAttribute.attribute, attribute)
-                    .where(
-                            gameAttribute.id.gameId.eq(game.id)
-                                    .and(attribute.type.eq(AttributeType.genre))
-                                    .and(attribute.name.in(selectedGenres))
-                    )
-                    .exists();
-            genreOrTagCondition.or(genreExists);
-        }
-
-        // 태그 필터 (EXISTS 서브쿼리)
-        if (selectedTags != null && !selectedTags.isEmpty()) {
-            BooleanExpression tagExists = queryFactory
-                    .selectOne()
-                    .from(gameAttribute)
-                    .join(gameAttribute.attribute, attribute)
-                    .where(
-                            gameAttribute.id.gameId.eq(game.id)
-                                    .and(attribute.type.eq(AttributeType.tag))
-                                    .and(attribute.name.in(selectedTags))
-                    )
-                    .exists();
-            genreOrTagCondition.or(tagExists);
-        }
-        
-        // 장르 또는 태그 중 하나라도 일치하면 필터 조건에 추가
+        BooleanBuilder genreOrTagCondition = buildGenreOrTagCondition(selectedGenres, selectedTags);
         if (genreOrTagCondition.hasValue()) {
             where.and(genreOrTagCondition);
         }
-
-        // 난이도 필터 (쉬움/어려움/어려움 키워드 포함)
-        List<String> difficultyKeywords = getTagKeywordsForDifficulty(userPreferences);
-        if (!difficultyKeywords.isEmpty()) {
-            BooleanBuilder difficultyCondition = new BooleanBuilder();
-            for (String keyword : difficultyKeywords) {
-                BooleanExpression keywordExists = queryFactory
-                        .selectOne()
-                        .from(gameAttribute)
-                        .join(gameAttribute.attribute, attribute)
-                        .where(
-                                gameAttribute.id.gameId.eq(game.id)
-                                        .and(attribute.type.eq(AttributeType.tag))
-                                        .and(attribute.name.toLowerCase().contains(keyword.toLowerCase()))
-                        )
-                        .exists();
-                difficultyCondition.or(keywordExists);
-            }
-            where.and(difficultyCondition);
-        } else if (userPreferences != null && userPreferences.getDifficultyMedium() != null && userPreferences.getDifficultyMedium() > 0) {
-            // 중간 난이도: 쉬움/어려움 태그가 없는 게임
-            BooleanExpression hasEasyTag = queryFactory
-                    .selectOne()
-                    .from(gameAttribute)
-                    .join(gameAttribute.attribute, attribute)
-                    .where(
-                            gameAttribute.id.gameId.eq(game.id)
-                                    .and(attribute.type.eq(AttributeType.tag))
-                                    .and(attribute.name.toLowerCase().contains("casual"))
-                    )
-                    .exists();
-
-            BooleanExpression hasHardTag = queryFactory
-                    .selectOne()
-                    .from(gameAttribute)
-                    .join(gameAttribute.attribute, attribute)
-                    .where(
-                            gameAttribute.id.gameId.eq(game.id)
-                                    .and(attribute.type.eq(AttributeType.tag))
-                                    .and(attribute.name.toLowerCase().in("difficult", "unforgiving", "perma death"))
-                    )
-                    .exists();
-
-            where.and(hasEasyTag.not().and(hasHardTag.not()));
+        
+        // 필수 필터로 먼저 조회
+        List<Long> filteredGameIds = queryFactory.select(game.id)
+                .from(game)
+                .where(where)
+                .fetch();
+        
+        if (filteredGameIds.isEmpty()) {
+            return Optional.empty();
         }
-
-        // 목표 필터 (태그 contains 검색 - EXISTS 서브쿼리)
-        List<String> goalKeywords = getTagKeywordsForGoal(userPreferences);
-        if (!goalKeywords.isEmpty()) {
-            BooleanBuilder goalCondition = new BooleanBuilder();
-            for (String keyword : goalKeywords) {
-                BooleanExpression keywordExists = queryFactory
-                        .selectOne()
-                        .from(gameAttribute)
-                        .join(gameAttribute.attribute, attribute)
-                        .where(
-                                gameAttribute.id.gameId.eq(game.id)
-                                        .and(attribute.type.eq(AttributeType.tag))
-                                        .and(attribute.name.toLowerCase().contains(keyword.toLowerCase()))
-                        )
-                        .exists();
-                goalCondition.or(keywordExists);
-            }
-            where.and(goalCondition);
-        }
-
-        // 필터 조건 적용
-        baseQuery.where(where);
-
-        // 게임 ID 조회
-        List<Long> filteredGameIds = baseQuery.fetch();
+        
+        // 선택적 필터를 하나씩 적용하며 점진적으로 필터링
+        filteredGameIds = applyOptionalFilters(filteredGameIds, where, userPreferences);
 
         if (filteredGameIds.isEmpty()) {
             return Optional.empty();
@@ -681,9 +587,9 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
     }
 
     /**
-     * 기본 게임 필터를 위한 WHERE 절 생성
+     * 기본 필터 (필수): 기본 조건 + 가격만
      */
-    private BooleanBuilder buildAkinatorWhereClause(UserPreferences userPreferences) {
+    private BooleanBuilder buildBasicWhereClause(UserPreferences userPreferences) {
         BooleanBuilder where = new BooleanBuilder();
 
         // 기본 필터 조건
@@ -691,36 +597,223 @@ public class GameRepositoryImpl implements GameRepositoryCustom {
                 .and(game.positive.gt(0).or(game.negative.gt(0)))
                 .and(game.peakCcu.gt(500));
 
-        if (userPreferences == null) {
-            return where;
-        }
-
-        if (userPreferences.getGamePrice() != null) {
+        // 가격 필터 (필수)
+        if (userPreferences != null && userPreferences.getGamePrice() != null) {
             where.and(game.gameFinalPrice.coalesce(0).loe(userPreferences.getGamePrice()));
         }
 
+        return where;
+    }
+
+    /**
+     * 장르/태그 필터 생성
+     */
+    private BooleanBuilder buildGenreOrTagCondition(List<String> selectedGenres, List<String> selectedTags) {
+        BooleanBuilder genreOrTagCondition = new BooleanBuilder();
+        
+        // 장르 필터 (EXISTS 서브쿼리)
+        if (selectedGenres != null && !selectedGenres.isEmpty()) {
+            BooleanExpression genreExists = queryFactory
+                    .selectOne()
+                    .from(gameAttribute)
+                    .join(gameAttribute.attribute, attribute)
+                    .where(
+                            gameAttribute.id.gameId.eq(game.id)
+                                    .and(attribute.type.eq(AttributeType.genre))
+                                    .and(attribute.name.in(selectedGenres))
+                    )
+                    .exists();
+            genreOrTagCondition.or(genreExists);
+        }
+
+        // 태그 필터 (EXISTS 서브쿼리)
+        if (selectedTags != null && !selectedTags.isEmpty()) {
+            BooleanExpression tagExists = queryFactory
+                    .selectOne()
+                    .from(gameAttribute)
+                    .join(gameAttribute.attribute, attribute)
+                    .where(
+                            gameAttribute.id.gameId.eq(game.id)
+                                    .and(attribute.type.eq(AttributeType.tag))
+                                    .and(attribute.name.in(selectedTags))
+                    )
+                    .exists();
+            genreOrTagCondition.or(tagExists);
+        }
+        
+        return genreOrTagCondition;
+    }
+
+    /**
+     * 선택적 필터를 하나씩 적용하며 점진적으로 필터링
+     * 각 필터 적용 후 결과가 없으면 해당 필터를 제거하고 다음 필터로 진행
+     */
+    private List<Long> applyOptionalFilters(List<Long> currentGameIds, BooleanBuilder baseWhere, UserPreferences userPreferences) {
+        if (userPreferences == null || currentGameIds.isEmpty()) {
+            return currentGameIds;
+        }
+
+        List<Long> filteredIds = new ArrayList<>(currentGameIds);
+        BooleanBuilder appliedFilters = new BooleanBuilder();
+
+        // 1. 멀티플레이어 필터 시도
         if (userPreferences.getMultiplayer() != null) {
+            BooleanExpression multiplayerFilter;
             if (userPreferences.getMultiplayer() > 0) {
-                where.and(game.peakCcu.goe(1000));
+                multiplayerFilter = game.peakCcu.goe(1000);
             } else {
-                where.and(game.peakCcu.lt(1000).or(game.peakCcu.isNull()));
+                multiplayerFilter = game.peakCcu.lt(1000).or(game.peakCcu.isNull());
+            }
+            
+            List<Long> testIds = queryFactory.select(game.id)
+                    .from(game)
+                    .where(baseWhere.and(appliedFilters).and(multiplayerFilter)
+                            .and(game.id.in(filteredIds)))
+                    .fetch();
+            
+            if (!testIds.isEmpty()) {
+                filteredIds = testIds;
+                appliedFilters.and(multiplayerFilter);
             }
         }
 
+        // 2. 최근 출시작 필터 시도
         if (userPreferences.getRecentRelease() != null && userPreferences.getRecentRelease() > 0) {
             LocalDate oneYearAgo = LocalDate.now().minusYears(1);
-            where.and(game.releaseDate.goe(oneYearAgo));
+            BooleanExpression recentReleaseFilter = game.releaseDate.goe(oneYearAgo);
+            
+            List<Long> testIds = queryFactory.select(game.id)
+                    .from(game)
+                    .where(baseWhere.and(appliedFilters).and(recentReleaseFilter)
+                            .and(game.id.in(filteredIds)))
+                    .fetch();
+            
+            if (!testIds.isEmpty()) {
+                filteredIds = testIds;
+                appliedFilters.and(recentReleaseFilter);
+            }
         }
 
+        // 3. 난이도 필터 시도
+        List<String> difficultyKeywords = getTagKeywordsForDifficulty(userPreferences);
+        if (!difficultyKeywords.isEmpty()) {
+            BooleanBuilder difficultyCondition = new BooleanBuilder();
+            for (String keyword : difficultyKeywords) {
+                BooleanExpression keywordExists = queryFactory
+                        .selectOne()
+                        .from(gameAttribute)
+                        .join(gameAttribute.attribute, attribute)
+                        .where(
+                                gameAttribute.id.gameId.eq(game.id)
+                                        .and(attribute.type.eq(AttributeType.tag))
+                                        .and(attribute.name.toLowerCase().contains(keyword.toLowerCase()))
+                        )
+                        .exists();
+                difficultyCondition.or(keywordExists);
+            }
+            
+            List<Long> testIds = queryFactory.select(game.id)
+                    .from(game)
+                    .where(baseWhere.and(appliedFilters).and(difficultyCondition)
+                            .and(game.id.in(filteredIds)))
+                    .fetch();
+            
+            if (!testIds.isEmpty()) {
+                filteredIds = testIds;
+                appliedFilters.and(difficultyCondition);
+            }
+        } else if (userPreferences.getDifficultyMedium() != null && userPreferences.getDifficultyMedium() > 0) {
+            // 중간 난이도: 쉬움/어려움 태그가 없는 게임
+            BooleanExpression hasEasyTag = queryFactory
+                    .selectOne()
+                    .from(gameAttribute)
+                    .join(gameAttribute.attribute, attribute)
+                    .where(
+                            gameAttribute.id.gameId.eq(game.id)
+                                    .and(attribute.type.eq(AttributeType.tag))
+                                    .and(attribute.name.toLowerCase().contains("casual"))
+                    )
+                    .exists();
+
+            BooleanExpression hasHardTag = queryFactory
+                    .selectOne()
+                    .from(gameAttribute)
+                    .join(gameAttribute.attribute, attribute)
+                    .where(
+                            gameAttribute.id.gameId.eq(game.id)
+                                    .and(attribute.type.eq(AttributeType.tag))
+                                    .and(attribute.name.toLowerCase().in("difficult", "unforgiving", "perma death"))
+                    )
+                    .exists();
+
+            BooleanExpression mediumDifficultyFilter = hasEasyTag.not().and(hasHardTag.not());
+            
+            List<Long> testIds = queryFactory.select(game.id)
+                    .from(game)
+                    .where(baseWhere.and(appliedFilters).and(mediumDifficultyFilter)
+                            .and(game.id.in(filteredIds)))
+                    .fetch();
+            
+            if (!testIds.isEmpty()) {
+                filteredIds = testIds;
+                appliedFilters.and(mediumDifficultyFilter);
+            }
+        }
+
+        // 4. 플레이타임 필터 시도
+        BooleanExpression playtimeFilter = null;
         if (userPreferences.getPlaytimeShort() != null && userPreferences.getPlaytimeShort() > 0) {
-            where.and(game.averagePlaytimeForever.loe(10));
+            playtimeFilter = game.averagePlaytimeForever.loe(10);
         } else if (userPreferences.getPlaytimeMedium() != null && userPreferences.getPlaytimeMedium() > 0) {
-            where.and(game.averagePlaytimeForever.gt(10).and(game.averagePlaytimeForever.loe(50)));
+            playtimeFilter = game.averagePlaytimeForever.gt(10).and(game.averagePlaytimeForever.loe(50));
         } else if (userPreferences.getPlaytimeLong() != null && userPreferences.getPlaytimeLong() > 0) {
-            where.and(game.averagePlaytimeForever.gt(50));
+            playtimeFilter = game.averagePlaytimeForever.gt(50);
+        }
+        
+        if (playtimeFilter != null) {
+            List<Long> testIds = queryFactory.select(game.id)
+                    .from(game)
+                    .where(baseWhere.and(appliedFilters).and(playtimeFilter)
+                            .and(game.id.in(filteredIds)))
+                    .fetch();
+            
+            if (!testIds.isEmpty()) {
+                filteredIds = testIds;
+                appliedFilters.and(playtimeFilter);
+            }
         }
 
-        return where;
+        // 5. 목표 필터 시도
+        List<String> goalKeywords = getTagKeywordsForGoal(userPreferences);
+        if (!goalKeywords.isEmpty()) {
+            BooleanBuilder goalCondition = new BooleanBuilder();
+            for (String keyword : goalKeywords) {
+                BooleanExpression keywordExists = queryFactory
+                        .selectOne()
+                        .from(gameAttribute)
+                        .join(gameAttribute.attribute, attribute)
+                        .where(
+                                gameAttribute.id.gameId.eq(game.id)
+                                        .and(attribute.type.eq(AttributeType.tag))
+                                        .and(attribute.name.toLowerCase().contains(keyword.toLowerCase()))
+                        )
+                        .exists();
+                goalCondition.or(keywordExists);
+            }
+            
+            List<Long> testIds = queryFactory.select(game.id)
+                    .from(game)
+                    .where(baseWhere.and(appliedFilters).and(goalCondition)
+                            .and(game.id.in(filteredIds)))
+                    .fetch();
+            
+            if (!testIds.isEmpty()) {
+                filteredIds = testIds;
+                // 마지막 필터이므로 appliedFilters에 추가할 필요 없음
+            }
+        }
+
+        return filteredIds;
     }
 
     /**
