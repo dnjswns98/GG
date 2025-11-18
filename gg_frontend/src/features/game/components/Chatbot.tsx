@@ -10,18 +10,18 @@ interface ChatbotProps {
 
 const Chatbot = ({ onClose }: ChatbotProps) => {
   const { user } = useAuth();
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: 'assistant',
-      content: '안녕하세요! 게임 추천 챗봇입니다. 어떤 게임을 찾고 계신가요?',
-      timestamp: new Date().toISOString(),
-    },
-  ]);
+  const initialAssistantMessage: ChatMessage = {
+    role: 'assistant',
+    content: '안녕하세요! 게임 추천 챗봇입니다. 어떤 게임을 찾고 계신가요?',
+    timestamp: new Date().toISOString(),
+  };
+  const [messages, setMessages] = useState<ChatMessage[]>([initialAssistantMessage]);
   const [inputMessage, setInputMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [streamingGames, setStreamingGames] = useState<SourceGame[]>([]);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
+  const [sessionId, setSessionId] = useState<string>(() => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -31,6 +31,19 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
   useEffect(() => {
     scrollToBottom();
   }, [messages, streamingText]);
+
+  const isReviewIntent = (text: string) => {
+    const normalized = text.toLowerCase();
+    const keywords = ['평가', '리뷰', '장단점', '어때', '어떤지', '분석', '후기', 'review', 'opinion', 'pros', 'cons', 'analysis'];
+    return keywords.some((word) => normalized.includes(word));
+  };
+
+  const buildMessageForIntent = (text: string) => {
+    if (isReviewIntent(text)) {
+      return `상황: 사용자가 게임에 대한 평가/리뷰/장단점을 요청했습니다. 추천이나 구매 제안을 하지 말고, 정보 요약과 평가만 제공하세요.\n요청: ${text}`;
+    }
+    return text;
+  };
 
   const handleSendMessage = async () => {
     if (!inputMessage.trim() || loading) return;
@@ -54,15 +67,17 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
     let hasCompleted = false;
 
     try {
-      const userId = user?.user_id?.toString() || user?.steam_id?.toString() || 'guest';
+      const baseUserId = user?.user_id?.toString() || user?.steam_id?.toString() || 'guest';
+      const isReview = isReviewIntent(currentInput);
+      const preparedMessage = `[session:${sessionId}] ${buildMessageForIntent(currentInput)}`;
       let accumulatedText = '';
       let collectedGames: SourceGame[] = [];
 
       await chatApi.streamMessage(
-        userId,
-        currentInput,
+        baseUserId,
+        preparedMessage,
         (chunk) => {
-          if (chunk.type === 'games' && chunk.data.games) {
+          if (!isReview && chunk.type === 'games' && chunk.data.games) {
             collectedGames = chunk.data.games;
             setStreamingGames(collectedGames);
           } else if (chunk.type === 'token' && chunk.data.token) {
@@ -77,7 +92,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
               role: 'assistant',
               content: accumulatedText || '응답을 생성하지 못했습니다.',
               timestamp: new Date().toISOString(),
-              sourceGames: collectedGames.length > 0 ? collectedGames : undefined,
+              sourceGames: !isReview && collectedGames.length > 0 ? collectedGames : undefined,
             };
             setMessages((prev) => [...prev, assistantMessage]);
             setStreamingText('');
@@ -115,6 +130,17 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
       setLoading(false);
       setAbortController(null);
     }
+  };
+
+  const startNewSession = () => {
+    setSessionId(crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`);
+    setMessages([{
+      ...initialAssistantMessage,
+      timestamp: new Date().toISOString(),
+    }]);
+    setStreamingText('');
+    setStreamingGames([]);
+    setInputMessage('');
   };
 
   const handleStopStreaming = () => {
@@ -196,7 +222,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
   const renderAssistantContent = (text: string, games: SourceGame[]) => {
     const { aligned, remaining } = alignGamesWithContent(text, games);
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
         {remaining.length > 0 && (
           <div className="space-y-2">
             {remaining.map((line, idx) => (
@@ -209,27 +235,32 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
             ))}
           </div>
         )}
-        <div className="space-y-3">
-          {aligned.map(({ game, description }, idx) => (
-            <a
-              key={`${game.name}-${idx}`}
-              href={game.url}
-              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/5 border border-white/10 rounded-xl px-4 py-3 hover:bg-white/10 hover:border-blue-400/50 transition-colors group no-underline"
-            >
-              <div className="flex items-start gap-2 flex-1">
-                <span className="text-blue-300 font-semibold">{idx + 1}.</span>
-                <p className="text-sm leading-relaxed text-white whitespace-pre-wrap group-hover:text-blue-100">
-                  {description && description.length > 0
-                    ? description
-                    : `${game.name}에 대한 추천입니다.`}
-                </p>
-              </div>
-              <span className="text-blue-200 font-semibold text-sm whitespace-nowrap group-hover:text-blue-100">
-                {game.name} 바로가기 →
+
+        {aligned.map(({ game, description }, idx) => (
+          <div
+            key={`${game.name}-${idx}`}
+            className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 space-y-2 shadow-sm"
+          >
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-blue-500/20 text-blue-200 text-sm font-semibold">
+                {idx + 1}
               </span>
-            </a>
-          ))}
-        </div>
+              <a
+                href={game.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-base font-semibold text-blue-200 hover:text-blue-100 underline underline-offset-4"
+              >
+                {game.name}
+              </a>
+            </div>
+            <p className="text-sm leading-relaxed text-white/85 whitespace-pre-wrap pl-9">
+              {description && description.length > 0
+                ? description
+                : `${game.name} 관련 추천 내용입니다.`}
+            </p>
+          </div>
+        ))}
       </div>
     );
   };
@@ -251,12 +282,14 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
             <h3 className="text-lg font-bold text-white">게임 추천 챗봇</h3>
           </div>
         </div>
-        <button
-          onClick={onClose}
-          className="text-white/70 hover:text-white transition-colors p-2 hover:bg-white/10 rounded-full"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onClose}
+            className="text-white/70 hover:text-white transition-colors p-2 hover:bg-white/10 rounded-full"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
       {/* Messages */}
@@ -286,9 +319,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
         {loading && streamingText && (
           <div className="flex justify-start">
             <div className="w-full max-w-full rounded-2xl p-3 shadow-lg bg-white/10 backdrop-blur-sm text-white border border-white/20">
-              {streamingGames.length > 0
-                ? renderAssistantContent(streamingText, streamingGames)
-                : <p className="text-sm leading-relaxed whitespace-pre-wrap">{streamingText}</p>}
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">답변을 준비하고 있습니다...</p>
               
               <div className="mt-2 flex items-center gap-2">
                 <div className="flex gap-1">
