@@ -58,7 +58,7 @@ const Layout = () => {
       />
 
       {isAkinatorPage ? (
-        <div className="w-full overflow-hidden">
+        <div className="w-full overflow-x-hidden">
           {renderMainContent()}
         </div>
       ) : (
