@@ -61,7 +61,12 @@ const Akinator = () => {
 
     try {
       const data = await akinatorApi.getQuestions();
-      setQuestions(data);
+      // 백엔드에서 답변 순서가 보장되지 않아 ID 기준 오름차순으로 정렬
+      const sorted = data.map((question) => ({
+        ...question,
+        answers: [...question.answers].sort((a, b) => a.id - b.id),
+      }));
+      setQuestions(sorted);
     } catch (err) {
       console.error('Failed to fetch questions:', err);
       setError('질문을 불러오는 중 오류가 발생했습니다. 다시 시도해주세요.');
