@@ -308,9 +308,12 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
         {loading && streamingText && (
           <div className="flex justify-start">
             <div className="w-full max-w-full rounded-2xl p-3 shadow-lg bg-white/10 backdrop-blur-sm text-white border border-white/20">
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">답변을 준비하고 있습니다...</p>
-              
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                {streamingText}
+              </p>
+
               <div className="mt-2 flex items-center gap-2">
+                <span className="text-xs text-white/70">답변을 생성하고 있습니다</span>
                 <div className="flex gap-1">
                   <span
                     className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"
