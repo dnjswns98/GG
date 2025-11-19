@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.services.loader import ArtifactLoader
 from app.services.candidate_cb import user_profile_vector, cb_search
 from app.services.features import freshness
+from app.services.game_detail import get_tag_filter_enabled, _get_excluded_developer_ids
 from sqlalchemy import text
 from app.db.session import SessionLocal
 
@@ -406,6 +407,94 @@ def _check_genre_overlap(recent_games: list[int], candidate_game_id: int, min_ov
     return overlap_ratio >= min_overlap
 
 # ------------------------------
+# 필터링: GameFilterPredicates.java와 동기화
+# ------------------------------
+@lru_cache(maxsize=10000)
+def _is_game_filtered_cached(game_id: int, apply_filter: bool) -> bool:
+    """
+    게임이 필터 조건에 해당하는지 확인 (캐시 사용)
+    
+    Args:
+        game_id: 게임 ID
+        apply_filter: 필터를 적용할지 여부
+    
+    Returns:
+        필터 조건에 해당하면 True (제외해야 함), 아니면 False
+    """
+    if not apply_filter:
+        return False
+    
+    with SessionLocal() as db:
+        # 1. attribute_id가 128661, 128634, 128708 중 2개 이상을 가진 게임 확인
+        exclude_two_tags_query = text("""
+            SELECT COUNT(DISTINCT ga.attribute_id) as cnt
+            FROM game_attributes ga
+            WHERE ga.game_id = :gid
+                AND ga.attribute_id IN (128661, 128634, 128708)
+            GROUP BY ga.game_id
+            HAVING COUNT(DISTINCT ga.attribute_id) >= 2
+        """)
+        result = db.execute(exclude_two_tags_query, {"gid": game_id}).fetchone()
+        if result:
+            return True
+        
+        # 2. 금칙어가 포함된 게임 이름 확인
+        bad_name_query = text("""
+            SELECT game_name
+            FROM games
+            WHERE game_id = :gid
+                AND (
+                    LOWER(game_name) LIKE '%sex%'
+                    OR LOWER(game_name) LIKE '%hentai%'
+                    OR LOWER(game_name) LIKE '%ero%'
+                    OR LOWER(game_name) LIKE '%girl%'
+                    OR LOWER(game_name) LIKE '%pretty%'
+                    OR LOWER(game_name) LIKE '%dominatrixes%'
+                    OR LOWER(game_name) LIKE '%live2d%'
+                    OR LOWER(game_name) LIKE '%playtest%'
+                    OR LOWER(game_name) LIKE '%av%'
+                    OR LOWER(game_name) LIKE '%fucker%'
+                    OR LOWER(game_name) LIKE '%헨타이%'
+                    OR LOWER(game_name) LIKE '%섹스%'
+                )
+        """)
+        result = db.execute(bad_name_query, {"gid": game_id}).fetchone()
+        if result:
+            return True
+        
+        # 3. 특정 developer attribute_id를 가진 게임 확인
+        excluded_dev_ids = _get_excluded_developer_ids()
+        if excluded_dev_ids:
+            exclude_dev_query = text("""
+                SELECT 1
+                FROM game_attributes ga
+                JOIN attributes a ON a.attribute_id = ga.attribute_id
+                WHERE ga.game_id = :gid
+                    AND a.type = 'developer'
+                    AND a.attribute_id = ANY(:dev_ids)
+                LIMIT 1
+            """)
+            result = db.execute(exclude_dev_query, {"gid": game_id, "dev_ids": excluded_dev_ids}).fetchone()
+            if result:
+                return True
+    
+    return False
+
+def _is_game_filtered(game_id: int, user_id: Optional[int]) -> bool:
+    """
+    게임이 필터 조건에 해당하는지 확인 (사용자 설정 반영)
+    
+    Args:
+        game_id: 게임 ID
+        user_id: 사용자 ID (None이면 필터 적용)
+    
+    Returns:
+        필터 조건에 해당하면 True (제외해야 함), 아니면 False
+    """
+    apply_filter = get_tag_filter_enabled(user_id)
+    return _is_game_filtered_cached(game_id, apply_filter)
+
+# ------------------------------
 # 자연어 설명 생성
 # ------------------------------
 def _get_interaction_text(game_id: int, interaction_types: list[str]) -> str:
@@ -800,6 +889,15 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         
         for score, m in scored_meta:
             gid = int(m["game_id"])
+            
+            # 보유 게임 제외
+            if gid in owned:
+                continue
+            
+            # 필터링: GameFilterPredicates.java와 동기화된 필터 적용
+            if _is_game_filtered(gid, user_id):
+                continue
+            
             genres = _get_game_genres(gid)
             
             # 다양성 체크 (최소한의 게임이 선택된 후에만 적용)
@@ -915,6 +1013,10 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         
         # 부정 피드백 게임 제외 (패널티로도 처리했지만 확실히 제외)
         if gid in negative_feedback:
+            continue
+        
+        # 필터링: GameFilterPredicates.java와 동기화된 필터 적용
+        if _is_game_filtered(gid, user_id):
             continue
         
         # 최소 품질 기준: CB 점수만 높고 CF 점수가 낮고 인기도/플레이어 수가 낮은 게임 제외
