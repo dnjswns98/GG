@@ -1,27 +1,28 @@
-import { useState } from 'react';
-import { Outlet, useLocation, matchPath } from 'react-router-dom';
-import Header from '@/shared/components/Header';
-import Sidebar from '@/features/game/components/Sidebar';
-import { useQueryParams } from '@/features/game/lib/query';
-import { GameFilters } from '@/features/game/types';
-import MobileMenu from './MobileMenu'; // 모바일 메뉴 컴포넌트 임포트
-import { Button } from './ui/button';
-import { Filter } from 'lucide-react';
-import Chatbot from '@/features/game/components/Chatbot';
-import { useAuth } from '@/shared/contexts/AuthContext';
-
+import { useState } from "react";
+import { Outlet, useLocation, matchPath } from "react-router-dom";
+import Header from "@/shared/components/Header";
+import Sidebar from "@/features/game/components/Sidebar";
+import { useQueryParams } from "@/features/game/lib/query";
+import { GameFilters } from "@/features/game/types";
+import MobileMenu from "./MobileMenu"; // 모바일 메뉴 컴포넌트 임포트
+import { Button } from "./ui/button";
+import { Filter } from "lucide-react";
+import Chatbot from "@/features/game/components/Chatbot";
+import { useAuth } from "@/shared/contexts/AuthContext";
 
 const Layout = () => {
   const location = useLocation();
 
   // 사이드바를 표시할 페이지 조건들
-  const isAllGamesPage = location.pathname === '/all-games';
-  const isWishlistPage = matchPath('/profile/:username/wishlist', location.pathname) !== null;
+  const isAllGamesPage = location.pathname === "/all-games";
+  const isWishlistPage =
+    matchPath("/profile/:username/wishlist", location.pathname) !== null;
   // 라이브러리 페이지 조건 추가
-  const isLibraryPage = matchPath('/profile/:username/library', location.pathname) !== null;
+  const isLibraryPage =
+    matchPath("/profile/:username/library", location.pathname) !== null;
 
-  const isHomePage = location.pathname === '/';
-  const isAkinatorPage = location.pathname === '/akinator';
+  const isHomePage = location.pathname === "/";
+  const isAkinatorPage = location.pathname === "/akinator";
 
   // 세 페이지 중 하나라도 해당되면 사이드바 표시
   const showSidebar = isAllGamesPage || isWishlistPage || isLibraryPage;
@@ -38,35 +39,41 @@ const Layout = () => {
   };
 
   const mainContentClass = showSidebar
-    ? `transition-all duration-300 ${isSidebarCollapsed ? 'md:pl-24' : 'md:pl-72'}`
-    : '';
+    ? `transition-all duration-300 ${
+        isSidebarCollapsed ? "md:pl-24" : "md:pl-72"
+      }`
+    : "";
 
   const renderMainContent = () => (
-    <main className={`${!isHomePage && !isAkinatorPage ? 'py-8' : ''} ${mainContentClass}`}>
+    <main
+      className={`${
+        !isHomePage && !isAkinatorPage ? "py-8" : ""
+      } ${mainContentClass}`}
+    >
       <Outlet />
     </main>
   );
 
   return (
-    <div className="bg-background min-h-screen text-primary overflow-x-hidden">
-      <Header
-        onToggleMobileMenu={() => setMobileMenuOpen(!isMobileMenuOpen)}
-      />
+    <div className="bg-background min-h-screen text-primary">
+      <Header onToggleMobileMenu={() => setMobileMenuOpen(!isMobileMenuOpen)} />
       <MobileMenu
         isOpen={isMobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
       />
 
       {isAkinatorPage ? (
-        <div className="w-full overflow-x-hidden">
-          {renderMainContent()}
-        </div>
+        <div className="w-full overflow-x-hidden">{renderMainContent()}</div>
       ) : (
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           {showSidebar && (
             <>
               <div className="md:hidden mt-4">
-                <Button onClick={() => setFilterSidebarOpen(true)} variant="outline" className="w-full">
+                <Button
+                  onClick={() => setFilterSidebarOpen(true)}
+                  variant="outline"
+                  className="w-full"
+                >
                   <Filter className="w-4 h-4 mr-2" />
                   필터
                 </Button>
@@ -75,7 +82,9 @@ const Layout = () => {
                 filters={filters}
                 onFilterChange={handleFilterChange}
                 isCollapsed={isSidebarCollapsed}
-                onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                onToggleCollapse={() =>
+                  setIsSidebarCollapsed(!isSidebarCollapsed)
+                }
                 isMobileOpen={isFilterSidebarOpen}
                 onMobileClose={() => setFilterSidebarOpen(false)}
               />
@@ -84,7 +93,7 @@ const Layout = () => {
           {renderMainContent()}
         </div>
       )}
-      
+
       {/* Global Chatbot Button */}
       {isLoggedIn && (
         <>
@@ -103,7 +112,7 @@ const Layout = () => {
               />
             </button>
           </div>
-          
+
           {isChatbotOpen && <Chatbot onClose={() => setIsChatbotOpen(false)} />}
         </>
       )}
