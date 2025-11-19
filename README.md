@@ -110,6 +110,7 @@ graph TD
 | **gg-recommend** | **개인 맞춤 추천 엔진 (ML)** | `Python`, `FastAPI`, `Scikit-learn`, `Pandas`, `SQLAlchemy` |
 | **AI-SERVER** | **대화형 AI 추천 엔진 (RAG)** | `Python`, `FastAPI`, `LangChain`, `Pytorch`, `Sentence-Transformers`, `MongoDB` |
 | **gg-ingester** | 데이터 수집기 | `Python`, `FastAPI`, `APScheduler`, `AsyncPG`, `AIOHTTP` |
+| **Monitoring-Jenkins** | 모니터링 & CI/CD | `Prometheus`, `Grafana`, `Jenkins`, `Docker`, `Docker Compose` |
 | **데이터베이스** | 데이터 저장소 | `PostgreSQL`, `Redis`, `MongoDB` |
 
 ---
@@ -157,5 +158,5 @@ graph TD
 | 백엔드 | 이창환 |
 | AI/MLOps | 송하윤 |
 | 백엔드 | 하승재 |
-| 백엔드 | 박원준 |
+| 백엔드/DevOps | 박원준 |
 | 프론트엔드 | 박재연 |
