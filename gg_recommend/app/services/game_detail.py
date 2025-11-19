@@ -34,6 +34,29 @@ def get_tag_filter_enabled(user_id: Optional[int]) -> bool:
     return _get_tag_filter_enabled_cached(user_id)
 
 
+def _get_excluded_developer_ids() -> list[int]:
+    """
+    GameFilterPredicates.java의 getExcludedDeveloperIds()와 동기화된 제외할 developer attribute_id 목록
+    """
+    return [
+        104, 189, 1197, 1380, 1845, 1921, 2351, 2905, 3562, 5090, 5603, 5695,
+        6035, 6708, 6728, 6964, 7047, 7173, 7371, 8594, 8781, 8950, 9675, 9864,
+        9983, 10153, 11254, 11273, 11764, 12340, 12672, 13366, 13562, 13641,
+        13845, 14130, 14339, 14730, 14956, 16267, 16618, 16743, 17178, 17288,
+        17555, 18897, 19267, 19615, 19705, 20019, 20609, 20862, 22342, 22406,
+        22451, 22715, 23617, 26803, 27265, 29035, 29246, 29679, 29860, 30046,
+        30202, 30420, 31217, 31423, 31516, 32031, 33444, 34430, 35633, 35787,
+        36372, 36745, 37481, 39084, 39828, 40059, 42321, 42363, 42882, 43395,
+        43508, 43705, 44428, 45016, 45202, 45253, 45393, 46084, 46235, 46323,
+        47342, 47943, 48041, 49017, 49087, 49819, 50239, 50765, 51104, 51305,
+        51570, 51708, 51710, 51790, 52018, 52050, 52176, 52448, 54289, 54850,
+        56561, 57272, 57560, 58927, 58976, 59537, 60433, 60601, 60853, 61201,
+        61690, 61751, 61994, 62501, 62886, 64630, 64679, 64777, 64887, 65041,
+        65071, 66316, 67485, 68115, 68897, 68935, 69099, 69433, 70075, 78674,
+        147304, 8613, 21557, 615, 12359, 28006, 12482, 45759, 63780, 49145
+    ]
+
+
 def _build_filter_condition(apply_filter: bool) -> Optional[str]:
     """
     GameFilterPredicates.java의 필터 로직을 SQL 조건으로 변환합니다.
@@ -41,6 +64,7 @@ def _build_filter_condition(apply_filter: bool) -> Optional[str]:
     필터 조건:
     1. attribute_id가 128661, 128634, 128708 중 2개 이상을 가진 게임 제외
     2. 금칙어가 포함된 게임 이름을 가진 게임 제외
+    3. 특정 developer attribute_id를 가진 게임 제외
     
     Args:
         apply_filter: 필터를 적용할지 여부
@@ -62,7 +86,7 @@ def _build_filter_condition(apply_filter: bool) -> Optional[str]:
         )
     """
     
-    # 2. 금칙어가 포함된 게임 이름
+    # 2. 금칙어가 포함된 게임 이름 (GameFilterPredicates.java의 badNamePredicate와 동기화)
     bad_name_condition = """
         (
             LOWER(g.game_name) LIKE '%sex%'
@@ -74,12 +98,35 @@ def _build_filter_condition(apply_filter: bool) -> Optional[str]:
             OR LOWER(g.game_name) LIKE '%live2d%'
             OR LOWER(g.game_name) LIKE '%playtest%'
             OR LOWER(g.game_name) LIKE '%av%'
+            OR LOWER(g.game_name) LIKE '%fucker%'
+            OR LOWER(g.game_name) LIKE '%헨타이%'
+            OR LOWER(g.game_name) LIKE '%섹스%'
         )
     """
     
-    # (excludeTwoTags OR badNamePredicate).NOT()
-    # 즉, 두 조건 중 하나라도 만족하면 제외
-    return f"NOT ({exclude_two_tags_subquery} OR {bad_name_condition})"
+    # 3. 특정 developer attribute_id를 가진 게임 제외
+    excluded_dev_ids = _get_excluded_developer_ids()
+    exclude_developers_subquery = ""
+    if excluded_dev_ids:
+        dev_ids_str = ",".join(map(str, excluded_dev_ids))
+        exclude_developers_subquery = f"""
+            g.game_id IN (
+                SELECT ga.game_id
+                FROM game_attributes ga
+                JOIN attributes a ON a.attribute_id = ga.attribute_id
+                WHERE a.type = 'developer'
+                    AND a.attribute_id IN ({dev_ids_str})
+            )
+        """
+    
+    # (excludeTwoTags OR badNamePredicate OR excludeDevelopers).NOT()
+    # 즉, 세 조건 중 하나라도 만족하면 제외
+    conditions = [exclude_two_tags_subquery, bad_name_condition]
+    if exclude_developers_subquery:
+        conditions.append(exclude_developers_subquery)
+    
+    combined_condition = " OR ".join(conditions)
+    return f"NOT ({combined_condition})"
 
 
 def fetch_game_details(game_ids: List[int], user_id: Optional[int] = None) -> List[GameDto]:

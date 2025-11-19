@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.services.loader import ArtifactLoader
 from app.services.candidate_cb import user_profile_vector, cb_search
 from app.services.features import freshness
+from app.services.game_detail import get_tag_filter_enabled, _get_excluded_developer_ids
 from sqlalchemy import text
 from app.db.session import SessionLocal
 
@@ -406,6 +407,94 @@ def _check_genre_overlap(recent_games: list[int], candidate_game_id: int, min_ov
     return overlap_ratio >= min_overlap
 
 # ------------------------------
+# 필터링: GameFilterPredicates.java와 동기화
+# ------------------------------
+@lru_cache(maxsize=10000)
+def _is_game_filtered_cached(game_id: int, apply_filter: bool) -> bool:
+    """
+    게임이 필터 조건에 해당하는지 확인 (캐시 사용)
+    
+    Args:
+        game_id: 게임 ID
+        apply_filter: 필터를 적용할지 여부
+    
+    Returns:
+        필터 조건에 해당하면 True (제외해야 함), 아니면 False
+    """
+    if not apply_filter:
+        return False
+    
+    with SessionLocal() as db:
+        # 1. attribute_id가 128661, 128634, 128708 중 2개 이상을 가진 게임 확인
+        exclude_two_tags_query = text("""
+            SELECT COUNT(DISTINCT ga.attribute_id) as cnt
+            FROM game_attributes ga
+            WHERE ga.game_id = :gid
+                AND ga.attribute_id IN (128661, 128634, 128708)
+            GROUP BY ga.game_id
+            HAVING COUNT(DISTINCT ga.attribute_id) >= 2
+        """)
+        result = db.execute(exclude_two_tags_query, {"gid": game_id}).fetchone()
+        if result:
+            return True
+        
+        # 2. 금칙어가 포함된 게임 이름 확인
+        bad_name_query = text("""
+            SELECT game_name
+            FROM games
+            WHERE game_id = :gid
+                AND (
+                    LOWER(game_name) LIKE '%sex%'
+                    OR LOWER(game_name) LIKE '%hentai%'
+                    OR LOWER(game_name) LIKE '%ero%'
+                    OR LOWER(game_name) LIKE '%girl%'
+                    OR LOWER(game_name) LIKE '%pretty%'
+                    OR LOWER(game_name) LIKE '%dominatrixes%'
+                    OR LOWER(game_name) LIKE '%live2d%'
+                    OR LOWER(game_name) LIKE '%playtest%'
+                    OR LOWER(game_name) LIKE '%av%'
+                    OR LOWER(game_name) LIKE '%fucker%'
+                    OR LOWER(game_name) LIKE '%헨타이%'
+                    OR LOWER(game_name) LIKE '%섹스%'
+                )
+        """)
+        result = db.execute(bad_name_query, {"gid": game_id}).fetchone()
+        if result:
+            return True
+        
+        # 3. 특정 developer attribute_id를 가진 게임 확인
+        excluded_dev_ids = _get_excluded_developer_ids()
+        if excluded_dev_ids:
+            exclude_dev_query = text("""
+                SELECT 1
+                FROM game_attributes ga
+                JOIN attributes a ON a.attribute_id = ga.attribute_id
+                WHERE ga.game_id = :gid
+                    AND a.type = 'developer'
+                    AND a.attribute_id = ANY(:dev_ids)
+                LIMIT 1
+            """)
+            result = db.execute(exclude_dev_query, {"gid": game_id, "dev_ids": excluded_dev_ids}).fetchone()
+            if result:
+                return True
+    
+    return False
+
+def _is_game_filtered(game_id: int, user_id: Optional[int]) -> bool:
+    """
+    게임이 필터 조건에 해당하는지 확인 (사용자 설정 반영)
+    
+    Args:
+        game_id: 게임 ID
+        user_id: 사용자 ID (None이면 필터 적용)
+    
+    Returns:
+        필터 조건에 해당하면 True (제외해야 함), 아니면 False
+    """
+    apply_filter = get_tag_filter_enabled(user_id)
+    return _is_game_filtered_cached(game_id, apply_filter)
+
+# ------------------------------
 # 자연어 설명 생성
 # ------------------------------
 def _get_interaction_text(game_id: int, interaction_types: list[str]) -> str:
@@ -519,11 +608,31 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
                 candidate_genres = set(_get_game_genres(candidate_game_id))
                 common_genres = recent_genres & candidate_genres
                 if common_genres:
-                    genre_list = list(common_genres)[:2]
-                    if len(genre_list) == 1:
-                        explanations.append(f"선호하시는 '{genre_list[0]}' 장르의 게임")
+                    # 장르 설명이 나오려면 인기도나 플레이어 수가 충분히 높아야 함
+                    # (CF 점수가 낮고 인기도/플레이어 수가 낮으면 추천 품질이 낮음)
+                    popularity = score_info.get("popularity", 0.0)
+                    player_count_z = score_info.get("player_count_z", 0.0)
+                    cf_zscore = score_info.get("cf_zscore", 0.0)
+                    
+                    # 장르 설명이 나오려면 다음 중 하나를 만족해야 함:
+                    # 1. CF 점수가 높거나 (0.3 이상)
+                    # 2. 인기도가 높거나 (0.5 이상)
+                    # 3. 플레이어 수가 많거나 (0.5 이상)
+                    has_minimum_quality = (
+                        cf_zscore > 0.3 or  # CF 점수가 충분히 높거나
+                        popularity > 0.5 or  # 인기도가 높거나
+                        player_count_z > 0.5  # 플레이어 수가 많거나
+                    )
+                    
+                    if has_minimum_quality:
+                        genre_list = list(common_genres)[:2]
+                        if len(genre_list) == 1:
+                            explanations.append(f"선호하시는 '{genre_list[0]}' 장르의 게임")
+                        else:
+                            explanations.append(f"선호하시는 '{', '.join(genre_list)}' 장르의 게임")
                     else:
-                        explanations.append(f"선호하시는 '{', '.join(genre_list)}' 장르의 게임")
+                        # 최소 품질 기준을 만족하지 않으면 일반적인 설명 사용
+                        explanations.append("선호하시는 게임과 유사한 특징을 가진 게임")
                 else:
                     explanations.append("선호하시는 게임과 유사한 특징을 가진 게임")
             else:
@@ -550,12 +659,21 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
     elif popularity > 0.5:
         explanations.append("인기 있는 게임")
     
-    # 참여도 확인
+    # 참여도 확인 (플레이타임 + 플레이어 수 모두 고려)
     engagement = score_info.get("engagement", 0.0)
-    if engagement > 1.0:
+    player_count_z = score_info.get("player_count_z", 0.0)
+    
+    # 많은 사용자들이 즐기고 있는 게임: 플레이어 수와 플레이타임 모두 높아야 함
+    if engagement > 1.5 and player_count_z > 1.0:
         explanations.append("많은 사용자들이 즐기고 있는 게임")
-    elif engagement > 0.5:
+    elif engagement > 0.8 and player_count_z > 0.5:
         explanations.append("활발히 플레이되는 게임")
+    elif engagement > 1.0:
+        # 플레이타임만 높은 경우
+        explanations.append("오래 즐기는 게임")
+    elif player_count_z > 1.0:
+        # 플레이어 수만 많은 경우
+        explanations.append("많은 사용자들이 플레이하는 게임")
     
     # 신선도 확인
     fresh = score_info.get("freshness", 0.0)
@@ -771,6 +889,15 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         
         for score, m in scored_meta:
             gid = int(m["game_id"])
+            
+            # 보유 게임 제외
+            if gid in owned:
+                continue
+            
+            # 필터링: GameFilterPredicates.java와 동기화된 필터 적용
+            if _is_game_filtered(gid, user_id):
+                continue
+            
             genres = _get_game_genres(gid)
             
             # 다양성 체크 (최소한의 게임이 선택된 후에만 적용)
@@ -858,6 +985,7 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
             "freshness": fresh,
             "popularity": pop,
             "engagement": eng,
+            "player_count_z": m.get("player_count_z", 0),  # 플레이어 수 z-score
             "final_score": final,
             "days_since_release": m.get("days_since_release"),  # 신선도 설명용
             "related_games": related,  # 연관 게임 ID 리스트
@@ -886,6 +1014,23 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         # 부정 피드백 게임 제외 (패널티로도 처리했지만 확실히 제외)
         if gid in negative_feedback:
             continue
+        
+        # 필터링: GameFilterPredicates.java와 동기화된 필터 적용
+        if _is_game_filtered(gid, user_id):
+            continue
+        
+        # 최소 품질 기준: CB 점수만 높고 CF 점수가 낮고 인기도/플레이어 수가 낮은 게임 제외
+        if gid in score_details:
+            detail = score_details[gid]
+            cf_zscore = detail.get("cf_zscore", 0.0)
+            cb_zscore = detail.get("cb_zscore", 0.0)
+            popularity = detail.get("popularity", 0.0)
+            player_count_z = detail.get("player_count_z", 0.0)
+            
+            # CB 점수만 높고 다른 지표가 모두 낮은 경우 제외
+            # (CF 점수가 낮고, 인기도와 플레이어 수가 모두 낮으면 추천 품질이 낮음)
+            if cb_zscore > 0.5 and cf_zscore <= 0.3 and popularity <= 0.3 and player_count_z <= 0.3:
+                continue
         
         # 다양성 보장: 장르별 제한
         genres = _get_game_genres(gid)
