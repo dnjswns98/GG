@@ -3,6 +3,8 @@ import { Star, Heart, Info } from "lucide-react";
 import { Game } from "@/features/game/types";
 import ImageWithFallback from "@/shared/components/ImageWithFallback";
 import { formatKRW } from "@/shared/lib/utils";
+import { useState, useRef } from "react";
+import { createPortal } from "react-dom";
 
 interface WishlistConfig {
   isWishlisted?: boolean;
@@ -19,6 +21,9 @@ interface RecommendedGameCardProps {
 const RecommendedGameCard = ({ game, wishlist, isOwned = false }: RecommendedGameCardProps) => {
   const headerImage = game.header_image;
   const wishlisted = wishlist?.isWishlisted ?? false;
+  const [showTooltip, setShowTooltip] = useState(false);
+  const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 });
+  const tooltipTriggerRef = useRef<HTMLDivElement>(null);
 
   const handleWishlistClick = async (e: React.MouseEvent) => {
     if (!wishlist || wishlist.loading) return;
@@ -33,13 +38,32 @@ const RecommendedGameCard = ({ game, wishlist, isOwned = false }: RecommendedGam
     }
   };
 
+  const updateTooltipPosition = () => {
+    if (tooltipTriggerRef.current) {
+      const rect = tooltipTriggerRef.current.getBoundingClientRect();
+      setTooltipPosition({
+        top: rect.bottom + 4,
+        left: rect.left,
+      });
+    }
+  };
+
+  const handleTooltipMouseEnter = () => {
+    updateTooltipPosition();
+    setShowTooltip(true);
+  };
+
+  const handleTooltipMouseLeave = () => {
+    setShowTooltip(false);
+  };
+
   return (
     <Link
       to={`/game/${game.game_id}`}
-      className="bg-card rounded-lg overflow-hidden shadow-soft hover:shadow-strong transition-all duration-300 block group focus-ring relative"
+      className="bg-card rounded-lg overflow-visible shadow-soft hover:shadow-strong transition-all duration-300 block group focus-ring relative"
     >
       {/* 게임 썸네일 이미지 영역 */}
-      <div className="aspect-[16/9] overflow-hidden">
+      <div className="aspect-[16/9] overflow-hidden rounded-t-lg">
         <ImageWithFallback
           src={headerImage}
           alt={game.game_name}
@@ -82,14 +106,30 @@ const RecommendedGameCard = ({ game, wishlist, isOwned = false }: RecommendedGam
 
       {/* 추천 이유 버튼 (왼쪽 상단) */}
       {game.game_description && (
-        <div className="absolute top-2 left-2 group/tooltip">
-          <div className="p-1.5 bg-blue-500 text-white rounded-full">
-            <Info className="w-4 h-4" />
+        <>
+          <div 
+            ref={tooltipTriggerRef}
+            className="absolute top-2 left-2 z-[9999]"
+            onMouseEnter={handleTooltipMouseEnter}
+            onMouseLeave={handleTooltipMouseLeave}
+          >
+            <div className="p-1.5 bg-blue-500 text-white rounded-full cursor-pointer">
+              <Info className="w-4 h-4" />
+            </div>
           </div>
-          <div className="absolute left-0 top-full mt-1 w-64 p-2 bg-orange-500/95 text-white text-xs rounded opacity-0 invisible group-hover/tooltip:opacity-100 group-hover/tooltip:visible transition-all duration-200 z-10">
-            {game.game_description}
-          </div>
-        </div>
+          {showTooltip && typeof document !== 'undefined' && createPortal(
+            <div
+              className="fixed w-64 p-2 bg-orange-500/95 text-white text-xs rounded shadow-xl z-[99999] pointer-events-none transition-opacity duration-200"
+              style={{
+                top: `${tooltipPosition.top}px`,
+                left: `${tooltipPosition.left}px`,
+              }}
+            >
+              {game.game_description}
+            </div>,
+            document.body
+          )}
+        </>
       )}
 
       {/* 위시리스트 버튼 (우측 상단) */}
