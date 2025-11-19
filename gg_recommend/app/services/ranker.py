@@ -519,11 +519,31 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
                 candidate_genres = set(_get_game_genres(candidate_game_id))
                 common_genres = recent_genres & candidate_genres
                 if common_genres:
-                    genre_list = list(common_genres)[:2]
-                    if len(genre_list) == 1:
-                        explanations.append(f"선호하시는 '{genre_list[0]}' 장르의 게임")
+                    # 장르 설명이 나오려면 인기도나 플레이어 수가 충분히 높아야 함
+                    # (CF 점수가 낮고 인기도/플레이어 수가 낮으면 추천 품질이 낮음)
+                    popularity = score_info.get("popularity", 0.0)
+                    player_count_z = score_info.get("player_count_z", 0.0)
+                    cf_zscore = score_info.get("cf_zscore", 0.0)
+                    
+                    # 장르 설명이 나오려면 다음 중 하나를 만족해야 함:
+                    # 1. CF 점수가 높거나 (0.3 이상)
+                    # 2. 인기도가 높거나 (0.5 이상)
+                    # 3. 플레이어 수가 많거나 (0.5 이상)
+                    has_minimum_quality = (
+                        cf_zscore > 0.3 or  # CF 점수가 충분히 높거나
+                        popularity > 0.5 or  # 인기도가 높거나
+                        player_count_z > 0.5  # 플레이어 수가 많거나
+                    )
+                    
+                    if has_minimum_quality:
+                        genre_list = list(common_genres)[:2]
+                        if len(genre_list) == 1:
+                            explanations.append(f"선호하시는 '{genre_list[0]}' 장르의 게임")
+                        else:
+                            explanations.append(f"선호하시는 '{', '.join(genre_list)}' 장르의 게임")
                     else:
-                        explanations.append(f"선호하시는 '{', '.join(genre_list)}' 장르의 게임")
+                        # 최소 품질 기준을 만족하지 않으면 일반적인 설명 사용
+                        explanations.append("선호하시는 게임과 유사한 특징을 가진 게임")
                 else:
                     explanations.append("선호하시는 게임과 유사한 특징을 가진 게임")
             else:
@@ -550,12 +570,21 @@ def _generate_explanation(score_info: dict, recent_games: list[int] = None, rela
     elif popularity > 0.5:
         explanations.append("인기 있는 게임")
     
-    # 참여도 확인
+    # 참여도 확인 (플레이타임 + 플레이어 수 모두 고려)
     engagement = score_info.get("engagement", 0.0)
-    if engagement > 1.0:
+    player_count_z = score_info.get("player_count_z", 0.0)
+    
+    # 많은 사용자들이 즐기고 있는 게임: 플레이어 수와 플레이타임 모두 높아야 함
+    if engagement > 1.5 and player_count_z > 1.0:
         explanations.append("많은 사용자들이 즐기고 있는 게임")
-    elif engagement > 0.5:
+    elif engagement > 0.8 and player_count_z > 0.5:
         explanations.append("활발히 플레이되는 게임")
+    elif engagement > 1.0:
+        # 플레이타임만 높은 경우
+        explanations.append("오래 즐기는 게임")
+    elif player_count_z > 1.0:
+        # 플레이어 수만 많은 경우
+        explanations.append("많은 사용자들이 플레이하는 게임")
     
     # 신선도 확인
     fresh = score_info.get("freshness", 0.0)
@@ -858,6 +887,7 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
             "freshness": fresh,
             "popularity": pop,
             "engagement": eng,
+            "player_count_z": m.get("player_count_z", 0),  # 플레이어 수 z-score
             "final_score": final,
             "days_since_release": m.get("days_since_release"),  # 신선도 설명용
             "related_games": related,  # 연관 게임 ID 리스트
@@ -886,6 +916,19 @@ def recommend_for_user(user_id: int, topn: Optional[int] = None, seed: Optional[
         # 부정 피드백 게임 제외 (패널티로도 처리했지만 확실히 제외)
         if gid in negative_feedback:
             continue
+        
+        # 최소 품질 기준: CB 점수만 높고 CF 점수가 낮고 인기도/플레이어 수가 낮은 게임 제외
+        if gid in score_details:
+            detail = score_details[gid]
+            cf_zscore = detail.get("cf_zscore", 0.0)
+            cb_zscore = detail.get("cb_zscore", 0.0)
+            popularity = detail.get("popularity", 0.0)
+            player_count_z = detail.get("player_count_z", 0.0)
+            
+            # CB 점수만 높고 다른 지표가 모두 낮은 경우 제외
+            # (CF 점수가 낮고, 인기도와 플레이어 수가 모두 낮으면 추천 품질이 낮음)
+            if cb_zscore > 0.5 and cf_zscore <= 0.3 and popularity <= 0.3 and player_count_z <= 0.3:
+                continue
         
         # 다양성 보장: 장르별 제한
         genres = _get_game_genres(gid)
