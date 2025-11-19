@@ -255,7 +255,7 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 w-[min(960px,calc(100vw-2rem))] bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/10 flex flex-col h-[min(720px,calc(100vh-2rem))] z-[9999] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)]">
+    <div className="fixed bottom-4 right-4 w-[min(580px,calc(100vw-2rem))] bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/10 flex flex-col h-[min(680px,calc(100vh-4rem))] z-[9999] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)]">
       {/* Header */}
       <div className="flex justify-between items-center p-6 border-b border-white/10 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-t-2xl">
         <div className="flex items-center gap-3">
@@ -308,9 +308,12 @@ const Chatbot = ({ onClose }: ChatbotProps) => {
         {loading && streamingText && (
           <div className="flex justify-start">
             <div className="w-full max-w-full rounded-2xl p-3 shadow-lg bg-white/10 backdrop-blur-sm text-white border border-white/20">
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">답변을 준비하고 있습니다...</p>
-              
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                {streamingText}
+              </p>
+
               <div className="mt-2 flex items-center gap-2">
+                <span className="text-xs text-white/70">답변을 생성하고 있습니다</span>
                 <div className="flex gap-1">
                   <span
                     className="w-2 h-2 bg-blue-400 rounded-full animate-bounce"

@@ -10,6 +10,7 @@ import { Filter } from "lucide-react";
 import Chatbot from "@/features/game/components/Chatbot";
 import { useAuth } from "@/shared/contexts/AuthContext";
 
+
 const Layout = () => {
   const location = useLocation();
 

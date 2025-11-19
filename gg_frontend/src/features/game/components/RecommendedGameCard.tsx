@@ -86,7 +86,7 @@ const RecommendedGameCard = ({ game, wishlist, isOwned = false }: RecommendedGam
           <div className="p-1.5 bg-blue-500 text-white rounded-full">
             <Info className="w-4 h-4" />
           </div>
-          <div className="absolute left-0 top-full mt-1 w-64 p-2 bg-black/90 text-white text-xs rounded opacity-0 invisible group-hover/tooltip:opacity-100 group-hover/tooltip:visible transition-all duration-200 z-10">
+          <div className="absolute left-0 top-full mt-1 w-64 p-2 bg-orange-500/95 text-white text-xs rounded opacity-0 invisible group-hover/tooltip:opacity-100 group-hover/tooltip:visible transition-all duration-200 z-10">
             {game.game_description}
           </div>
         </div>

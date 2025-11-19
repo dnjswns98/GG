@@ -11,7 +11,6 @@ import { useState, useEffect, useMemo, useCallback, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { gameApi, GenreAttribute } from "@/features/game/api/gameApi";
 
-
 interface SidebarProps {
   filters: GameFilters;
   onFilterChange: (newFilters: GameFilters) => void;
@@ -21,12 +20,32 @@ interface SidebarProps {
   onMobileClose: () => void;
 }
 
-const shallowEqual = (a: any, b: any) =>
-  JSON.stringify(a) === JSON.stringify(b);
-
 const DEFAULT_MIN_PRICE = 0;
 const DEFAULT_MAX_PRICE = 1000000;
 const DEFAULT_MIN_RATING = 0;
+
+const RANGE_THUMB_CLASS =
+  "absolute w-full h-3 bg-transparent rounded-lg appearance-none cursor-pointer pointer-events-none " +
+  "[&::-webkit-slider-thumb]:appearance-none " +
+  "[&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 " +
+  "[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white " +
+  "[&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer " +
+  "[&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-gray-400 " +
+  "[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:z-10";
+
+const PLATFORM_OPTIONS = [
+  { label: "Windows", value: "windows" as const },
+  { label: "Mac", value: "mac" as const },
+  { label: "Linux", value: "linux" as const },
+];
+
+const LANGUAGE_OPTIONS = [
+  { label: "한국어", value: "ko" as const },
+  { label: "영어", value: "en" as const },
+  { label: "일본어", value: "ja" as const },
+  { label: "중국어(간체)", value: "zh-cn" as const },
+  { label: "중국어(번체)", value: "zh-tw" as const },
+];
 
 const Sidebar = ({
   filters,
@@ -36,15 +55,14 @@ const Sidebar = ({
   isMobileOpen,
   onMobileClose,
 }: SidebarProps) => {
-  // --- local states
-  // 실제 최대 가격 가져오기
+  // --- 실제 최대 가격 가져오기
   const { data: maxPriceData } = useQuery({
     queryKey: ["games", "maxPrice"],
     queryFn: async () => {
       const response = await gameApi.getGames({
         size: 1,
         sort: "price",
-        order: "desc"
+        order: "desc",
       });
       return response.content?.[0]?.gameFinalPrice || DEFAULT_MAX_PRICE;
     },
@@ -53,17 +71,26 @@ const Sidebar = ({
   });
   const actualMaxPrice = maxPriceData ?? DEFAULT_MAX_PRICE;
 
+  // --- price / rating state
   const [priceRange, setPriceRange] = useState<[number, number]>([
     filters.minPrice ?? DEFAULT_MIN_PRICE,
     filters.maxPrice ?? actualMaxPrice,
   ]);
-  const [minRating, setMinRating] = useState<number>(filters.minRating ?? DEFAULT_MIN_RATING);
+  const [minRating, setMinRating] = useState<number>(
+    filters.minRating ?? DEFAULT_MIN_RATING
+  );
 
+  // input 표시용 로컬 상태 (포커스 아웃 시에만 priceRange 반영)
+  const [minInput, setMinInput] = useState("");
+  const [maxInput, setMaxInput] = useState("");
+
+  // --- 기타 필터 상태
   const [showAllGenres, setShowAllGenres] = useState(false);
-
   const genreListId = useId(); // aria-controls 안정화
 
-  const { data: genreListData, error: genreListError } = useQuery<GenreAttribute[]>({
+  const { data: genreListData, error: genreListError } = useQuery<
+    GenreAttribute[]
+  >({
     queryKey: ["genreAttributes"],
     queryFn: () => gameApi.getGenres(),
     staleTime: 1000 * 60 * 60,
@@ -71,10 +98,11 @@ const Sidebar = ({
     retry: 1,
     throwOnError: false,
   });
+
   // 장르를 가나다순으로 정렬
   const genreList = useMemo(() => {
-    return (genreListData ?? []).sort((a, b) => 
-      a.attributeName.localeCompare(b.attributeName, 'ko')
+    return (genreListData ?? []).sort((a, b) =>
+      a.attributeName.localeCompare(b.attributeName, "ko")
     );
   }, [genreListData]);
 
@@ -111,50 +139,11 @@ const Sidebar = ({
   const hasToggle = genreList.length > 8;
   const remainingCount = Math.max(genreList.length - displayedGenres.length, 0);
 
-  // --- handlers (stable)
-  const handleClear = useCallback(() => {
-    setPriceRange([DEFAULT_MIN_PRICE, actualMaxPrice]);
-    setMinRating(DEFAULT_MIN_RATING);
-    if (!shallowEqual(filters, {})) {
-      onFilterChange({});
-    }
-  }, [filters, onFilterChange, actualMaxPrice]);
+  // 플랫폼 / 언어 현재 값
+  const currentPlatforms = filters.platforms ?? [];
+  const currentLanguages = filters.languages ?? [];
 
-  const toggleGenre = useCallback(
-    (genreId: number) => {
-      const cur = filters.genres ?? [];
-      const next = cur.includes(genreId)
-        ? cur.filter((g) => g !== genreId)
-        : [...cur, genreId];
-      if (cur.length === next.length && cur.every((v, i) => v === next[i]))
-        return;
-      onFilterChange({ ...filters, genres: next });
-    },
-    [filters, onFilterChange]
-  );
-
-  const togglePlatform = useCallback((p: 'windows' | 'mac' | 'linux') => {
-    // 안전하게 빈 배열로 초기화하여 현재 상태 가져오기
-    const cur = filters.platforms ?? [];
-    const next = cur.includes(p)
-      ? cur.filter(x => x !== p) // 이미 있으면 제거
-      : [...cur, p];             // 없으면 추가
-    
-    onFilterChange({ ...filters, platforms: next });
-  }, [filters, onFilterChange]);
-
-
-
-  const toggleLanguage = useCallback((lang: 'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw') => {
-    const current = (filters.languages ?? []) as Array<'ko' | 'en' | 'ja' | 'zh-cn' | 'zh-tw'>;
-    const next = current.includes(lang)
-      ? current.filter(l => l !== lang) 
-      : [...current, lang];             
-
-    onFilterChange({ ...filters, languages: next });
-  }, [filters, onFilterChange]);
-
-  // --- sliders: local -> debounced filter sync
+  // --- filters → local sync (priceRange / rating / input)
   useEffect(() => {
     setPriceRange((prev) => {
       const next: [number, number] = [
@@ -175,6 +164,15 @@ const Sidebar = ({
     });
   }, [filters.minRating]);
 
+  // priceRange가 바뀔 때 input 표시값 동기화
+  useEffect(() => {
+    setMinInput(priceRange[0] === 0 ? "" : priceRange[0].toLocaleString());
+    setMaxInput(
+      priceRange[1] === actualMaxPrice ? "" : priceRange[1].toLocaleString()
+    );
+  }, [priceRange, actualMaxPrice]);
+
+  // --- local → filters sync (debounced)
   useEffect(() => {
     const t = setTimeout(() => {
       const [min, max] = priceRange;
@@ -234,13 +232,62 @@ const Sidebar = ({
     return () => clearTimeout(t);
   }, [minRating, filters, onFilterChange]);
 
+  // --- handlers (stable)
+  const handleClear = useCallback(() => {
+    setPriceRange([DEFAULT_MIN_PRICE, actualMaxPrice]);
+    setMinRating(DEFAULT_MIN_RATING);
+
+    if (Object.keys(filters).length > 0) {
+      onFilterChange({});
+    }
+  }, [filters, onFilterChange, actualMaxPrice]);
+
+  const toggleGenre = useCallback(
+    (genreId: number) => {
+      const cur = filters.genres ?? [];
+      const next = cur.includes(genreId)
+        ? cur.filter((g) => g !== genreId)
+        : [...cur, genreId];
+      if (cur.length === next.length && cur.every((v, i) => v === next[i]))
+        return;
+      onFilterChange({ ...filters, genres: next });
+    },
+    [filters, onFilterChange]
+  );
+
+  const togglePlatform = useCallback(
+    (p: "windows" | "mac" | "linux") => {
+      const cur = filters.platforms ?? [];
+      const next = cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p];
+
+      onFilterChange({ ...filters, platforms: next });
+    },
+    [filters, onFilterChange]
+  );
+
+  const toggleLanguage = useCallback(
+    (lang: "ko" | "en" | "ja" | "zh-cn" | "zh-tw") => {
+      const current = (filters.languages ?? []) as Array<
+        "ko" | "en" | "ja" | "zh-cn" | "zh-tw"
+      >;
+      const next = current.includes(lang)
+        ? current.filter((l) => l !== lang)
+        : [...current, lang];
+
+      onFilterChange({ ...filters, languages: next });
+    },
+    [filters, onFilterChange]
+  );
+
   // --- UI
   const sidebarContent = (
     <>
       {/* 헤더 (접기 버튼만) */}
-      <div className={`flex items-center mb-6 pb-4 border-b border-white/15 ${
-        isCollapsed ? 'justify-center' : 'justify-between'
-      }`}>
+      <div
+        className={`flex items-center mb-6 pb-4 border-b border-white/15 ${
+          isCollapsed ? "justify-center" : "justify-between"
+        }`}
+      >
         <button
           onClick={onToggleCollapse}
           aria-label={isCollapsed ? "사이드바 펼치기" : "사이드바 접기"}
@@ -318,92 +365,174 @@ const Sidebar = ({
         {/* 가격 */}
         <div>
           <h3 className="font-semibold mb-3 text-sm text-white">가격</h3>
+
           <div className="space-y-4">
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-white/70">
-                ₩{priceRange[0].toLocaleString()}
-              </span>
-              <span className="text-white/70">-</span>
-              <span className="text-white/70">
-                ₩{priceRange[1].toLocaleString()}
-              </span>
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs text-white/70">최소 가격</label>
+            {/* 최소/최대 가격 입력 박스 */}
+            <div className="flex items-center justify-between text-sm">
+              {/* 최소 가격 */}
+              <div className="flex items-center gap-1">
+                <span className="text-white/70">₩</span>
                 <input
-                  type="number"
-                  min={0}
-                  max={actualMaxPrice}
-                  value={priceRange[0]}
+                  type="text"
+                  value={minInput}
                   onChange={(e) => {
-                    const v = Math.max(0, parseInt(e.target.value) || 0);
-                    setPriceRange((prev) =>
-                      v <= prev[1] ? ([v, prev[1]] as [number, number]) : prev
-                    );
+                    setMinInput(e.target.value);
                   }}
-                  className="w-16 px-0.5 py-0.5 text-xs bg-white/10 border border-white/20 rounded text-white placeholder-white/50 focus:outline-none focus:border-white/40 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  onBlur={(e) => {
+                    const rawValue = e.target.value.replace(/,/g, "");
+
+                    // 비우고 포커스 아웃 → 0원으로 처리
+                    if (rawValue === "") {
+                      setPriceRange((prev) => [0, prev[1]] as [number, number]);
+                      return;
+                    }
+
+                    const parsed = parseInt(rawValue, 10);
+                    if (isNaN(parsed)) {
+                      // 숫자가 아니면 원래 값으로 롤백
+                      setMinInput(
+                        priceRange[0] === 0
+                          ? ""
+                          : priceRange[0].toLocaleString()
+                      );
+                      return;
+                    }
+
+                    const clamped = Math.max(
+                      0,
+                      Math.min(actualMaxPrice, parsed)
+                    );
+
+                    setPriceRange((prev) => {
+                      const nextMin = Math.min(clamped, prev[1]); // 최대값 넘지 않도록
+                      return [nextMin, prev[1]] as [number, number];
+                    });
+                  }}
+                  className="w-20 px-1 py-1 text-xs bg-white/10 border border-white/20 rounded text-white placeholder-white/50 focus:outline-none focus:border-white/40 text-center"
                   placeholder="0"
                 />
               </div>
+
+              {/* 가운데: ~ */}
+              <span className="mx-2 text-white/70">~</span>
+
+              {/* 최대 가격 */}
+              <div className="flex items-center gap-1">
+                <span className="text-white/70">₩</span>
+                <input
+                  type="text"
+                  value={maxInput}
+                  onChange={(e) => {
+                    setMaxInput(e.target.value);
+                  }}
+                  onBlur={(e) => {
+                    const rawValue = e.target.value.replace(/,/g, "");
+
+                    // 빈값 or 0 → "무제한"으로 처리
+                    if (rawValue === "" || rawValue === "0") {
+                      setPriceRange(
+                        (prev) => [prev[0], actualMaxPrice] as [number, number]
+                      );
+                      return;
+                    }
+
+                    const parsed = parseInt(rawValue, 10);
+                    if (isNaN(parsed)) {
+                      // 숫자 아니면 롤백
+                      setMaxInput(
+                        priceRange[1] === actualMaxPrice
+                          ? ""
+                          : priceRange[1].toLocaleString()
+                      );
+                      return;
+                    }
+
+                    setPriceRange((prev) => {
+                      let nextMax = Math.min(actualMaxPrice, parsed);
+
+                      if (nextMax < prev[0]) {
+                        nextMax = prev[0]; // 최소값보다 작지 않게
+                      }
+
+                      return [prev[0], nextMax] as [number, number];
+                    });
+                  }}
+                  className="w-20 px-1 py-1 text-xs bg-white/10 border border-white/20 rounded text-white placeholder-white/50 focus:outline-none focus:border-white/40 text-center"
+                  placeholder={actualMaxPrice.toLocaleString()}
+                />
+              </div>
+            </div>
+
+            {/* 슬라이더 영역 */}
+            <div className="relative pt-2">
+              {/* 최소 가격 슬라이더 (왼쪽) */}
               <input
                 type="range"
                 min={0}
                 max={actualMaxPrice}
-                step={priceRange[0] < 100000 ? 1000 : 10000}
+                step={1000}
                 value={priceRange[0]}
                 onChange={(e) => {
-                  const v = parseInt(e.target.value);
+                  const v = parseInt(e.target.value, 10);
                   setPriceRange((prev) =>
                     v <= prev[1] ? ([v, prev[1]] as [number, number]) : prev
                   );
                 }}
-                className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-gray-400"
+                className={RANGE_THUMB_CLASS}
                 style={{
-                  background: `linear-gradient(to right, #d1d5db 0%, #d1d5db ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db 100%)`
+                  // 두 슬라이더 thumb이 겹칠 때 앞뒤 우선순위 조절
+                  zIndex:
+                    priceRange[0] > actualMaxPrice - actualMaxPrice * 0.05
+                      ? 5
+                      : 3,
                 }}
               />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs text-white/70">최대 가격</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={actualMaxPrice}
-                  value={priceRange[1]}
-                  onChange={(e) => {
-                    const v = Math.min(actualMaxPrice, parseInt(e.target.value) || actualMaxPrice);
-                    setPriceRange((prev) =>
-                      prev[0] <= v ? ([prev[0], v] as [number, number]) : prev
-                    );
-                  }}
-                  className="w-16 px-0.5 py-0.5 text-xs bg-white/10 border border-white/20 rounded text-white placeholder-white/50 focus:outline-none focus:border-white/40 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  placeholder={actualMaxPrice.toString()}
-                />
-              </div>
+
+              {/* 최대 가격 슬라이더 (오른쪽) */}
               <input
                 type="range"
                 min={0}
                 max={actualMaxPrice}
-                step={priceRange[1] < 100000 ? 1000 : 10000}
+                step={1000}
                 value={priceRange[1]}
                 onChange={(e) => {
-                  const v = parseInt(e.target.value);
+                  const v = parseInt(e.target.value, 10);
                   setPriceRange((prev) =>
                     prev[0] <= v ? ([prev[0], v] as [number, number]) : prev
                   );
                 }}
-                className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-gray-400"
+                className={RANGE_THUMB_CLASS}
+                style={{ zIndex: 4 }}
+              />
+
+              {/* 슬라이더 배경 트랙 (선 색 채우기) */}
+              <div
+                className="w-full h-3 rounded-lg"
                 style={{
-                  background: `linear-gradient(to right, #d1d5db 0%, #d1d5db ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[0] / actualMaxPrice) * 100}%, #3b82f6 ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db ${(priceRange[1] / actualMaxPrice) * 100}%, #d1d5db 100%)`
+                  background: `linear-gradient(
+                  to right,
+                  #52525b 0%, 
+                  #52525b ${(priceRange[0] / actualMaxPrice) * 100}%,
+                  rgba(59,130,246,0.8) ${
+                    (priceRange[0] / actualMaxPrice) * 100
+                  }%,
+                  rgba(59,130,246,0.8) ${
+                    (priceRange[1] / actualMaxPrice) * 100
+                  }%,
+                  #52525b ${(priceRange[1] / actualMaxPrice) * 100}%,
+                  #52525b 100%
+                )`,
                 }}
               />
             </div>
+
+            {/* 슬라이더 하단 텍스트 */}
+            <div className="flex justify-between text-xs text-white/70 -mt-1">
+              <span>₩0</span>
+              <span>₩{actualMaxPrice.toLocaleString()}</span>
+            </div>
           </div>
         </div>
-
-
 
         {/* 평점 */}
         <div>
@@ -424,7 +553,13 @@ const Sidebar = ({
               onChange={(e) => setMinRating(parseFloat(e.target.value))}
               className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-gray-400"
               style={{
-                background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${(minRating / 5) * 100}%, #d1d5db ${(minRating / 5) * 100}%, #d1d5db 100%)`
+                background: `linear-gradient(
+                to right,
+                rgba(59,130,246,0.8) 0%,
+                rgba(59,130,246,0.8) ${(minRating / 5) * 100}%,
+                #52525b ${(minRating / 5) * 100}%,
+                #52525b 100%
+              )`,
               }}
             />
             <div className="flex justify-between text-xs text-white/70">
@@ -442,33 +577,24 @@ const Sidebar = ({
         <div>
           <h3 className="font-semibold mb-3 text-sm text-white">플랫폼</h3>
           <div className="flex flex-wrap gap-2">
-            {/* 렌더링 전에 현재 선택된 플랫폼 목록을 안전하게 가져옴 */}
-            {(() => {
-              const currentPlatforms = filters.platforms ?? [];
-              return [
-                { label: 'Windows', value: 'windows' as const },
-                { label: 'Mac', value: 'mac' as const },
-                { label: 'Linux', value: 'linux' as const },
-              ].map((p) => {
-                // 안전한 배열에서 포함 여부 확인
-                const active = currentPlatforms.includes(p.value);
-                return (
-                  <Button
-                    key={p.value}
-                    variant={active ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => togglePlatform(p.value)}
-                    className={`rounded-full text-xs px-3 py-1 h-auto border ${
-                      active
-                        ? 'bg-white text-black hover:bg-white/90 border-white'
-                        : 'bg-transparent border-white/25 text-white hover:bg-white/10'
-                    }`}
-                  >
-                    {p.label}
-                  </Button>
-                );
-              });
-            })()}
+            {PLATFORM_OPTIONS.map((p) => {
+              const active = currentPlatforms.includes(p.value);
+              return (
+                <Button
+                  key={p.value}
+                  variant={active ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => togglePlatform(p.value)}
+                  className={`rounded-full text-xs px-3 py-1 h-auto border ${
+                    active
+                      ? "bg-white text-black hover:bg-white/90 border-white"
+                      : "bg-transparent border-white/25 text-white hover:bg-white/10"
+                  }`}
+                >
+                  {p.label}
+                </Button>
+              );
+            })}
           </div>
         </div>
 
@@ -476,38 +602,24 @@ const Sidebar = ({
         <div>
           <h3 className="font-semibold mb-3 text-sm text-white">지원 언어</h3>
           <div className="flex flex-wrap gap-2">
-            {(() => {
-               const currentLanguages = filters.languages ?? [];
-               // 모든 지원 언어 목록 정의
-               const allLanguages = [
-                { label: '한국어', value: 'ko' as const },
-                { label: '영어', value: 'en' as const },
-                { label: '일본어', value: 'ja' as const },
-                { label: '중국어(간체)', value: 'zh-cn' as const },
-                { label: '중국어(번체)', value: 'zh-tw' as const },
-              ];
-
-              return allLanguages.map((lang) => {
-                // 안전하게 포함 여부 확인
-                const active = currentLanguages.includes(lang.value);
-
-                return (
-                  <Button
-                    key={lang.value}
-                    variant={active ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => toggleLanguage(lang.value)}
-                    className={`rounded-full text-xs px-3 py-1 h-auto border ${
-                      active
-                        ? 'bg-white text-black hover:bg-white/90 border-white'
-                        : 'bg-transparent border-white/25 text-white hover:bg-white/10'
-                    }`}
-                  >
-                    {lang.label}
-                  </Button>
-                );
-              });
-            })()}
+            {LANGUAGE_OPTIONS.map((lang) => {
+              const active = currentLanguages.includes(lang.value);
+              return (
+                <Button
+                  key={lang.value}
+                  variant={active ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => toggleLanguage(lang.value)}
+                  className={`rounded-full text-xs px-3 py-1 h-auto border ${
+                    active
+                      ? "bg-white text-black hover:bg-white/90 border-white"
+                      : "bg-transparent border-white/25 text-white hover:bg-white/10"
+                  }`}
+                >
+                  {lang.label}
+                </Button>
+              );
+            })}
           </div>
         </div>
 
