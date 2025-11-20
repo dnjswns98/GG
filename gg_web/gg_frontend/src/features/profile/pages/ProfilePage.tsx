@@ -524,24 +524,42 @@ const Profile = () => {
 
                 {activeChartTab === "total" &&
                   (() => {
-                    const top6 = userSummary.ownedGenreRatio.slice(0, 6);
-                    const totalPlaytimeSum = top6.reduce(
+                    // const top6 = userSummary.ownedGenreRatio.slice(0, 6);
+                    // const totalPlaytimeSum = top6.reduce(
+                    //   (sum, item) => sum + item.totalPlaytime,
+                    //   0
+                    // );
+
+                    const totalPlaytimeSum = userSummary.ownedGenreRatio.reduce(
                       (sum, item) => sum + item.totalPlaytime,
                       0
                     );
 
-                    const totalData = top6
+                    // const totalData = top6
+                    //   .map((item) => ({
+                    //     name: item.genre,
+                    //     value:
+                    //       totalPlaytimeSum > 0
+                    //         ? Math.round(
+                    //             (item.totalPlaytime / totalPlaytimeSum) * 1000
+                    //           ) / 10
+                    //         : 0,
+                    //     hours: item.totalPlaytime,
+                    //   }))
+                    //   .filter((item) => item.value >= 1);
+
+                    const totalData = userSummary.ownedGenreRatio
                       .map((item) => ({
                         name: item.genre,
                         value:
                           totalPlaytimeSum > 0
                             ? Math.round(
-                                (item.totalPlaytime / totalPlaytimeSum) * 1000
-                              ) / 10
-                            : 0,
+                              (item.totalPlaytime / totalPlaytimeSum) * 1000
+                            ) / 10
+                          : 0,
                         hours: item.totalPlaytime,
                       }))
-                      .filter((item) => item.value >= 1);
+                    .filter((item) => item.value >= 1);
 
                     const labelData: LabelDatum[] = totalData.map(
                       ({ name, value }) => ({ name, value })
@@ -589,8 +607,13 @@ const Profile = () => {
 
                 {activeChartTab === "recent" &&
                   (() => {
-                    const top6 = userSummary.ownedGenreRatio.slice(0, 6);
-                    const recentPlaytimeSum = top6.reduce(
+                    // const top6 = userSummary.ownedGenreRatio.slice(0, 6);
+                    // const recentPlaytimeSum = top6.reduce(
+                    //   (sum, item) => sum + item.recentPlaytime,
+                    //   0
+                    // );
+
+                    const recentPlaytimeSum = userSummary.ownedGenreRatio.reduce(
                       (sum, item) => sum + item.recentPlaytime,
                       0
                     );
@@ -610,7 +633,7 @@ const Profile = () => {
                       );
                     }
 
-                    const recentData = top6
+                    const recentData = userSummary.ownedGenreRatio
                       .map((item) => ({
                         name: item.genre,
                         value:
