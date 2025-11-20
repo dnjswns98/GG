@@ -483,7 +483,7 @@ const Profile = () => {
                 {activeChartTab === "owned" &&
                   (() => {
                     const ownedData: LabelDatum[] = userSummary.ownedGenreRatio
-                      .slice(0, 6)
+                      // .slice(0, 6)
                       .map((item) => ({ name: item.genre, value: item.ratio })) // ratio가 %단위라고 가정
                       .filter((item) => item.value >= 1);
 
