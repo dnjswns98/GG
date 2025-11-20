@@ -1,0 +1,152 @@
+import { Link } from "react-router-dom";
+import { Star, Heart } from "lucide-react";
+import { Game } from "@/features/game/types";
+import ImageWithFallback from "./ImageWithFallback";
+import { formatKRW } from "@/shared/lib/utils";
+
+interface WishlistConfig {
+  isWishlisted?: boolean;
+  onToggle?: (next: boolean) => Promise<boolean | void> | boolean | void;
+  loading?: boolean;
+}
+
+interface GameCardProps {
+  /** 표시할 게임 정보 */
+  game: Game;
+  wishlist?: WishlistConfig;
+  /** 사용자가 보유한 게임인지 여부 */
+  isOwned?: boolean;
+  /** 가격 대신 "보유 중"을 표시할지 여부 (프로필 라이브러리용) */
+  showOwnedInsteadOfPrice?: boolean;
+  /** 가격 대신 플레이타임을 표시할지 여부 (프로필 라이브러리용) */
+  showPlaytime?: boolean;
+}
+
+/**
+ * 개별 게임 정보를 표시하는 카드 컴포넌트입니다.
+ * 클릭하면 해당 게임의 상세 페이지로 이동하거나 모달을 엽니다.
+ */
+const GameCard = ({
+  game,
+  wishlist,
+  isOwned = false,
+  showOwnedInsteadOfPrice = false,
+  showPlaytime = false,
+}: GameCardProps) => {
+
+  const headerImage = game.header_image;
+  const wishlisted = wishlist?.isWishlisted ?? false;
+
+  // 플레이타임 포맷팅 (분 → 시간)
+  const formatPlaytime = (minutes: number | undefined) => {
+    if (!minutes) return "0시간";
+    const hours = Math.floor(minutes / 60);
+    return `${hours}시간`;
+  };
+
+  // 위시리스트 토글 버튼 클릭 핸들러
+  const handleWishlistClick = async (e: React.MouseEvent) => {
+    if (!wishlist || wishlist.loading) {
+      return;
+    }
+    // 중요: 상위 엘리먼트(카드)로 클릭 이벤트가 전파되는 것을 방지하여 페이지 이동/모달 열기 막음
+    e.preventDefault();
+    e.stopPropagation();
+
+    const next = !wishlisted;
+    try {
+      await wishlist.onToggle?.(next);
+    } catch (error) {
+      console.error("Wishlist toggle failed", error);
+    }
+  };
+
+  // 카드 내부 공통 컨텐츠 정의 (이미지, 텍스트 정보, 위시리스트 버튼)
+  const cardContent = (
+    <>
+      {/* 게임 썸네일 이미지 영역 */}
+      <div className="aspect-[16/9] overflow-hidden">
+        <ImageWithFallback
+          src={headerImage}
+          alt={game.game_name}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+        />
+      </div>
+
+      {/* 게임 텍스트 정보 영역 */}
+      <div className="p-4">
+        <h3 className="font-semibold text-lg truncate text-primary">
+          {game.game_name}
+        </h3>
+        <p className="text-sm text-muted truncate">{game.genres?.join(", ")}</p>
+        {game.game_description && (
+          <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+            {game.game_description}
+          </p>
+        )}
+        <div className="flex justify-between items-center mt-2">
+          {/* 평점 정보 */}
+          <div className="flex items-center gap-1 text-primary">
+            {/* rating이 null이나 undefined가 아닐 때 렌더링 (0 포함) */}
+            {game.rating != null && (
+              <>
+                <Star className="w-4 h-4 text-yellow-400" fill="currentColor" />
+                {/* 0 -> "0.0", 4.5 -> "4.5" 등으로 포맷팅 */}
+                <span>{Number(game.rating).toFixed(1)}</span>
+              </>
+            )}
+          </div>
+          {/* 가격, 보유 상태, 또는 플레이타임 표시 */}
+          <div className="flex items-center gap-2">
+            {showPlaytime ? (
+              <span className="font-semibold text-blue-600">
+                {formatPlaytime(game.average_playtime_forever)}
+              </span>
+            ) : showOwnedInsteadOfPrice && isOwned ? (
+              <span className="font-semibold text-green-500">보유 중</span>
+            ) : (
+              <>
+                <span className="font-semibold text-primary">
+                  {formatKRW(game.game_final_price)}
+                </span>
+                {isOwned && !showOwnedInsteadOfPrice && (
+                  <span className="text-xs bg-green-500/20 text-green-500 px-2 py-0.5 rounded">
+                    보유
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 위시리스트 버튼 (우측 상단 플로팅) */}
+      {wishlist && (
+        <button
+          onClick={handleWishlistClick}
+          disabled={wishlist.loading}
+          className="absolute top-2 right-2 p-1.5 bg-background/60 text-foreground rounded-full hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-60"
+          aria-label={wishlisted ? "위시리스트에서 제거" : "위시리스트에 추가"}
+        >
+          <Heart
+            className="w-5 h-5"
+            fill={wishlisted ? "currentColor" : "none"}
+          />
+        </button>
+      )}
+    </>
+  );
+
+  // 페이지 이동 (React Router Link 사용)
+  // 페이지 이동 (React Router Link 사용)
+  return (
+    <Link
+      to={`/game/${game.game_id}`}
+      className="bg-card rounded-lg overflow-hidden shadow-soft hover:shadow-strong transition-all duration-300 block group focus-ring relative"
+    >
+      {cardContent}
+    </Link>
+  );
+};
+
+export default GameCard;

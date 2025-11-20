@@ -1,0 +1,64 @@
+.embla {
+  position: relative;
+  padding: 0 40px;
+}
+
+.embla__viewport {
+  overflow: hidden;
+  width: 100%;
+}
+
+.embla__container {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0 0.75rem 120px 0.75rem;
+  box-sizing: content-box;
+  margin-bottom: -120px;
+}
+
+.embla__slide {
+  flex: 0 0 calc((100% - 3.75rem) / 4 + 0.9%); 
+  min-width: 0;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+@media (max-width: 1024px) {
+  .embla__slide {
+    flex: 0 0 33.33%; /* Show 3 items */
+  }
+}
+
+@media (max-width: 768px) {
+  .embla__slide {
+    flex: 0 0 50%; /* Show 2 items */
+  }
+}
+
+@media (max-width: 640px) {
+  .embla__slide {
+    flex: 0 0 100%; /* Show 1 item */
+  }
+}
+
+.embla__prev,
+.embla__next {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background-color: rgba(0, 0, 0, 0.5);
+  border: none;
+  color: white;
+  padding: 0.5rem;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.embla__prev {
+  left: 0;
+}
+
+.embla__next {
+  right: 0;
+}
