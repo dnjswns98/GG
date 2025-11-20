@@ -1,9 +1,13 @@
+![Good Game Finder](./image/header-icon.png)
+
 # 🎮 GG (Good Game Finder) - 게임 추천 플랫폼
 
 
 **GG(Good Game Finder)**는 사용자의 취향과 상황에 맞춰 최적의 게임을 발견할 수 있도록, 각기 다른 강점을 가진 **3가지 핵심 추천 엔진**을 탑재한 AI 기반 개인화 게임 추천 플랫폼입니다.
 
-MSA(Microservice Architecture) 기반으로 설계되었으며, 사용자의 복합적인 요구사항을 만족시키기 위해 전통적인 머신러닝, 생성형 AI, 로직 기반 필터링을 모두 활용합니다.
+- **개인 맞춤 추천**: 하이브리드 필터링(협업 필터링 + 콘텐츠 기반)
+- **대화형 AI 추천**: RAG(Retrieval-Augmented Generation) 기반 자연어 질의응답 추천
+- **아키네이터 추천**: 로직 기반 필터링을 통한 단계별 게임 탐색
 
 ---
 
@@ -22,17 +26,17 @@ MSA(Microservice Architecture) 기반으로 설계되었으며, 사용자의 복
 
 GG 플랫폼은 사용자의 다양한 탐색 시나리오에 대응하기 위해 세 가지의 독립적인 추천 엔진을 제공합니다.
 
-#### 1. 개인 맞춤 추천 (ML-based Recommendation)
+#### 1. 개인 맞춤 추천 (Hybrid Recommendation)
 
 > "나의 플레이 패턴을 분석해서 좋아할 만한 게임을 자동으로 추천해줘."
 
 - **담당 서비스**: `gg-recommend`
-- **기술 방식**: **전통적 머신러닝 (하이브리드 필터링)**
+- **기술 방식**: **하이브리드 필터링 (협업 필터링 + 콘텐츠 기반)**
 - **상세 로직**:
     1.  **데이터 분석**: 사용자의 Steam 라이브러리, 플레이 시간, '좋아요' 기록, 리뷰 평가 등 다양한 상호작용에 가중치를 부여하여 단일 상호작용 점수(`r_ui`)를 계산합니다.
     2.  **후보군 생성 (Candidate Generation)**:
-        - **협업 필터링 (CF)**: 계산된 상호작용 점수를 기반으로 **Item-Item k-NN** 모델을 사용하여 '나와 비슷한 취향의 유저들이 즐긴 게임'을 후보로 추천합니다.
-        - **콘텐츠 기반 (CB)**: **TF-IDF**와 **SVD**로 벡터화된 게임의 콘텐츠(장르, 태그 등) 유사도를 기반으로 '내가 즐긴 게임과 비슷한 게임'을 후보로 추천합니다.
+        - **협업 필터링 (CF)**: 계산된 상호작용 점수를 기반으로 **행렬 연산 기반 Item-Item 코사인 유사도**를 사용하여 '나와 비슷한 취향의 유저들이 즐긴 게임'을 후보로 추천합니다.
+        - **콘텐츠 기반 (CB)**: **TF-IDF**와 **TruncatedSVD**를 활용한 차원 축소로 벡터화된 게임의 콘텐츠(장르, 태그 등) 유사도를 기반으로 '내가 즐긴 게임과 비슷한 게임'을 후보로 추천합니다.
     3.  **순위 재조정 (Ranking)**: 생성된 후보군들을 인기도, 최신성, 리뷰 점수 등 다양한 기준으로 재정렬하여 최종 추천 목록을 제공합니다.
 
 #### 2. 대화형 AI 추천 (Conversational AI Recommendation)
@@ -58,48 +62,134 @@ GG 플랫폼은 사용자의 다양한 탐색 시나리오에 대응하기 위�
     2.  **후보군 필터링**: 각 답변에 해당하는 게임 속성(장르, 태그 등)을 기준으로 전체 게임 목록을 실시간으로 필터링하여 후보군을 점차 좁혀나갑니다.
     3.  **결과 제시**: 모든 질문이 끝나면, 최종적으로 남은 게임을 추천 결과로 제시합니다. 머신러닝 모델 없이, 정해진 로직에 따라 빠르고 명확한 결과를 제공하는 것이 특징입니다.
 
+### 🎮 게임 조회 및 필터링
+
+- 게임 목록 조회 (검색, 필터링, 정렬)
+- 게임 상세 정보 조회 (미디어, 속성, 리뷰)
+- 다양한 필터 옵션 (장르, 태그, 가격, 평점, 플랫폼, 언어, 개발사 등)
+- 실시간 플레이어 수 랭킹
+- 선정적 콘텐츠 필터링 (사용자 설정 기반)
+
+### 👤 사용자 기능
+
+- Steam OpenID 기반 로그인 및 인증
+- Steam API를 통한 보유 게임 자동 동기화 (비동기 처리)
+- 보유 게임 및 위시리스트 관리 (필터링, 정렬 지원)
+- 게임 리뷰 작성, 수정, 삭제 (보유 게임 사용자만 가능)
+- 리뷰 평점 시스템 (0.0~5.0) 및 도움됨 기능
+- 게임 좋아요 기능 및 카운트 관리
+- 게임 평점 자동 계산 (리뷰 기반)
+
+### 📊 데이터 수집 및 관리
+
+- Steam API를 통한 게임 플레이어 수 실시간 수집
+- 주기적 데이터 수집 스케줄링
+- 플레이어 수 랭킹 조회 API
+
 ---
 
 ## 🏗️ 아키텍처 및 기술 스택
 
-```mermaid
-graph TD
-    subgraph "사용자"
-        A[Browser]
-    end
+![Architecture](./image/Frame.png)
 
-    subgraph "인프라 (Docker)"
-        B[Nginx]
-        C[gg-frontend]
-        D[gg-backend]
-        E[gg-recommend]
-        F[AI-SERVER]
-        G[gg-ingester]
-        H[PostgreSQL]
-        I[Redis]
-        J[MongoDB Atlas]
-    end
+## 📂 폴더 구조
 
-    subgraph "외부 API"
-        K[Steam API]
-        L[LLM API]
-    end
+```bash
+gg/
+├── AI-server/            # 대화형 AI 추천 서버 (FastAPI, RAG)
+├── gg_web/               # 웹 서비스 모놀리포 (백엔드/프론트/추천/수집)
+│   ├── gg_backend/       # Spring Boot 메인 백엔드 (API, 인증, 게임/유저/리뷰/아키네이터)
+│   ├── gg_frontend/      # React + TypeScript 프론트엔드
+│   ├── gg_recommend/     # 개인 맞춤 추천 서비스 (CF/CB/하이브리드)
+│   └── gg_ingester/      # Steam 플레이어 수 수집기
+├── Monitoring-Jenkins/   # 모니터링 및 Jenkins 관련 설정
+├── exec/                 # 배포/시연/외부 서비스 가이드 및 DB 덤프
+├── image/                # README/문서용 이미지 (아키텍처, ERD 등)
+└── README.md
+```
 
-    A -- HTTPS --> B
-    B -- / --> C
-    B -- /api --> D
+### Backend (`gg_web/gg_backend`)
 
-    D -- 개인 맞춤 추천 요청 --> E
-    D -- 아키네이터 로직 처리 --> D
-    D -- 대화형 AI 추천 요청 --> F
+```bash
+gg_backend
+├── src
+│   ├── main
+│   │   ├── java
+│   │   │   └── com.gg
+│   │   │       ├── application
+│   │   │       │   ├── game            # 게임 조회/필터링, 상세 조회
+│   │   │       │   ├── review          # 리뷰 및 평점
+│   │   │       │   ├── user            # 유저, 보유 게임, 위시리스트
+│   │   │       │   ├── akinator        # 아키네이터 로직 기반 추천
+│   │   │       │   └── auth            # 인증/인가, Steam OpenID 연동
+│   │   │       ├── common
+│   │   │       │   ├── cache           # Caffeine/Redis 캐싱 설정 및 유틸
+│   │   │       │   ├── query           # QueryDSL 동적 쿼리/필터 빌더
+│   │   │       │   └── steam           # Steam API 클라이언트
+│   │   │       └── global
+│   │   │           ├── config          # Spring 설정 (Security, CORS 등)
+│   │   │           └── exception       # 전역 예외 처리
+│   │   └── resources
+│   │       └── application.properties  # DB/Redis/모니터링 설정
+│   └── test
+│       └── java                        # 단위/통합 테스트
+├── build.gradle
+└── settings.gradle
+```
 
-    E -- 학습/추론 데이터 --> H
-    D -- 메인 데이터 --> H
-    G -- 수집 데이터 저장 --> H
+### Frontend (`gg_web/gg_frontend`)
 
-    F -- 벡터/메타데이터 --> J
-    F -- LLM 호출 --> L
-    G -- 플레이어 수 수집 --> K
+```bash
+gg_frontend
+├── public
+│   ├── gg-icon.png
+│   ├── header-icon.png
+│   └── videos
+├── src
+│   ├── features
+│   │   ├── game          # 게임 리스트/상세, 필터/정렬, 아키네이터 UI
+│   │   ├── profile       # 프로필, 보유 게임/위시리스트, 리뷰 관리
+│   │   └── auth          # 로그인/로그아웃, 인증 관련 UI
+│   ├── shared
+│   │   ├── api           # 백엔드/AI 서버와의 통신 모듈
+│   │   ├── components    # 공용 UI 컴포넌트
+│   │   ├── contexts      # 전역 상태 (Auth, Theme 등)
+│   │   └── routes        # 라우팅 구성
+│   └── App.tsx
+├── index.tsx
+├── package.json
+└── vite.config.ts
+```
+
+### Recommend / AI / Ingestion
+
+```bash
+AI-server
+├── app
+│   ├── core
+│   │   ├── rag_chain.py       # RAG 파이프라인 오케스트레이션
+│   │   ├── search             # BM25/Vector/Hybrid 검색
+│   │   └── prompts            # 프롬프트 템플릿
+│   ├── routers
+│   │   └── chat.py            # 대화형 추천/응답 스트리밍 API
+│   └── services
+│       └── intent_classifier.py
+
+gg_web/gg_recommend
+├── app
+│   ├── services
+│   │   ├── candidate_cf.py    # 협업 필터링 후보군 생성
+│   │   ├── candidate_cb.py    # 콘텐츠 기반 후보군 생성
+│   │   └── ranker.py          # 하이브리드 랭킹/점수 통합
+│   └── offline
+│       └── train_pipeline.py  # 오프라인 학습 파이프라인
+
+gg_web/gg_ingester
+├── app
+│   ├── api
+│   │   └── routes.py          # 수집용 API 엔드포인트
+│   └── services
+│       └── player_collector.py (등, 플레이어 수 수집 로직)
 ```
 
 ## 🛠 기술 스택
@@ -154,40 +244,10 @@ graph TD
 ![Mattermost](https://img.shields.io/badge/Mattermost-0058CC?style=for-the-badge&logo=mattermost&logoColor=white)
 
 ---
----
 
-## 🚀 시작하기 (Getting Started)
+## 📊 ERD Diagram
 
-본 프로젝트는 `docker-compose`를 사용하여 모든 서비스를 한 번에 실행할 수 있습니다.
-
-1.  **Repository 클론 및 환경 변수 설정**
-    ```bash
-    git clone https://github.com/your-repo/S13P31D106.git
-    cd S13P31D106
-    # 각 서비스의 .env.example 파일을 참고하여 .env 파일 생성 및 설정
-    ```
-
-2.  **Docker Compose 실행**
-    ```bash
-    # 필요한 docker-compose 파일을 조합하여 실행
-    docker-compose -f ... up --build
-    ```
-
-3.  **애플리케이션 접속**: `http://localhost`
-
----
-
-## ✍️ Git Commit Convention
-
-| 타입 | 설명 |
-| --- | --- |
-| `feat` | 새로운 기능 추가 |
-| `fix` | 버그 수정 |
-| `docs` | 문서 수정 (README.md 등) |
-| `style` | 코드 포맷팅, 세미콜론 누락 등 (코드 변경 X) |
-| `refactor` | 코드 리팩토링 |
-| `test` | 테스트 코드 추가 및 수정 |
-| `chore` | 빌드 업무, 패키지 매니저 등 수정 |
+![ERD Diagram](./image/erd.png)
 
 ---
 
