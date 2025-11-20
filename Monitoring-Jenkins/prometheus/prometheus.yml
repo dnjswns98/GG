@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 15s  # 메트릭 수집 주기
+
+scrape_configs:
+  # 백엔드 서비스 메트릭 수집 (백엔드 서버의 메트릭을 수집)
+  - job_name: 'backend'
+    scheme: https
+    metrics_path: '/metrics/back'
+    static_configs:
+      - targets: ['goodgamefinder.xyz']
+
+  # PostgreSQL Exporter 메트릭 수집 (Postgres Exporter가 설정되어 있다면)
+  - job_name: 'postgres'
+    scheme: https
+    metrics_path: '/metrics/db'
+    static_configs:
+      - targets: ['goodgamefinder.xyz']
+
+  - job_name: 'node_exporter'
+    metrics_path: '/metrics/system'
+    scheme: https
+    static_configs:
+      - targets: ['goodgamefinder.xyz']
