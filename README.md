@@ -283,4 +283,4 @@ gg_web/gg_ingester
 | [윤문정](https://github.com/yuuuuuu32) | [이창환](https://github.com/df2854) | [송하윤](https://github.com/borangnamu) | [하승재](https://github.com/SEUNGJAE-97) | [박원준](https://github.com/dnjswns98) | [박재연](https://github.com/Park-Jaeyeon) |
 |:---:|:---:|:---:|:---:|:---:|:---:|
 | <img src="https://avatars.githubusercontent.com/yuuuuuu32?v=4" width="150"> | <img src="https://avatars.githubusercontent.com/df2854?v=4" width="150"> | <img src="https://avatars.githubusercontent.com/borangnamu?v=4" width="150"> | <img src="https://avatars.githubusercontent.com/SEUNGJAE-97?v=4" width="150"> | <img src="https://avatars.githubusercontent.com/dnjswns98?v=4" width="150"> | <img src="https://avatars.githubusercontent.com/Park-Jaeyeon?v=4" width="150"> |
-| 팀장, 프론트엔드 | 백엔드 | AI/MLOps | 백엔드 | 백엔드/DevOps | 프론트엔드 |
+| 팀장, 프론트엔드 | 백엔드 | AI | 백엔드 | 백엔드/DevOps | 프론트엔드 |
