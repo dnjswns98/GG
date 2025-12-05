@@ -3,6 +3,7 @@ package com.gg.application.user.repository;
 import com.gg.application.game.dto.request.GameListRequestDto;
 import com.gg.application.game.entity.AttributeType;
 import com.gg.application.game.service.GameCacheService;
+import com.gg.application.user.dto.request.OwnedGameRequestDto;
 import com.gg.common.query.GameFilterPredicates;
 import com.gg.application.user.dto.response.OwnedGameListResponseDto;
 import com.querydsl.core.BooleanBuilder;
@@ -19,11 +20,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.sql.PreparedStatement;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -37,6 +40,7 @@ import static com.gg.application.user.entity.QOwnedGame.ownedGame;
 @RequiredArgsConstructor
 public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
 
+    private final JdbcTemplate jdbcTemplate;
     private final JPAQueryFactory queryFactory;
     private final GameFilterPredicates gameFilterPredicates;
     @Lazy
@@ -150,6 +154,47 @@ public class OwnedGameRepositoryImpl implements OwnedGameRepositoryCustom {
                 .toList();
 
         return new PageImpl<>(content, pageable, totalCount);
+    }
+
+    @Override
+    @Transactional
+    public void batchInsertOwnedGames(List<OwnedGameRequestDto> dtos) {
+        if (dtos.isEmpty()) return;
+
+        String sql = """
+            INSERT INTO owned_games 
+            (user_id, game_id, playtime_2weeks, playtime_forever, is_deleted, created_at, updated_at) 
+            VALUES (?, ?, ?, ?, FALSE, NOW(), NOW())
+        """;
+
+        jdbcTemplate.batchUpdate(sql, dtos, 100, (PreparedStatement ps, OwnedGameRequestDto dto) -> {
+            ps.setInt(1, dto.getUserId());
+            ps.setLong(2, dto.getGameId());
+            ps.setInt(3, dto.getPlaytime2weeks());
+            ps.setInt(4, dto.getPlaytimeForever());
+        });
+    }
+
+    @Override
+    @Transactional
+    public void batchUpdateOwnedGames(List<OwnedGameRequestDto> dtos) {
+        if (dtos.isEmpty()) return;
+
+        String sql = """
+            UPDATE owned_games 
+            SET playtime_2weeks = ?, 
+                playtime_forever = ?, 
+                updated_at = NOW(),
+                is_deleted = FALSE 
+            WHERE user_id = ? AND game_id = ?
+        """;
+
+        jdbcTemplate.batchUpdate(sql, dtos, 100, (PreparedStatement ps, OwnedGameRequestDto dto) -> {
+            ps.setInt(1, dto.getPlaytime2weeks());
+            ps.setInt(2, dto.getPlaytimeForever());
+            ps.setInt(3, dto.getUserId());
+            ps.setLong(4, dto.getGameId());
+        });
     }
 
     private BooleanBuilder buildWhereClause(Integer userId, GameListRequestDto req, boolean applyFilter) {

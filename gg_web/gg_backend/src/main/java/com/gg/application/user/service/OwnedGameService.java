@@ -198,22 +198,15 @@ public class OwnedGameService {
             // 배치 크기로 나눠서 INSERT 처리 (배치 크기: 100)
             int batchSize = 100;
             log.info("동기화 시작: userId={}, INSERT={}, UPDATE={}", userId, toInsert.size(), toUpdate.size());
-            for (int i = 0; i < toInsert.size(); i += batchSize) {
-                int end = Math.min(i + batchSize, toInsert.size());
-                List<OwnedGameRequestDto> batch = toInsert.subList(i, end);
-                for (OwnedGameRequestDto dto : batch) {
-                    ownedGameRepository.insertFromDto(dto);
-                }
+
+            if (!toInsert.isEmpty()) {
+                ownedGameRepository.batchInsertOwnedGames(toInsert); // 배치 실행
             }
-            
-            // 배치 크기로 나눠서 UPDATE 처리 (배치 크기: 100)
-            for (int i = 0; i < toUpdate.size(); i += batchSize) {
-                int end = Math.min(i + batchSize, toUpdate.size());
-                List<OwnedGameRequestDto> batch = toUpdate.subList(i, end);
-                for (OwnedGameRequestDto dto : batch) {
-                    ownedGameRepository.updateFromDto(dto);
-                }
+
+            if (!toUpdate.isEmpty()) {
+                ownedGameRepository.batchUpdateOwnedGames(toUpdate); // 배치 실행
             }
+
             log.info("동기화 완료: userId={}, INSERT={}, UPDATE={}", userId, toInsert.size(), toUpdate.size());
         } catch (Exception e) {
             log.error("Async Steam sync failed. userId={}", userDetails.getUserId(), e);
