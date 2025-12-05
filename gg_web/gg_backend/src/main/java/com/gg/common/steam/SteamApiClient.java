@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gg.application.user.dto.request.OwnedGameRequestDto;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -17,6 +18,7 @@ import java.util.List;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class SteamApiClient {
 
     @Value("${steam.api.key}")
@@ -24,14 +26,8 @@ public class SteamApiClient {
 
     private static final String BASE_URL = "https://api.steampowered.com";
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
-
-    private RestTemplate restTemplate() {
-        var f = new SimpleClientHttpRequestFactory();
-        f.setConnectTimeout((int) Duration.ofSeconds(5).toMillis());
-        f.setReadTimeout((int) Duration.ofSeconds(10).toMillis());
-        return new RestTemplate(f);
-    }
+    private final ObjectMapper objectMapper;
+    private final RestTemplate restTemplate;
 
     public List<OwnedGameRequestDto> getOwnedGames(Integer userId, Long steamId) {
         String url = UriComponentsBuilder
@@ -44,13 +40,10 @@ public class SteamApiClient {
                 .build(true)
                 .toUriString();
 
-        var rt = restTemplate();
-        String raw = rt.getForObject(url, String.class);
-        if (raw == null) {
-            return Collections.emptyList();
-        }
-
         try {
+            String raw = restTemplate.getForObject(url, String.class);
+            if (raw == null) return Collections.emptyList();
+
             JsonNode root = objectMapper.readTree(raw);
             JsonNode responseNode = root.path("response");
             
@@ -80,15 +73,15 @@ public class SteamApiClient {
             
             // 경고: game_count와 실제 반환된 게임 수가 다를 경우
             if (gameCount > 0 && result.size() != gameCount) {
-                System.err.println(String.format(
-                    "[Steam API Warning] userId=%d, steamId=%d: game_count=%d, 실제 반환된 게임 수=%d. Steam API가 일부 게임만 반환했을 수 있습니다.",
-                    userId, steamId, gameCount, result.size()
-                ));
+                // System.err 대신 log.warn 사용
+                log.warn("[Steam API Warning] userId={}, steamId={}: expected={}, actual={}",
+                        userId, steamId, gameCount, result.size());
             }
-            
+
             return result;
         } catch (Exception e) {
-            throw new RuntimeException("Steam API 응답 파싱 실패", e);
+            log.error("Steam API 호출 중 에러 발생 userId={}", userId, e);
+            throw new RuntimeException("Steam API Error", e);
         }
     }
 }
